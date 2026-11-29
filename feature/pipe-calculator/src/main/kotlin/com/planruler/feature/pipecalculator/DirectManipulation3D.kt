@@ -54,6 +54,30 @@ internal data class DirectEdit3D(
     val valueLabel: String,
 )
 
+internal fun startHandleSpecs3D(editor: ChainEditorState3D): List<DirectHandleSpec3D> {
+    val part = editor.assembly.parts.firstOrNull() ?: return emptyList()
+    val partId = part.id
+    val start = editor.plan.start
+    val offset = (part.definition.ports.maxOfOrNull { it.outsideDiameterMm } ?: 50.0).coerceAtLeast(70.0)
+    fun startSpec(kind: DirectHandleKind3D, axis: Vec3) = DirectHandleSpec3D(
+        path = ChainPath3D.ROOT,
+        partId = partId,
+        kind = kind,
+        anchorWorld = start.position + axis * offset,
+        dragAxisWorld = axis,
+        baselineStart = start,
+        minimumLengthMm = editor.profile.rules.minPipeLengthMm,
+        minimumAngleDeg = editor.profile.rules.minElbowAngleDeg,
+        maximumAngleDeg = editor.profile.rules.maxElbowAngleDeg,
+        allowedAnglesDeg = editor.profile.rules.allowedElbowAnglesDeg,
+    )
+    return listOf(
+        startSpec(DirectHandleKind3D.START_X, Vec3.UNIT_X),
+        startSpec(DirectHandleKind3D.START_Y, Vec3.UNIT_Y),
+        startSpec(DirectHandleKind3D.START_Z, Vec3.UNIT_Z),
+    )
+}
+
 internal fun directHandleSpecs(
     editor: ChainEditorState3D,
     selectedPartId: String?,
@@ -63,25 +87,7 @@ internal fun directHandleSpecs(
     val path = editor.pathForPart(partId)
     if (path == null) {
         if (part != editor.assembly.parts.firstOrNull()) return emptyList()
-        val start = editor.plan.start
-        val offset = (part.definition.ports.maxOfOrNull { it.outsideDiameterMm } ?: 50.0).coerceAtLeast(70.0)
-        fun startSpec(kind: DirectHandleKind3D, axis: Vec3) = DirectHandleSpec3D(
-            path = ChainPath3D.ROOT,
-            partId = partId,
-            kind = kind,
-            anchorWorld = start.position + axis * offset,
-            dragAxisWorld = axis,
-            baselineStart = start,
-            minimumLengthMm = editor.profile.rules.minPipeLengthMm,
-            minimumAngleDeg = editor.profile.rules.minElbowAngleDeg,
-            maximumAngleDeg = editor.profile.rules.maxElbowAngleDeg,
-            allowedAnglesDeg = editor.profile.rules.allowedElbowAnglesDeg,
-        )
-        return listOf(
-            startSpec(DirectHandleKind3D.START_X, Vec3.UNIT_X),
-            startSpec(DirectHandleKind3D.START_Y, Vec3.UNIT_Y),
-            startSpec(DirectHandleKind3D.START_Z, Vec3.UNIT_Z),
-        )
+        return startHandleSpecs3D(editor)
     }
     val step = editor.plan.stepAt(path) ?: return emptyList()
     val rules = editor.profile.rules

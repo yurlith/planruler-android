@@ -107,7 +107,7 @@ fun SettingsScreen(
                 onSettings(settings.copy(theme = it))
             }
             SwitchRow(text.dynamicColor, settings.dynamicColor) { onSettings(settings.copy(dynamicColor = it)) }
-            ChipsRow(text.language, AppLanguage.entries, settings.language, text::languageLabel) {
+            ChipsRow(text.language, AppLanguage.entries.filter { it != AppLanguage.RUSSIAN }, settings.language, text::languageLabel) {
                 onSettings(settings.copy(language = it))
             }
             SliderRow(text.uiScale, settings.uiScale, 0.85f..1.3f) { onSettings(settings.copy(uiScale = it)) }

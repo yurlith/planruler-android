@@ -48,6 +48,7 @@ import com.planruler.pipecalculator.ExpansionVesselResult
 import com.planruler.pipecalculator.ECCENTRIC_REDUCER_CATALOG
 import com.planruler.pipecalculator.ELBOW_45_3D_CATALOG
 import com.planruler.pipecalculator.EQUAL_TEE_CATALOG
+import com.planruler.pipecalculator.WELD_NECK_FLANGE_TYPE11_CATALOG
 import com.planruler.pipecalculator.FLANGE_CONNECTING_DIMENSIONS
 import com.planruler.pipecalculator.HydraulicInput
 import com.planruler.pipecalculator.HydraulicResult
@@ -216,43 +217,15 @@ fun PipeCalculatorScreen(
     onSettings: (AppSettings) -> Unit = {},
 ) {
     val text = CalculatorText(language)
-    var selected by rememberSaveable { mutableStateOf<CalculatorTool?>(null) }
-    var sharedCircuit by remember { mutableStateOf<HydraulicInput?>(null) }
+    var showCatalog by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxSize().testTag(PipeCalculatorTags.Root)) {
-        val active = selected
-        if (active == null) {
-            WorkshopHome(language = language, onSelect = { selected = it })
-        } else {
-            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Space.x2),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PlanRulerIconButton(
-                        icon = PlanRulerIcons.Back,
-                        description = uiText(language, UiTextKey.BACK_TO_WORKSHOP),
-                        onClick = { selected = null },
-                    )
-                    Text(text.tab(active), style = MaterialTheme.typography.titleLarge)
-                }
-            }
-            when (active) {
-                CalculatorTool.OFFSET -> OffsetCalculatorPage(language)
-                CalculatorTool.HYDRAULICS -> HydraulicsPage(text) { sharedCircuit = it }
-                CalculatorTool.HEATING -> HeatDesignPage(language, sharedCircuit)
-                CalculatorTool.INSTALLATION -> FabricationWorkshop(
-                    language = language,
-                    fabrication3d = fabrication3d,
-                    projectRepository = projectRepository,
-                    onProjectsChanged = onProjectsChanged,
-                    settings = settings,
-                    onSettings = onSettings,
-                )
-                CalculatorTool.EXPANSION -> ExpansionPage(text)
-                CalculatorTool.CATALOG -> CatalogPage(text)
-                CalculatorTool.GAS_CH -> GasGuardPage(text)
-            }
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = !showCatalog, onClick = { showCatalog = false }, label = { Text("3D") })
+            FilterChip(selected = showCatalog, onClick = { showCatalog = true }, label = { Text(text.catalogShort) })
         }
+        if (showCatalog) CatalogPage(text) else FabricationWorkshop(
+            language, fabrication3d, projectRepository = projectRepository,
+            onProjectsChanged = onProjectsChanged, settings = settings, onSettings = onSettings)
     }
 }
 
@@ -736,6 +709,7 @@ private fun CatalogPage(text: CalculatorText) {
                 item { CatalogSource(text, ECCENTRIC_REDUCER_CATALOG.first().source.organisation, ECCENTRIC_REDUCER_CATALOG.first().source.document) }
             }
             CatalogSection.FLANGES -> {
+                item { Text(text.flangeLengthHint, style = MaterialTheme.typography.bodyMedium) }
                 item {
                     AnimatedFlangePreview(
                         FLANGE_CONNECTING_DIMENSIONS.single { it.pn == selectedPn && it.dn == selectedFlangeDn },
@@ -748,8 +722,9 @@ private fun CatalogPage(text: CalculatorText) {
                     FLANGE_CONNECTING_DIMENSIONS.filter { it.pn == selectedPn && catalogMatches(query, "DN${it.dn}", "PN${it.pn}", it.outsideDiameterMm.toString()) },
                     key = { it.id },
                 ) { flange ->
+                    val axial = WELD_NECK_FLANGE_TYPE11_CATALOG.firstOrNull { it.dn == flange.dn && it.pn == flange.pn }
                     CatalogRow(
-                        "DN ${flange.dn} · PN ${flange.pn}",
+                        "DN ${flange.dn} · PN ${flange.pn} · L ${axial?.faceToWeldMm?.let { format(it, 1) } ?: "—"} mm · Type 11",
                         "D ${format(flange.outsideDiameterMm, 0)} · k ${format(flange.boltCircleDiameterMm, 0)} mm · ${flange.boltHoleCount} × Ø ${format(flange.boltHoleDiameterMm, 0)} mm",
                     )
                 }
@@ -1083,6 +1058,8 @@ private class CalculatorText(private val language: AppLanguage) {
     val calculateMass get() = t("Рассчитать массу", "Calculate mass")
     val theoreticalMass get() = t("Теоретическая масса", "Theoretical mass")
     val takeoutWarning get() = t("Монтажные размеры берите из лицензированного стандарта или каталога фактического изделия.", "Take-outs must come from a licensed standard or the datasheet of the actual fitting.")
+    val catalogShort get() = t("Каталог", "Catalog")
+    val flangeLengthHint get() = t("L — полный осевой размер фланца типа 11: от уплотнительной поверхности до конца приварной шейки. Прочерк — размер отсутствует в каталоге.", "L is the full axial length of a type 11 flange, from the sealing face to the weld end. A dash means no catalog dimension is available.")
     val catalogTitle get() = t("Таблицы сварных трубных элементов", "Welded pipe-element tables")
     val catalogBody get() = t(
         "Выборочные открытые ряды DN для труб и EN 10253-4/A, а также присоединительные размеры фланцев PN 6–40 по DIN EN 1092-1.",

@@ -23,9 +23,10 @@ internal class SceneProjector3D(
     private val perspective: Boolean,
     private val panX: Float = 0f,
     private val panY: Float = 0f,
+    framingBounds: com.planruler.fabrication3d.Bounds3D = mesh.bounds,
 ) {
-    private val center = mesh.bounds.center
-    private val radius = mesh.bounds.radius.coerceAtLeast(1.0)
+    private val center = framingBounds.center
+    private val radius = framingBounds.radius.coerceAtLeast(1.0)
 
     // The engine's world stands on Z: a rise is +Z, the floor grid lies in XY and the drawing's
     // side view looks along Y. The camera's own up is Y, so the world is first stood upright;

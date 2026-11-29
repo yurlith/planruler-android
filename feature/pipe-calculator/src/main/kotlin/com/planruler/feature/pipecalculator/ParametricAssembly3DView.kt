@@ -128,6 +128,7 @@ internal fun Assembly3DViewerCard(
     val activeSelection = selectedPartId ?: localSelection
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
     var liveDirectValue by remember(activeSelection) { mutableStateOf<String?>(null) }
+    var movePipeline by remember { mutableStateOf(false) }
     var controlHint by remember { mutableStateOf<String?>(null) }
     val selectedPart = assembly.parts.firstOrNull { it.id == activeSelection }
 
@@ -142,7 +143,9 @@ internal fun Assembly3DViewerCard(
         return
     }
 
-    val projector = remember(mesh, viewportSize, yaw, pitch, zoom, perspective, panX, panY) {
+    // Freeze world framing while editing: a longer pipe must not move the camera.
+    var framingBounds by remember { mutableStateOf(mesh.bounds) }
+    val projector = remember(mesh, framingBounds, viewportSize, yaw, pitch, zoom, perspective, panX, panY) {
         viewportSize.takeIf { it.width > 0 && it.height > 0 }?.let {
             SceneProjector3D(
                 mesh = mesh,
@@ -154,12 +157,18 @@ internal fun Assembly3DViewerCard(
                 perspective = perspective,
                 panX = panX,
                 panY = panY,
+                framingBounds = framingBounds,
             )
         }
     }
-    val directHandles = remember(editor, activeSelection) {
-        editor?.let { directHandleSpecs(it, activeSelection) }.orEmpty()
+    val liveMesh by rememberUpdatedState(mesh)
+    val liveProjector by rememberUpdatedState(projector)
+    val liveSelectPart by rememberUpdatedState(onSelectPart)
+    val directHandles = remember(editor, activeSelection, movePipeline) {
+        editor?.let { if (movePipeline) startHandleSpecs3D(it) else directHandleSpecs(it, activeSelection) }.orEmpty()
     }
+    val axisTraySpacing = with(LocalDensity.current) { 64.dp.toPx() }
+    val axisTrayBottom = with(LocalDensity.current) { 100.dp.toPx() }
     val directValue = liveDirectValue ?: directHandles.joinToString(" · ") { it.valueLabel }
     val canRemoveFromScene = editor?.pathForPart(activeSelection.orEmpty()) != null
 
@@ -178,10 +187,20 @@ internal fun Assembly3DViewerCard(
                 )
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                if (editor != null) item {
+                    FilterChip(selected = movePipeline, onClick = { movePipeline = !movePipeline },
+                        modifier = Modifier.testTag("pipe-scene-move"),
+                        label = { Text(when (language) {
+                            AppLanguage.POLISH -> "Przesuń rurociąg"
+                            AppLanguage.GERMAN -> "Rohrleitung verschieben"
+                            else -> "Move pipeline"
+                        }) })
+                }
                 items(ViewPreset3D.entries) { preset ->
                     FilterChip(
                         selected = abs(yaw - preset.yaw) < 0.1f && abs(pitch - preset.pitch) < 0.1f,
                         onClick = {
+                            framingBounds = mesh.bounds
                             yaw = preset.yaw
                             pitch = preset.pitch
                             zoom = 1.15f
@@ -213,7 +232,7 @@ internal fun Assembly3DViewerCard(
                         .fillMaxSize()
                         .testTag(PipeCalculatorTags.Assembly3DCanvas)
                         .semantics { contentDescription = sceneDescription }
-                        .pointerInput(mesh) {
+                        .pointerInput(Unit) {
                             // A handle is a child hit target and wins. Everywhere else one finger orbits.
                             detectSceneGestures3D { pointerCount, pan, gestureZoom ->
                                 val next = applySceneGesture3D(
@@ -230,12 +249,12 @@ internal fun Assembly3DViewerCard(
                                 controlHint = null
                             }
                         }
-                        .pointerInput(mesh, projector) {
+                        .pointerInput(Unit) {
                             detectTapGestures { tap ->
-                                projector?.let { sceneProjector ->
-                                    pickPart(mesh, sceneProjector, tap)?.let {
+                                liveProjector?.let { sceneProjector ->
+                                    pickPart(liveMesh, sceneProjector, tap)?.let {
                                         localSelection = it
-                                        onSelectPart(it)
+                                        liveSelectPart(it)
                                     }
                                 }
                             }
@@ -251,6 +270,7 @@ internal fun Assembly3DViewerCard(
                         perspective,
                         panX,
                         panY,
+                        framingBounds,
                     )
                     drawAssemblyScene3D(
                         mesh = mesh,
@@ -289,7 +309,14 @@ internal fun Assembly3DViewerCard(
                         if (projected.visible) {
                             DirectHandle3D(
                                 spec = spec,
-                                screen = projected.screen,
+                                // Axis targets form a screen-sized tray. World-sized targets
+                                // overlap when several long pipelines are fitted in one view.
+                                screen = when (spec.kind) {
+                                    DirectHandleKind3D.START_X -> Offset(axisTraySpacing * 0.75f, viewportSize.height - axisTrayBottom)
+                                    DirectHandleKind3D.START_Y -> Offset(axisTraySpacing * 1.75f, viewportSize.height - axisTrayBottom)
+                                    DirectHandleKind3D.START_Z -> Offset(axisTraySpacing * 2.75f, viewportSize.height - axisTrayBottom)
+                                    else -> projected.screen
+                                },
                                 projector = sceneProjector,
                                 palette = palette,
                                 onPreview = onPreview,
@@ -538,9 +565,16 @@ private fun DirectHandle3D(
             DirectHandleKind3D.START_Y,
             DirectHandleKind3D.START_Z,
             -> {
-                drawLine(color, Offset(center.x - 12f, center.y + 8f), Offset(center.x + 12f, center.y - 8f), 4f, StrokeCap.Round)
-                drawLine(color, Offset(center.x + 12f, center.y - 8f), Offset(center.x + 3f, center.y - 9f), 4f, StrokeCap.Round)
-                drawLine(color, Offset(center.x + 12f, center.y - 8f), Offset(center.x + 8f, center.y + 1f), 4f, StrokeCap.Round)
+                val axisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    this.color = color.toArgb()
+                    textSize = size.minDimension * 0.4f
+                    textAlign = Paint.Align.CENTER
+                    isFakeBoldText = true
+                }
+                drawContext.canvas.nativeCanvas.drawText(
+                    spec.kind.name.removePrefix("START_"), center.x,
+                    center.y - (axisPaint.ascent() + axisPaint.descent()) / 2f, axisPaint,
+                )
             }
         }
     }

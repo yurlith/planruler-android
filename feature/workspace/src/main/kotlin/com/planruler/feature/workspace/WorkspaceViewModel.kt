@@ -698,7 +698,7 @@ class WorkspaceViewModel(
     fun duplicate(id: MeasurementId) { reportAndPersist(engine.duplicateMeasurement(id)) }
     fun repeatLast(): Measurement? {
         val last = engine.state.value.measurements.lastOrNull() ?: return null
-        val zoom = ui.value.project?.viewport?.zoom?.coerceAtLeast(0.1) ?: 1.0
+        val zoom = ui.value.project?.viewport?.zoom?.coerceAtLeast(0.000001) ?: 1.0
         val result = engine.duplicateMeasurement(last.id, DocPoint(24.0 / zoom, 24.0 / zoom))
         reportAndPersist(result)
         return (result as? EngineResult.Ok)?.value
@@ -849,7 +849,7 @@ class WorkspaceViewModel(
             sensitivityDocumentUnits = SnapSensitivity.documentUnits(
                 sensitivityDp,
                 density,
-                zoom.coerceAtLeast(0.1),
+                zoom.coerceAtLeast(0.000001),
             ),
             enabled = mode != SnapMode.OFF,
             excludedMeasurementId = excludedId,

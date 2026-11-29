@@ -266,12 +266,13 @@ private fun FabricationWorkshopEditor(
         onDispose { onSaveNow(latestPersistedJob) }
     }
     val installerRequest = remember(persistedJob) { installerRouteRequest(persistedJob) }
-    val availableSections = remember(draft.taskType, draft.inputMode) {
+    val isPipeScene = decodePipeScene(effectiveChainRecipe) != null
+    val availableSections = remember(draft.taskType, draft.inputMode, isPipeScene) {
         buildList {
             add(WorkshopSection.MODEL)
             add(WorkshopSection.DRAWING)
-            if (draft.inputMode == InstallationInputMode.ADVANCED) add(WorkshopSection.PARAMETERS)
-            if (draft.taskType == InstallationTaskType.FLANGED_OFFSET) {
+            if (!isPipeScene && draft.inputMode == InstallationInputMode.ADVANCED) add(WorkshopSection.PARAMETERS)
+            if (!isPipeScene && draft.taskType == InstallationTaskType.FLANGED_OFFSET) {
                 add(WorkshopSection.CUT_LIST)
             }
         }
@@ -286,8 +287,8 @@ private fun FabricationWorkshopEditor(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { managerContent() }
-        item { InstallerInputWizard(language = language, draft = draft, onDraft = { draft = it }) }
-        item { WorkshopHero(text, calculation.getOrNull(), draft.nominalDiameter, draft.pressureClass, draft.angle, draft.taskType) }
+        if (!isPipeScene) item { InstallerInputWizard(language = language, draft = draft, onDraft = { draft = it }) }
+        if (!isPipeScene) item { WorkshopHero(text, calculation.getOrNull(), draft.nominalDiameter, draft.pressureClass, draft.angle, draft.taskType) }
         item {
             LazyRow(
                 modifier = Modifier.testTag("installation-sections"),
@@ -326,7 +327,7 @@ private fun FabricationWorkshopEditor(
                                 jobKey = job.id.value,
                                 initialChainRecipe = effectiveChainRecipe,
                                 onChainRecipeChanged = {
-                                    chainRecipe = it
+                                    chainRecipe = updateActiveSceneRecipe(chainRecipe, it)
                                     chainRecipeTask = draft.taskType
                                 },
                                 installerRequest = installerRequest,
@@ -334,7 +335,7 @@ private fun FabricationWorkshopEditor(
                                 onInstallerAngle = { draft = draft.copy(angle = editableInstallerNumber(it)) },
                             )
                         }
-                        if (draft.taskType == InstallationTaskType.FLANGED_OFFSET) {
+                        if (!isPipeScene && draft.taskType == InstallationTaskType.FLANGED_OFFSET) {
                             item { AssemblyMetrics(result, text) }
                         }
                     }
@@ -375,7 +376,7 @@ private fun FabricationWorkshopEditor(
                                 jobName = job.name,
                                 initialChainRecipe = effectiveChainRecipe,
                                 onChainRecipeChanged = {
-                                    chainRecipe = it
+                                    chainRecipe = updateActiveSceneRecipe(chainRecipe, it)
                                     chainRecipeTask = draft.taskType
                                 },
                                 installerRequest = installerRequest,

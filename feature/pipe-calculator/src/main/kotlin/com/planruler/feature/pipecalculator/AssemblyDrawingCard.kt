@@ -81,11 +81,13 @@ internal fun ParametricAssemblyDrawingCard(
     settings: AppSettings,
     onSettings: (AppSettings) -> Unit,
 ) {
+    val scene = remember(initialChainRecipe) { decodePipeScene(initialChainRecipe) }
+    val sceneLayers = rememberSceneLayers(scene, result, engine).layers
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
     val viewModel: Assembly3DViewModel = viewModel(
-        key = "assembly-3d:$jobKey",
+        key = if (scene == null) "assembly-3d:$jobKey" else "assembly-3d:$jobKey:run:${scene.active}",
         factory = Assembly3DViewModel.factory(engine),
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -113,9 +115,12 @@ internal fun ParametricAssemblyDrawingCard(
         }
     }
 
-    LaunchedEffect(result, installerRequest?.taskType) { viewModel.bind(result, savedPlan) }
+    LaunchedEffect(result, installerRequest?.taskType, scene?.active) {
+        viewModel.bind(result, savedPlan, if (scene == null) null else engine.limits.maxElbows)
+        if (scene != null) viewModel.setMode(AssemblyWorkspaceMode3D.MANUAL)
+    }
     LaunchedEffect(state.profile, installerRequest) {
-        if (state.profile == null || installerRequest == null) return@LaunchedEffect
+        if (scene != null || state.profile == null || installerRequest == null) return@LaunchedEffect
         when (installerRequest.calculationPath) {
             InstallerCalculationPath.AUTO_ROUTE -> {
                 delay(300)
@@ -147,7 +152,12 @@ internal fun ParametricAssemblyDrawingCard(
         }
     }
 
-    val assembly = state.assemblyFor(installerRequest)
+    val activeAssembly = if (scene == null) state.assemblyFor(installerRequest) else state.editor?.assembly
+    val assembly = remember(activeAssembly, sceneLayers, scene?.active) {
+        activeAssembly?.let { active ->
+            if (scene == null) active else sceneLayers?.let { mergeSceneAssembly(active, scene.active, it) }
+        }
+    }
     val fileName = remember(jobName, paper) {
         val safe = jobName.replace(Regex("[^A-Za-zА-Яа-я0-9._-]+"), "_").trim('_').ifBlank { "installation" }
         "${safe}_${paper.name}.pdf"

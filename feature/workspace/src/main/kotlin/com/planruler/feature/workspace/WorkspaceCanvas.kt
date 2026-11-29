@@ -91,6 +91,7 @@ data class Hit(
  * composable body: pan/zoom, drawing and vertex editing used to fight over the same
  * pointer stream, and a cancelled gesture must never commit a draft.
  */
+@Composable
 fun Modifier.canvasGestures(
     key: Any?,
     dragSlopPx: Float,
@@ -104,7 +105,16 @@ fun Modifier.canvasGestures(
     onDragCancel: () -> Unit,
     onTransform: (Offset, Offset, Float) -> Unit,
     onPan: (Offset) -> Unit,
-): Modifier = this.pointerInput(key) {
+): Modifier {
+    val liveTap by rememberUpdatedState(onTap)
+    val liveLongPress by rememberUpdatedState(onLongPress)
+    val liveDragStart by rememberUpdatedState(onDragStart)
+    val liveDrag by rememberUpdatedState(onDrag)
+    val liveDragEnd by rememberUpdatedState(onDragEnd)
+    val liveDragCancel by rememberUpdatedState(onDragCancel)
+    val liveTransform by rememberUpdatedState(onTransform)
+    val livePan by rememberUpdatedState(onPan)
+    return this.pointerInput(key) {
     var lastTapUptime = 0L
     var lastTapPosition = Offset.Zero
     awaitEachGesture {
@@ -139,7 +149,7 @@ fun Modifier.canvasGestures(
         }
 
         if (resolved == null) {
-            onLongPress(position)
+            liveLongPress(position)
             consumeRest()
             return@awaitEachGesture
         }
@@ -149,40 +159,48 @@ fun Modifier.canvasGestures(
                 (down.position - lastTapPosition).getDistance() <= dragSlopPx * 4f
             lastTapUptime = down.uptimeMillis
             lastTapPosition = down.position
-            onTap(down.position, doubleTap)
+            liveTap(down.position, doubleTap)
             return@awaitEachGesture
         }
 
         transformStart?.let { firstEvent ->
-            transformLoop(firstEvent, onTransform)
+            lastTapUptime = 0L
+            transformLoop(firstEvent, liveTransform)
             return@awaitEachGesture
         }
 
         if (!slopExceeded) return@awaitEachGesture
 
-        val dragging = onDragStart(down.position)
-        if (dragging) onDrag(position) else onPan(position - down.position)
+        lastTapUptime = 0L
+        val dragging = liveDragStart(down.position)
+        var dragActive = dragging
+        try {
+        if (dragging) liveDrag(position) else livePan(position - down.position)
         var switchedToTransform: PointerEvent? = null
         var finished = false
         while (!finished) {
             val event = awaitPointerEvent()
             if (event.changes.count { it.pressed } > 1) {
-                if (dragging) onDragCancel()
+                if (dragging) { dragActive = false; liveDragCancel() }
                 switchedToTransform = event
                 finished = true
             } else {
                 val change = event.changes.firstOrNull { it.id == down.id }
                 if (change == null || !change.pressed) {
-                    if (dragging) onDragEnd()
+                    if (dragging) { dragActive = false; liveDragEnd() }
                     finished = true
                 } else {
-                    if (dragging) onDrag(change.position) else onPan(change.positionChange())
+                    if (dragging) liveDrag(change.position) else livePan(change.positionChange())
                     change.consume()
                 }
             }
         }
-        switchedToTransform?.let { firstEvent -> transformLoop(firstEvent, onTransform) }
+        switchedToTransform?.let { firstEvent -> transformLoop(firstEvent, liveTransform) }
+        } finally {
+            if (dragActive) liveDragCancel()
+        }
     }
+}
 }
 
 private suspend fun AwaitPointerEventScope.transformLoop(
@@ -197,7 +215,7 @@ private suspend fun AwaitPointerEventScope.transformLoop(
             val zoom = event.calculateZoom()
             val pan = event.calculatePan()
             if (zoom != 1f || pan != Offset.Zero) {
-                onTransform(event.calculateCentroid(useCurrent = true), pan, zoom)
+                onTransform(event.calculateCentroid(useCurrent = false), pan, zoom)
             }
             event.changes.forEach { if (it.positionChanged()) it.consume() }
         }
@@ -310,7 +328,7 @@ fun PlanCanvas(
             .lastOrNull { it.kind == PlanLabelKind.VALUE && it.contains(offset.x, offset.y) }
             ?.let { label -> hitTestTargets.firstOrNull { it.id.value == label.key && it.type == MeasurementType.DISTANCE } }
             ?.let { return Hit(it, null, label = true) }
-        val liveZoom = gestureViewport.value.zoom.coerceAtLeast(0.05)
+        val liveZoom = gestureViewport.value.zoom.coerceAtLeast(0.000001)
         val point = toDocument(offset)
         return hitTest(
             hitTestTargets,

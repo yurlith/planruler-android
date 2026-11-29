@@ -107,7 +107,7 @@ fun ProjectsScreen(
 ) {
     val text = remember(settings.language) { Pt(settings.language) }
     val layout = rememberPlanRulerLayout(settings, focusMode = false)
-    var tab by remember(initialTab) { mutableStateOf(initialTab) }
+    var tab by remember(initialTab) { mutableStateOf(if (initialTab in listOf(ProjectsTab.HOME, ProjectsTab.CRM)) ProjectsTab.PROJECTS else initialTab) }
     var projectFilter by remember { mutableStateOf(ProjectFilter.ACTIVE) }
     var menuSettingsOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -224,7 +224,7 @@ fun ProjectsScreen(
         bottomBar = {
             if (layout.navigation == NavigationStyle.BOTTOM_BAR) {
                 NavigationBar {
-                    ProjectsTab.entries.forEach { candidate ->
+                    listOf(ProjectsTab.PROJECTS, ProjectsTab.WORKSHOP, ProjectsTab.MENU).forEach { candidate ->
                         NavigationBarItem(
                             selected = tab == candidate,
                             onClick = {
@@ -253,7 +253,7 @@ fun ProjectsScreen(
         Row(Modifier.fillMaxSize().padding(padding)) {
             if (layout.navigation != NavigationStyle.BOTTOM_BAR) {
                 NavigationRail {
-                    ProjectsTab.entries.forEach { candidate ->
+                    listOf(ProjectsTab.PROJECTS, ProjectsTab.WORKSHOP, ProjectsTab.MENU).forEach { candidate ->
                         NavigationRailItem(
                             selected = tab == candidate,
                             onClick = {
@@ -284,14 +284,7 @@ fun ProjectsScreen(
                     ) {
                         settingsContent(Modifier.fillMaxSize())
                     }
-                    tab == ProjectsTab.MENU -> AppMenu(
-                        language = settings.language,
-                        onProfile = { tab = ProjectsTab.CRM },
-                        onSettings = { menuSettingsOpen = true },
-                        onBackup = { menuSettingsOpen = true },
-                        onCatalogues = { tab = ProjectsTab.WORKSHOP },
-                        onPrivacy = { menuSettingsOpen = true },
-                    )
+                    tab == ProjectsTab.MENU -> settingsContent(Modifier.fillMaxSize())
                     tab == ProjectsTab.WORKSHOP -> calculatorContent(Modifier.fillMaxSize())
                     tab == ProjectsTab.CRM -> crmContent(Modifier.fillMaxSize())
                     tab == ProjectsTab.PROJECTS -> ProjectsContent(
@@ -377,7 +370,7 @@ private fun topTitle(tab: ProjectsTab, menuSettingsOpen: Boolean, language: AppL
     ProjectsTab.CRM -> uiText(language, UiTextKey.NAV_CRM)
     ProjectsTab.MENU -> uiText(
         language,
-        if (menuSettingsOpen) UiTextKey.MENU_SETTINGS else UiTextKey.MENU_TITLE,
+        UiTextKey.MENU_SETTINGS,
     )
 }
 

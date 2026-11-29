@@ -121,6 +121,7 @@ fun WorkspaceScreen(
     var magnifierFocus by remember { mutableStateOf<DocPoint?>(null) }
     var dragVertex by remember { mutableStateOf<Int?>(null) }
     var dragStart by remember { mutableStateOf<DocPoint?>(null) }
+    var dragVertexOffset by remember { mutableStateOf(DocPoint(0.0, 0.0)) }
     var draggingNewDistance by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var projectMenu by remember { mutableStateOf(false) }
@@ -165,8 +166,12 @@ fun WorkspaceScreen(
         viewModel.updateViewport(viewport)
         viewModel.requestTiles(viewport, canvasSize.width, canvasSize.height)
     }
-    LaunchedEffect(ui.renderedPage, canvasSize) {
+    var initializedPage by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    LaunchedEffect(ui.renderedPage?.documentId, ui.renderedPage?.pageIndex, canvasSize) {
         val page = ui.renderedPage ?: return@LaunchedEffect
+        val identity = page.documentId.toString() to page.pageIndex
+        if (initializedPage == identity || canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
+        initializedPage = identity
         if (canvasSize.width > 0 && canvasSize.height > 0) {
             val saved = ui.project?.viewport
             viewport = if (
@@ -641,14 +646,12 @@ fun WorkspaceScreen(
                             true
                         } else if (editable) {
                             val target = requireNotNull(hit)
-                            // A ruler is resized by dragging either handle or the line itself.
-                            // When the line body is grabbed, move the endpoint nearest to the
-                            // finger instead of translating the whole measurement.
-                            val editableVertex = target.vertexIndex ?: target.measurement
-                                .takeIf { it.type == MeasurementType.DISTANCE }
-                                ?.points
-                                ?.indices
-                                ?.minByOrNull { index -> target.measurement.points[index].distanceTo(point) }
+                            // Handles resize; the body translates. Preserve the grab offset
+                            // inside the touch target so a handle never jumps to the finger.
+                            val editableVertex = target.vertexIndex
+                            val original = editableVertex?.let { target.measurement.points[it] }
+                            dragVertexOffset = original?.let { DocPoint(it.x - point.x, it.y - point.y) }
+                                ?: DocPoint(0.0, 0.0)
                             selectedId = target.measurement.id
                             selectedVertex = editableVertex
                             dragVertex = editableVertex
@@ -687,7 +690,9 @@ fun WorkspaceScreen(
                         } else if (id != null && vertex != null) {
                             val measurement = engine.measurements.firstOrNull { it.id == id }
                             val anchor = measurement?.points?.getOrNull(if (vertex == 0) 1 else vertex - 1)
-                            val resolved = snapFor(point, anchor, id)
+                            val resolved = snapFor(
+                                DocPoint(point.x + dragVertexOffset.x, point.y + dragVertexOffset.y), anchor, id,
+                            )
                             magnifierFocus = resolved
                             viewModel.previewVertex(vertex, resolved)
                         } else if (id != null) {

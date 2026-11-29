@@ -9,6 +9,7 @@ import com.planruler.fabrication3d.ReducerGeometry3D
 import com.planruler.fabrication3d.StraightPipeGeometry3D
 import com.planruler.fabrication3d.WeldNeckFlangeGeometry3D
 import com.planruler.model.AppLanguage
+import com.planruler.designsystem.localization.localizedUi
 import java.util.Locale
 import kotlin.math.abs
 
@@ -30,13 +31,7 @@ internal data class AssemblyMaterialFieldSummary(
 ) {
     fun label(language: AppLanguage): String = buildList {
         if (pipeCount > 0) {
-            add(
-                if (language == AppLanguage.RUSSIAN) {
-                    "Труба: $pipeCount рез. · ${scheduleNumber(totalPipeLengthMm)} mm"
-                } else {
-                    "Pipe: $pipeCount cuts · ${scheduleNumber(totalPipeLengthMm)} mm"
-                },
-            )
+            add("${scheduleText(language, "Труба", "Pipe")}: $pipeCount × · ${scheduleNumber(totalPipeLengthMm)} mm")
         }
         fittingCounts.forEach { (kind, count) ->
             add("${kind.fieldKindName(language)}: $count")
@@ -51,7 +46,12 @@ internal fun buildAssemblyPartFieldRows(
     val geometry = part.definition.geometry
     val (primary, specification) = when (geometry) {
         is StraightPipeGeometry3D -> {
-            val cut = if (language == AppLanguage.RUSSIAN) "РЕЗАТЬ" else "CUT"
+            val cut = when (language) {
+                AppLanguage.POLISH -> "CIĘCIE"
+                AppLanguage.GERMAN -> "ZUSCHNITT"
+                AppLanguage.RUSSIAN -> "РЕЗАТЬ"
+                else -> "CUT"
+            }
             "$cut ${scheduleNumber(geometry.lengthMm)} mm" to
                 "Ø${scheduleNumber(geometry.outsideDiameterMm)} × ${scheduleNumber(geometry.wallThicknessMm)} mm"
         }
@@ -61,8 +61,8 @@ internal fun buildAssemblyPartFieldRows(
                 "Радиус по оси ${scheduleNumber(geometry.centerlineRadiusMm)} mm · Ø${scheduleNumber(geometry.outsideDiameterMm)}",
                 "Centerline radius ${scheduleNumber(geometry.centerlineRadiusMm)} mm · Ø${scheduleNumber(geometry.outsideDiameterMm)}",
             )
-        is WeldNeckFlangeGeometry3D -> "DN ${assembly.metadata.nominalDiameter}" to
-            "PCD ${scheduleNumber(geometry.boltCircleDiameterMm)} · ${geometry.boltHoleCount}×Ø${scheduleNumber(geometry.boltHoleDiameterMm)}"
+        is WeldNeckFlangeGeometry3D -> "L ${scheduleNumber(geometry.faceToWeldMm)} mm" to
+            "DN ${part.definition.ports.firstOrNull()?.nominalDiameter ?: assembly.metadata.nominalDiameter} · PCD ${scheduleNumber(geometry.boltCircleDiameterMm)} · ${geometry.boltHoleCount}×Ø${scheduleNumber(geometry.boltHoleDiameterMm)}"
         is EqualTeeGeometry3D -> scheduleText(language, "Тройник", "Tee") to
             scheduleText(
                 language,
@@ -118,7 +118,7 @@ private fun FabricationPartKind.fieldKindName(language: AppLanguage): String = w
 }
 
 private fun scheduleText(language: AppLanguage, russian: String, english: String): String =
-    if (language == AppLanguage.RUSSIAN) russian else english
+    localizedUi(language, russian, english)
 
 private fun scheduleNumber(value: Double): String = if (abs(value - value.toLong()) < 1e-6) {
     value.toLong().toString()
