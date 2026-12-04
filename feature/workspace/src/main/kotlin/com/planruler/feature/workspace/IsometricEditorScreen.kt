@@ -473,17 +473,16 @@ fun IsometricEditorScreen(
                     movingSheet = nodeDrag?.let { moving -> nodeTarget?.let { moving.preview(sheet, it) } },
                 )
 
-                Row(Modifier.align(Alignment.TopStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(onClick = { showGrid = true }, shape = RoundedCornerShape(14.dp), shadowElevation = 2.dp,
-                        modifier = Modifier.testTag("iso-grid-settings")) {
+                        modifier = Modifier.weight(1f).testTag("iso-grid-settings")) {
                         Text("${words.grid(sheet.gridStyle)} · ${words.snap} ${isoWorkbenchNumber(gridStep)} mm",
                             Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            style = MaterialTheme.typography.labelMedium)
+                            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                }
-                Column(Modifier.align(Alignment.TopEnd).padding(top = 62.dp, end = 10.dp)) {
                     Surface(shape = RoundedCornerShape(14.dp), shadowElevation = 3.dp) {
-                        Column {
+                        Row {
                             PlanRulerIconButton(PlanRulerIcons.Target, text.isoFit, { viewport = isoFitViewport(sheet, canvasSize) })
                             PlanRulerIconButton(PlanRulerIcons.Hand, words.pan, { tool = if (tool == IsoTool.PAN) IsoTool.PIPE else IsoTool.PAN; head = null })
                         }

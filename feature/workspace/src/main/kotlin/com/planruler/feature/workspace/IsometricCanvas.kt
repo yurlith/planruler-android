@@ -88,7 +88,7 @@ internal fun isoFitViewport(sheet: IsometricSheet, size: IntSize): ViewportState
     // Annotations sit outside the pipes; leave a generous frame for them.
     val spanX = max(bounds.width, 500.0)
     val spanY = max(bounds.height, 500.0)
-    val zoom = (min(width / spanX, height / spanY) * 0.7).coerceIn(ISO_MIN_ZOOM, ISO_MAX_ZOOM)
+    val zoom = (min(width / spanX, height / spanY) * 0.6).coerceIn(ISO_MIN_ZOOM, ISO_MAX_ZOOM)
     val center = bounds.center
     return ViewportState(zoom, center.x, -center.y)
 }
