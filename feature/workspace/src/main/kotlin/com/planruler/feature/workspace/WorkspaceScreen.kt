@@ -92,6 +92,9 @@ fun WorkspaceScreen(
     onImportRevision: () -> Unit,
     onCalculateAssembly: () -> Unit,
     onExportIsometric: (IsometricExportFormat) -> Unit = {},
+    openIsometricInitially: Boolean = false,
+    onInitialIsometricOpened: () -> Unit = {},
+    onIsometricVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val text = remember(settings.language) { Wt(settings.language) }
     val ui by viewModel.ui.collectAsState()
@@ -131,7 +134,7 @@ fun WorkspaceScreen(
     var templateEditor by remember { mutableStateOf<TakeoffTemplate?>(null) }
     var exactMeasurement by remember { mutableStateOf<Measurement?>(null) }
     var riseTarget by remember { mutableStateOf<Pair<MeasurementId, Int>?>(null) }
-    var isometricOpen by remember { mutableStateOf(false) }
+    var isometricOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     fun haptic(constant: Int) {
         if (settings.haptics) view.performHapticFeedback(constant)
@@ -141,7 +144,7 @@ fun WorkspaceScreen(
     LaunchedEffect(settings) { viewModel.applySettings(settings) }
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) viewModel.save()
+            if (event == Lifecycle.Event.ON_STOP) viewModel.save(showFeedback = false)
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -320,14 +323,25 @@ fun WorkspaceScreen(
 
     fun openIsometric() {
         if (draft != null) viewModel.cancel()
-        viewModel.save()
+        viewModel.save(showFeedback = false)
         viewModel.openIsometric(text.isometric)
         projectMenu = false
         overlay = null
         isometricOpen = true
     }
 
-    if (isometricOpen) {
+    LaunchedEffect(openIsometricInitially, ui.loading, ui.project?.id) {
+        if (!ui.loading && ui.project != null && (openIsometricInitially || isometricOpen)) {
+            openIsometric()
+            onInitialIsometricOpened()
+        }
+    }
+
+    LaunchedEffect(isometricOpen, ui.loading, openIsometricInitially) {
+        if (!ui.loading && !openIsometricInitially) onIsometricVisibilityChanged(isometricOpen)
+    }
+
+    if (isometricOpen && !ui.loading) {
         // The plan stays loaded underneath; leaving the editor returns to the same view.
         IsometricEditorScreen(
             viewModel = viewModel,

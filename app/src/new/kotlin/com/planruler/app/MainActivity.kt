@@ -91,6 +91,9 @@ private fun PlanRulerRoot(
     var importUri by remember { mutableStateOf(preferences.getString("import_uri", null)) }
     var importMime by remember { mutableStateOf(preferences.getString("import_mime", null)) }
     var workspaceKey by remember { mutableStateOf(projectId ?: importUri) }
+    var openIsometricInitially by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(preferences.getBoolean("isometric_open", false) && (projectId != null || importUri != null))
+    }
     var projects by remember { mutableStateOf(emptyList<PlanProject>()) }
     var trash by remember { mutableStateOf(emptyList<TrashedProject>()) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -220,13 +223,23 @@ private fun PlanRulerRoot(
             onSettings = onSettings,
             onImport = { importer.launch(arrayOf("application/pdf", "image/png", "image/jpeg")) },
             onNewDrawing = {
+                openIsometricInitially = false
                 val uri = BlankDocument.uri(UUID.randomUUID().toString())
                 importUri = uri
                 importMime = BlankDocument.MIME_TYPE
                 workspaceKey = uri
                 projectsInitialTab = ProjectsTab.PROJECTS
             },
+            onNewIsometric = {
+                val uri = BlankDocument.uri(UUID.randomUUID().toString())
+                importUri = uri
+                importMime = BlankDocument.MIME_TYPE
+                workspaceKey = uri
+                openIsometricInitially = true
+                projectsInitialTab = ProjectsTab.PROJECTS
+            },
             onOpen = {
+                openIsometricInitially = BlankDocument.isBlankUri(it.documentUri) && it.isometrics.isNotEmpty()
                 projectsInitialTab = ProjectsTab.PROJECTS
                 projectId = it.id.value
                 workspaceKey = it.id.value
@@ -356,6 +369,9 @@ private fun PlanRulerRoot(
         }
         WorkspaceScreen(
             viewModel = vm,
+            openIsometricInitially = openIsometricInitially,
+            onInitialIsometricOpened = { openIsometricInitially = false },
+            onIsometricVisibilityChanged = { preferences.edit().putBoolean("isometric_open", it).apply() },
             settings = settings,
             onSettings = onSettings,
             onProjectResolved = { id ->
@@ -366,6 +382,7 @@ private fun PlanRulerRoot(
                 }
             },
             onBack = {
+                openIsometricInitially = false
                 vm.save()
                 projectId = null
                 importUri = null

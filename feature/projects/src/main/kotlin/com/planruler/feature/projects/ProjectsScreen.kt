@@ -94,6 +94,7 @@ fun ProjectsScreen(
     onSettings: (AppSettings) -> Unit,
     onImport: () -> Unit,
     onNewDrawing: () -> Unit,
+    onNewIsometric: () -> Unit,
     onOpen: (PlanProject) -> Unit,
     onRename: (PlanProject, String) -> Unit,
     onDuplicate: (PlanProject) -> Unit,
@@ -107,7 +108,7 @@ fun ProjectsScreen(
 ) {
     val text = remember(settings.language) { Pt(settings.language) }
     val layout = rememberPlanRulerLayout(settings, focusMode = false)
-    var tab by remember(initialTab) { mutableStateOf(if (initialTab in listOf(ProjectsTab.HOME, ProjectsTab.CRM)) ProjectsTab.PROJECTS else initialTab) }
+    var tab by remember(initialTab) { mutableStateOf(if (initialTab == ProjectsTab.CRM) ProjectsTab.PROJECTS else initialTab) }
     var projectFilter by remember { mutableStateOf(ProjectFilter.ACTIVE) }
     var menuSettingsOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -224,7 +225,7 @@ fun ProjectsScreen(
         bottomBar = {
             if (layout.navigation == NavigationStyle.BOTTOM_BAR) {
                 NavigationBar {
-                    listOf(ProjectsTab.PROJECTS, ProjectsTab.WORKSHOP, ProjectsTab.MENU).forEach { candidate ->
+                    listOf(ProjectsTab.HOME, ProjectsTab.PROJECTS, ProjectsTab.WORKSHOP, ProjectsTab.MENU).forEach { candidate ->
                         NavigationBarItem(
                             selected = tab == candidate,
                             onClick = {
@@ -253,7 +254,7 @@ fun ProjectsScreen(
         Row(Modifier.fillMaxSize().padding(padding)) {
             if (layout.navigation != NavigationStyle.BOTTOM_BAR) {
                 NavigationRail {
-                    listOf(ProjectsTab.PROJECTS, ProjectsTab.WORKSHOP, ProjectsTab.MENU).forEach { candidate ->
+                    listOf(ProjectsTab.HOME, ProjectsTab.PROJECTS, ProjectsTab.WORKSHOP, ProjectsTab.MENU).forEach { candidate ->
                         NavigationRailItem(
                             selected = tab == candidate,
                             onClick = {
@@ -274,10 +275,8 @@ fun ProjectsScreen(
                         language = settings.language,
                         onImport = onImport,
                         onNewDrawing = onNewDrawing,
+                        onNewIsometric = onNewIsometric,
                         onOpen = onOpen,
-                        onProjects = { tab = ProjectsTab.PROJECTS },
-                        onWorkshop = { tab = ProjectsTab.WORKSHOP },
-                        onCrm = { tab = ProjectsTab.CRM },
                     )
                     tab == ProjectsTab.MENU && menuSettingsOpen -> Box(
                         Modifier.fillMaxSize().testTag(PlanRulerTestTags.MenuSettings),
@@ -388,13 +387,10 @@ private fun HomeDashboard(
     language: AppLanguage,
     onImport: () -> Unit,
     onNewDrawing: () -> Unit,
+    onNewIsometric: () -> Unit,
     onOpen: (PlanProject) -> Unit,
-    onProjects: () -> Unit,
-    onWorkshop: () -> Unit,
-    onCrm: () -> Unit,
 ) {
     val recent = remember(projects) { projects.sortedByDescending(PlanProject::modifiedAtEpochMs).take(3) }
-    val latest = recent.firstOrNull()
     LazyVerticalGrid(
         columns = GridCells.Adaptive(260.dp),
         modifier = Modifier.fillMaxSize().testTag(PlanRulerTestTags.HomeRoot),
@@ -403,24 +399,31 @@ private fun HomeDashboard(
         verticalArrangement = Arrangement.spacedBy(Space.x3),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            PlanRulerHeroCard(
-                title = latest?.name ?: uiText(language, UiTextKey.HOME_TITLE),
-                body = if (latest == null) {
-                    uiText(language, UiTextKey.HOME_SUBTITLE)
-                } else {
-                    uiText(language, UiTextKey.PROJECTS_SUBTITLE)
-                },
-                actionLabel = uiText(
-                    language,
-                    if (latest == null) UiTextKey.IMPORT_PLAN else UiTextKey.CONTINUE_PROJECT,
-                ),
-                onAction = { if (latest == null) onImport() else onOpen(latest) },
-                icon = if (latest == null) PlanRulerIcons.Home else PlanRulerIcons.Folder,
-                supportingText = formatProjectCount(language, projects.size),
-            )
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) {
             Text(uiText(language, UiTextKey.QUICK_ACTIONS), style = MaterialTheme.typography.titleLarge)
+        }
+        item {
+            PlanRulerToolTile(
+                icon = PlanRulerIcons.Polyline,
+                title = when (language) {
+                    AppLanguage.RUSSIAN -> "Трубы на изосетке"
+                    AppLanguage.ENGLISH -> "Pipes on isometric paper"
+                    AppLanguage.GERMAN -> "Rohre auf Isometrieraster"
+                    AppLanguage.POLISH -> "Rury na siatce izometrycznej"
+                    AppLanguage.FRENCH -> "Tubes sur grille isométrique"
+                    AppLanguage.ITALIAN -> "Tubi su griglia isometrica"
+                },
+                body = when (language) {
+                    AppLanguage.RUSSIAN -> "Рисуйте трассу, задавайте длины и собирайте этаж из двух отводов."
+                    AppLanguage.ENGLISH -> "Draw runs, enter lengths and add a two-elbow offset."
+                    AppLanguage.GERMAN -> "Leitungen zeichnen, Längen eingeben und eine Etage mit zwei Bögen einfügen."
+                    AppLanguage.POLISH -> "Rysuj trasy, wpisuj długości i dodaj odsadzkę z dwóch kolan."
+                    AppLanguage.FRENCH -> "Tracez les tubes, saisissez les longueurs et ajoutez une baïonnette à deux coudes."
+                    AppLanguage.ITALIAN -> "Disegna tubi, inserisci lunghezze e aggiungi uno sfalsamento con due curve."
+                },
+                onClick = onNewIsometric,
+                modifier = Modifier.testTag("new-isometric"),
+                accent = MaterialTheme.colorScheme.primary,
+            )
         }
         item {
             PlanRulerToolTile(
@@ -440,55 +443,6 @@ private fun HomeDashboard(
                 onClick = onImport,
                 modifier = Modifier.testTag(PlanRulerTestTags.ProjectsFab),
             )
-        }
-        item {
-            PlanRulerToolTile(
-                icon = PlanRulerIcons.Ruler,
-                title = uiText(language, UiTextKey.OPEN_WORKSHOP),
-                body = uiText(language, UiTextKey.WORKSHOP_SUBTITLE),
-                onClick = onWorkshop,
-                accent = MaterialTheme.colorScheme.secondary,
-            )
-        }
-        item {
-            PlanRulerToolTile(
-                icon = PlanRulerIcons.Schedule,
-                title = uiText(language, UiTextKey.OPEN_CRM),
-                body = uiText(language, UiTextKey.MENU_PROFILE_BODY),
-                onClick = onCrm,
-                accent = MaterialTheme.colorScheme.tertiary,
-            )
-        }
-        item {
-            PlanRulerToolTile(
-                icon = PlanRulerIcons.Folder,
-                title = uiText(language, UiTextKey.NAV_PROJECTS),
-                body = formatProjectCount(language, projects.size),
-                onClick = onProjects,
-            )
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            ElevatedCard(colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(Space.x4),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.x3),
-                ) {
-                    Icon(PlanRulerIcons.Check, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                    Column {
-                        Text(
-                            uiText(language, UiTextKey.LOCAL_ONLY),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                        Text(
-                            uiText(language, UiTextKey.LOCAL_ONLY_BODY),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                }
-            }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Text(uiText(language, UiTextKey.RECENT_PROJECTS), style = MaterialTheme.typography.titleLarge)

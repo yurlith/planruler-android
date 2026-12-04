@@ -51,6 +51,9 @@ class PlanRulerUiTest {
             .clear()
             .putString("language", "ENGLISH")
             .commit()
+        // Leave the old workspace before deleting its file: retained ViewModels may still save.
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
         context.filesDir.resolve("projects").apply {
             deleteRecursively()
             mkdirs()
@@ -91,11 +94,11 @@ class PlanRulerUiTest {
     }
 
     @Test
-    fun simplifiedShellExposesPlansPipesAndSettings() {
-        listOf("PROJECTS", "WORKSHOP", "MENU").forEach { destination ->
+    fun shellExposesQuickStartPlansPipesAndSettings() {
+        listOf("HOME", "PROJECTS", "WORKSHOP", "MENU").forEach { destination ->
             compose.onNodeWithTag(PlanRulerTestTags.navigation(destination)).assertIsDisplayed()
         }
-        compose.onNodeWithTag(PlanRulerTestTags.navigation("HOME")).assertDoesNotExist()
+        compose.onNodeWithTag("new-isometric").assertIsDisplayed()
         compose.onNodeWithTag(PlanRulerTestTags.navigation("CRM")).assertDoesNotExist()
         compose.onNodeWithTag(PlanRulerTestTags.navigation("MENU")).performClick()
         compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag).assertIsDisplayed()

@@ -157,6 +157,26 @@ class IsometricEngine(
         return IsoResult.Ok(RunAdded(created.last().id, created.map { it.id }, startNode, endId, joined || stops.isNotEmpty()))
     }
 
+    /** Adds a complete connected path with one undo step; any refused leg leaves the sheet unchanged. */
+    fun addPath(start: RunStart, deltas: List<Vec3>, spec: IsoPipeSpec): IsoResult<List<RunAdded>> {
+        if (deltas.isEmpty() || deltas.size > 64) return IsoResult.Error(IsoError.Invalid("Path must contain 1 to 64 runs"))
+        // Build privately: a refused leg must leave neither half an offset nor a split host pipe.
+        val draft = IsometricEngine(sheet, clock, idGenerator, historyLimit = 1)
+        val added = mutableListOf<RunAdded>()
+        var next = start
+        for (delta in deltas) {
+            when (val result = draft.addRun(next, delta, spec)) {
+                is IsoResult.Error -> return result
+                is IsoResult.Ok -> {
+                    added += result.value
+                    next = RunStart.Node(result.value.endNodeId)
+                }
+            }
+        }
+        commit(draft.sheet)
+        return IsoResult.Ok(added)
+    }
+
     /** Sets the true length of a run; the side of [keep] stays, everything beyond moves along the run. */
     fun setPipeLength(pipeId: IsoPipeId, lengthMm: Double, keep: IsoNodeId? = null): IsoResult<Unit> {
         if (!lengthMm.isFinite() || lengthMm < IsoNetwork.MIN_LENGTH_MM) return IsoResult.Error(IsoError.ZeroLength)
@@ -305,6 +325,10 @@ class IsometricEngine(
 
     fun setProjection(style: IsoProjectionStyle) {
         if (style != sheet.projection) commit(sheet.copy(projection = style))
+    }
+
+    fun setGridStyle(style: com.planruler.model.IsoGridStyle) {
+        if (style != sheet.gridStyle) commit(sheet.copy(gridStyle = style))
     }
 
     fun setGridStep(stepMm: Double): IsoResult<Unit> {

@@ -868,7 +868,7 @@ class WorkspaceViewModel(
         (engine.evaluate(measurement) as? EngineResult.Ok)?.value
     fun clearMessage() { mutableUi.value = ui.value.copy(message = null) }
 
-    fun save() { viewModelScope.launch { saveNow(showFeedback = true) } }
+    fun save(showFeedback: Boolean = true) { viewModelScope.launch { saveNow(showFeedback = showFeedback) } }
 
     /** Creates a workshop draft from one measured route and persists both in one project snapshot. */
     fun createInstallationJob(measurement: Measurement, onCreated: () -> Unit): Boolean {
