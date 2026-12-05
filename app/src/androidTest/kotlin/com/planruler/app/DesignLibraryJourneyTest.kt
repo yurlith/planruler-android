@@ -37,6 +37,7 @@ class DesignLibraryJourneyTest {
         compose.onNodeWithTag("library-family-pe-sole").performClick()
         compose.onNodeWithTag("library-use").assertIsEnabled()
         shot("design-sole.png")
+        compose.onNodeWithTag("library-custom").performScrollTo().performClick()
         compose.onNodeWithTag("library-wall").performTextReplacement("20")
         compose.onNodeWithTag("library-use").assertIsNotEnabled()
         compose.onNodeWithTag("library-wall").performTextReplacement("3")
@@ -56,20 +57,20 @@ class DesignLibraryJourneyTest {
         assertEquals(32.0, spec.outsideDiameterMm!!, 0.0)
         assertEquals(3.0, spec.wallThicknessMm!!, 0.0)
     }
-    @Test fun catalogSearchAndManualDimensionsAreUsable() {
+    @Test fun catalogSearchOffersReadyManufacturerDimensions() {
         compose.onNodeWithTag("iso-pipe-settings").performClick()
         compose.onNodeWithTag("library-search").performTextInput("Mapress")
         compose.onNodeWithTag("library-family-geberit-pe").assertDoesNotExist()
         compose.onNodeWithTag("library-family-mapress").performClick()
-        compose.onNodeWithTag("library-use").assertIsNotEnabled()
-        compose.onNodeWithTag("library-outside").performTextReplacement("54")
-        compose.onNodeWithTag("library-wall").performTextReplacement("1,5")
-        device.pressBack()
+        compose.onNodeWithTag("library-use").assertIsEnabled()
+        compose.onNodeWithTag("library-size-54-1.5").performScrollTo().performClick()
+        shot("catalog-mapress-ready.png")
         compose.onNodeWithTag("library-use").performClick()
         compose.onNodeWithTag("iso-add-run").performClick()
         compose.waitUntil(10_000) { sheet()?.pipes?.size == 1 }
         assertEquals("mapress", sheet()!!.pipes.single().spec.libraryFamilyId)
         assertEquals(1.5, sheet()!!.pipes.single().spec.wallThicknessMm!!, 0.0)
+        assertEquals("39008", sheet()!!.pipes.single().spec.catalogArticle)
     }
     private fun sheet(): IsometricSheet? = runBlocking {
         val id = context.getSharedPreferences("planruler-ui-state", 0).getString("project_id", null) ?: return@runBlocking null

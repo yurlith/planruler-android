@@ -80,10 +80,10 @@ class IsometricEngine(
         mutableState.value = IsoEngineState(sheet)
     }
 
-    fun addRun(start: RunStart, delta: Vec3, spec: IsoPipeSpec): IsoResult<RunAdded> {
+    fun addRun(start: RunStart, delta: Vec3, spec: IsoPipeSpec, connectExisting: Boolean = true): IsoResult<RunAdded> {
         if (!delta.isFinite || delta.length < IsoNetwork.MIN_LENGTH_MM) return IsoResult.Error(IsoError.ZeroLength)
         var draft = sheet
-        val startNode = when (val resolved = resolveStart(draft, start)) {
+        val startNode = when (val resolved = resolveStart(draft, start, connectExisting)) {
             is IsoResult.Error -> return resolved
             is IsoResult.Ok -> {
                 draft = resolved.value.first
@@ -99,13 +99,22 @@ class IsometricEngine(
         }
         if (overlaps) return IsoResult.Error(IsoError.Overlap)
         val end = origin + delta
+        // Isolating joints permits crossings, never two lengths occupying the same axis.
+        if (!connectExisting && network.sheet.pipes.any { pipe ->
+                val a = network.position(pipe.from) ?: return@any false
+                val b = network.position(pipe.to) ?: return@any false
+                val va = a - origin; val vb = b - origin
+                val ta = va.dot(direction); val tb = vb.dot(direction)
+                (va - direction * ta).length <= MERGE_MM && (vb - direction * tb).length <= MERGE_MM &&
+                    minOf(maxOf(ta, tb), delta.length) - maxOf(minOf(ta, tb), 0.0) > MERGE_MM
+            }) return IsoResult.Error(IsoError.Overlap)
 
         var joined = false
-        var endNode: IsoNodeId? = draft.nodes.firstOrNull { it.position.toVec().distanceTo(end) <= MERGE_MM }?.id
+        var endNode: IsoNodeId? = if (connectExisting) draft.nodes.firstOrNull { it.position.toVec().distanceTo(end) <= MERGE_MM }?.id else null
         if (endNode == startNode) return IsoResult.Error(IsoError.ZeroLength)
         if (endNode != null) {
             joined = true
-        } else {
+        } else if (connectExisting) {
             val hostPipe = draft.pipes.firstOrNull { pipe ->
                 val a = network.position(pipe.from) ?: return@firstOrNull false
                 val b = network.position(pipe.to) ?: return@firstOrNull false
@@ -136,7 +145,7 @@ class IsometricEngine(
         }
 
         // Existing nodes lying exactly on the new run become joints, keeping the topology true.
-        val stops = draft.nodes
+        val stops = (if (connectExisting) draft.nodes else emptyList())
             .filter { it.id != startNode && it.id != endId }
             .mapNotNull { node ->
                 val (distance, t) = distanceToSegment(node.position.toVec(), origin, end)
@@ -158,14 +167,14 @@ class IsometricEngine(
     }
 
     /** Adds a complete connected path with one undo step; any refused leg leaves the sheet unchanged. */
-    fun addPath(start: RunStart, deltas: List<Vec3>, spec: IsoPipeSpec): IsoResult<List<RunAdded>> {
+    fun addPath(start: RunStart, deltas: List<Vec3>, spec: IsoPipeSpec, connectExisting: Boolean = true): IsoResult<List<RunAdded>> {
         if (deltas.isEmpty() || deltas.size > 64) return IsoResult.Error(IsoError.Invalid("Path must contain 1 to 64 runs"))
         // Build privately: a refused leg must leave neither half an offset nor a split host pipe.
         val draft = IsometricEngine(sheet, clock, idGenerator, historyLimit = 1)
         val added = mutableListOf<RunAdded>()
         var next = start
         for (delta in deltas) {
-            when (val result = draft.addRun(next, delta, spec)) {
+            when (val result = draft.addRun(next, delta, spec, connectExisting)) {
                 is IsoResult.Error -> return result
                 is IsoResult.Ok -> {
                     added += result.value
@@ -391,7 +400,7 @@ class IsometricEngine(
         mutableState.value = IsoEngineState(next.copy(modifiedAtEpochMs = clock()), canUndo = true, canRedo = false)
     }
 
-    private fun resolveStart(draft: IsometricSheet, start: RunStart): IsoResult<Pair<IsometricSheet, IsoNodeId>> = when (start) {
+    private fun resolveStart(draft: IsometricSheet, start: RunStart, connectExisting: Boolean): IsoResult<Pair<IsometricSheet, IsoNodeId>> = when (start) {
         is RunStart.Node ->
             if (draft.nodes.any { it.id == start.id }) IsoResult.Ok(draft to start.id)
             else IsoResult.Error(IsoError.NotFound(start.id.value))
@@ -403,6 +412,12 @@ class IsometricEngine(
             } else {
                 val length = network.length(pipe)
                 when {
+                    !connectExisting -> {
+                        val a = network.position(pipe.from)!!
+                        val b = network.position(pipe.to)!!
+                        val point = a + (b - a) * (start.distanceMm / length).coerceIn(0.0, 1.0)
+                        resolveStart(draft, RunStart.Point(point), false)
+                    }
                     start.distanceMm <= MERGE_MM -> IsoResult.Ok(draft to pipe.from)
                     start.distanceMm >= length - MERGE_MM -> IsoResult.Ok(draft to pipe.to)
                     else -> split(draft, pipe.id, start.distanceMm)
@@ -413,12 +428,12 @@ class IsometricEngine(
             if (!start.position.isFinite) {
                 IsoResult.Error(IsoError.Invalid("Position must be finite"))
             } else {
-                val existing = draft.nodes.firstOrNull { it.position.toVec().distanceTo(start.position) <= MERGE_MM }
+                val existing = if (connectExisting) draft.nodes.firstOrNull { it.position.toVec().distanceTo(start.position) <= MERGE_MM } else null
                 if (existing != null) {
                     IsoResult.Ok(draft to existing.id)
                 } else {
                     val network = IsoNetwork(draft)
-                    val host = draft.pipes.firstOrNull { pipe ->
+                    val host = (if (connectExisting) draft.pipes else emptyList()).firstOrNull { pipe ->
                         val a = network.position(pipe.from) ?: return@firstOrNull false
                         val b = network.position(pipe.to) ?: return@firstOrNull false
                         distanceToSegment(start.position, a, b).first <= MERGE_MM

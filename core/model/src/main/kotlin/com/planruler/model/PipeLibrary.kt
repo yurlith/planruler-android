@@ -13,6 +13,16 @@ data class PipeLibraryFamily(
 
 enum class PipeApplication { WATER, HEATING, DRAINAGE, BRINE }
 
+/** One selectable physical size, tied to its actual series and manufacturer source. */
+data class PipeCatalogSize(
+    val familyId: String,
+    val variant: String,
+    val size: PipeLibrarySize,
+    val dn: Int?,
+    val article: String?,
+    val source: String,
+)
+
 data class PipeLibrarySize(val outsideMm: Double, val wallMm: Double, val sdr: Int? = null) {
     init {
         require(outsideMm.isFinite() && outsideMm > 0)
@@ -24,6 +34,21 @@ data class PipeLibrarySize(val outsideMm: Double, val wallMm: Double, val sdr: I
 
 object SwissPipeLibrary {
     private val supply = setOf(PipeApplication.WATER, PipeApplication.HEATING)
+    private val steelSource = "https://www.zelpo.sk/e-brochure/PL/Steel-tubes-and-pipes-handbook-of-Zeleziarne-Podbrezova-Group-2025.pdf"
+    // Same selected EN 10220 series already verified in core:pipe-calculator; not EN 10255-M.
+    private val steel = listOf(
+        Triple(15, 21.3, 2.0), Triple(20, 26.9, 2.3), Triple(25, 33.7, 2.6), Triple(32, 42.4, 2.6),
+        Triple(40, 48.3, 2.6), Triple(50, 60.3, 2.9), Triple(65, 76.1, 2.9), Triple(80, 88.9, 3.2),
+        Triple(100, 114.3, 3.6), Triple(125, 139.7, 4.0), Triple(150, 168.3, 4.5), Triple(200, 219.1, 6.3),
+        Triple(250, 273.0, 6.3), Triple(300, 323.9, 7.1),
+    ).map { (dn, d, e) -> PipeCatalogSize("steel", "EN 10220 · ŽP", PipeLibrarySize(d, e), dn, null, steelSource) }
+    val catalog: List<PipeCatalogSize> = importedPipeSizes + steel +
+        importedPipeSizes.filter { it.familyId == "mapress" && it.variant == "Edelstahl 1.4401" }
+            .map { it.copy(familyId = "stainless", variant = "Geberit Mapress 1.4401") } +
+        importedPipeSizes.filter { it.familyId == "optiflex" && it.variant == "PE-Xc flexibel" }
+            .map { it.copy(familyId = "pex", variant = "Nussbaum Optiflex PE-Xc") } +
+        PipeCatalogSize("pe-sole", "HakaGerodur GEROtherm KIT", PipeLibrarySize(32.0, 3.0, 11), null, null,
+            "https://www.hakagerodur.ch/de/gerotherm-kit-erdreichkollektoren/")
     val families = listOf(
         PipeLibraryFamily("steel", "Stahl", listOf("Schwarz", "Verzinkt"), 0xFF65717E, setOf(PipeApplication.HEATING)),
         PipeLibraryFamily("stainless", "Chromstahl", listOf("Edelstahl"), 0xFFB7C7D6, supply),
@@ -45,9 +70,15 @@ object SwissPipeLibrary {
             "https://catalog.geberit.ch/de-CH/product/PRO_101426"),
         PipeLibraryFamily("pe-sole", "PE100-RC", listOf("HakaGerodur GEROtherm KIT"), 0xFF3E4C5C, setOf(PipeApplication.BRINE),
             "https://www.hakagerodur.ch/de/gerotherm-kit-erdreichkollektoren/", PipeLibrarySize(32.0, 3.0, 11)),
-    )
+    ).map { family -> family.copy(variants = catalog.filter { it.familyId == family.id }.map { it.variant }.distinct()) }
 
     fun family(id: String?) = families.firstOrNull { it.id == id }
+
+    fun sizes(familyId: String, variant: String) = catalog.filter { it.familyId == familyId && it.variant == variant }
+
+    fun spec(entry: PipeCatalogSize, service: IsoPipeSystem): IsoPipeSpec = requireNotNull(
+        spec(requireNotNull(family(entry.familyId)), entry.variant, entry.size.outsideMm.toString(), entry.size.wallMm.toString(), service),
+    )
 
     /** Store physical dimensions separately from DN; a d32 pipe is not automatically DN32. */
     fun spec(family: PipeLibraryFamily, variant: String, outside: String, wall: String, service: IsoPipeSystem): IsoPipeSpec? {
@@ -56,7 +87,7 @@ object SwissPipeLibrary {
         val d = number(outside) ?: return null
         val e = number(wall) ?: return null
         val size = runCatching { PipeLibrarySize(d, e) }.getOrNull() ?: return null
-        val sdr = family.referenceSize?.takeIf { it.outsideMm == d && it.wallMm == e }?.sdr
+        val entry = sizes(family.id, variant).firstOrNull { it.size.outsideMm == d && it.size.wallMm == e }
         return IsoPipeSpec(
             system = when (family.applications) {
                 setOf(PipeApplication.DRAINAGE) -> IsoPipeSystem.SEWER
@@ -64,8 +95,10 @@ object SwissPipeLibrary {
                 else -> service
             },
             material = "${family.name} · $variant · Ø${size.outsideMm} × ${size.wallMm} mm",
+            nominalDiameter = entry?.dn,
             libraryFamilyId = family.id, libraryVariant = variant,
-            outsideDiameterMm = d, wallThicknessMm = e, sdr = sdr,
+            outsideDiameterMm = d, wallThicknessMm = e, sdr = entry?.size?.sdr,
+            catalogArticle = entry?.article, catalogSource = entry?.source,
         )
     }
 }

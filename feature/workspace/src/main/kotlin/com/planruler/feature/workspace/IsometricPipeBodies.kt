@@ -47,10 +47,25 @@ internal fun DrawScope.drawPipeBodies(sheet: IsometricSheet, transform: com.plan
         bodies += Body(path, start, end, width(incident[0]), color(incident[0]), incident.any { it.id in selection.pipeIds })
         collars += Triple(start, ua, width(incident[0])); collars += Triple(end, ub, width(incident[1]))
     }
+    val crossings = IsoCrossings.of(sheet)
     sheet.pipes.forEach { pipe ->
         val a = trims[pipe.id to pipe.from] ?: points[pipe.from] ?: return@forEach
         val b = trims[pipe.id to pipe.to] ?: points[pipe.to] ?: return@forEach
-        bodies += Body(Path().apply { moveTo(a.x,a.y); lineTo(b.x,b.y) }, a, b, width(pipe), color(pipe), pipe.id in selection.pipeIds)
+        val originalA = points[pipe.from] ?: return@forEach
+        val originalB = points[pipe.to] ?: return@forEach
+        val length = (originalB - originalA).getDistance().toDouble()
+        val startTrim = (a - originalA).getDistance() / length
+        val endTrim = 1 - (b - originalB).getDistance() / length
+        IsoCrossings.visibleRanges(pipe.id, length, crossings) { crossing ->
+            (network.pipesById[crossing.over]?.let(::width) ?: width(pipe)).toDouble() / 2 + width(pipe) / 2 + 5.dp.toPx()
+        }.forEach { (from, to) ->
+            val lo = maxOf(from, startTrim); val hi = minOf(to, endTrim)
+            if (hi > lo) {
+                val p = originalA + (originalB - originalA) * lo.toFloat()
+                val q = originalA + (originalB - originalA) * hi.toFloat()
+                bodies += Body(Path().apply { moveTo(p.x,p.y); lineTo(q.x,q.y) }, p, q, width(pipe), color(pipe), pipe.id in selection.pipeIds)
+            }
+        }
     }
     // Draw all outlines first: tee junctions stay connected without a line across their bore.
     bodies.forEach { body ->

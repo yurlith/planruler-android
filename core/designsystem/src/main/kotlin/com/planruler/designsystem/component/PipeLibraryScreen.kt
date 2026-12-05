@@ -19,6 +19,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,6 +41,8 @@ fun PipeLibraryScreen(
     onStandardDimensions: (() -> Unit)? = null,
 ) {
     val words = LibraryCopy(language)
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var application by rememberSaveable { mutableStateOf<PipeApplication?>(null) }
@@ -71,7 +75,7 @@ fun PipeLibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxSize().testTag("library-families")) {
                     items(families, key = { it.id }) { item ->
-                        Surface(onClick = { selected = item.id }, shape = MaterialTheme.shapes.medium,
+                        Surface(onClick = { focus.clearFocus(); keyboard?.hide(); selected = item.id }, shape = MaterialTheme.shapes.medium,
                             color = if (current.libraryFamilyId == item.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth().testTag("library-family-${item.id}")) {
@@ -95,7 +99,7 @@ fun PipeLibraryScreen(
                 }
             }
         } else {
-            key(family.id) { PipeLibraryDetail(family, current, words, onSelect, Modifier.weight(1f)) }
+            key(family.id) { PipeLibraryDetail(family, current, words, onSelect?.let { action -> { spec -> focus.clearFocus(); keyboard?.hide(); action(spec) } }, Modifier.weight(1f)) }
         }
     }
 }
@@ -105,8 +109,12 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
     onSelect: ((IsoPipeSpec) -> Unit)?, modifier: Modifier) {
     val same = current.libraryFamilyId == family.id
     var variant by rememberSaveable { mutableStateOf(current.libraryVariant?.takeIf { same && it in family.variants } ?: family.variants.first()) }
-    var outside by rememberSaveable { mutableStateOf((current.outsideDiameterMm?.takeIf { same } ?: family.referenceSize?.outsideMm)?.let(::libraryNumber).orEmpty()) }
-    var wall by rememberSaveable { mutableStateOf((current.wallThicknessMm?.takeIf { same } ?: family.referenceSize?.wallMm)?.let(::libraryNumber).orEmpty()) }
+    val entries = SwissPipeLibrary.sizes(family.id, variant)
+    val initial = entries.firstOrNull { same && it.size.outsideMm == current.outsideDiameterMm && it.size.wallMm == current.wallThicknessMm }
+        ?: entries.firstOrNull { it.size.outsideMm == 20.0 } ?: entries.first()
+    var outside by rememberSaveable { mutableStateOf((current.outsideDiameterMm?.takeIf { same } ?: initial.size.outsideMm).let(::libraryNumber)) }
+    var wall by rememberSaveable { mutableStateOf((current.wallThicknessMm?.takeIf { same } ?: initial.size.wallMm).let(::libraryNumber)) }
+    var custom by rememberSaveable { mutableStateOf(same && entries.none { it.size.outsideMm == current.outsideDiameterMm && it.size.wallMm == current.wallThicknessMm }) }
     var menu by remember { mutableStateOf(false) }
     val spec = SwissPipeLibrary.spec(family, variant, outside, wall, current.system)
     val uri = LocalUriHandler.current
@@ -117,13 +125,34 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
                     Text(variant, Modifier.weight(1f), maxLines = 2); Text("⌄")
                 }
                 DropdownMenu(menu, { menu = false }) { family.variants.forEach { value ->
-                    DropdownMenuItem(text = { Text(value) }, onClick = { variant = value; menu = false })
+                    DropdownMenuItem(text = { Text(value) }, onClick = {
+                        val next = SwissPipeLibrary.sizes(family.id, value).let { sizes -> sizes.firstOrNull { libraryNumber(it.size.outsideMm) == outside } ?: sizes.first() }
+                        variant = value; outside = libraryNumber(next.size.outsideMm); wall = libraryNumber(next.size.wallMm); custom = false; menu = false
+                    })
                 } }
             }
+            Text(words.chooseSize, style = MaterialTheme.typography.labelLarge)
+            entries.chunked(3).forEach { group -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                group.forEach { entry ->
+                    val d = libraryNumber(entry.size.outsideMm); val e = libraryNumber(entry.size.wallMm)
+                    val active = !custom && outside == d && wall == e
+                    Surface(onClick = { outside = d; wall = e; custom = false },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("library-size-$d-$e"),
+                        shape = MaterialTheme.shapes.small,
+                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
+                        Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("Ø $d", style = MaterialTheme.typography.labelLarge)
+                            Text("× $e mm" + (entry.size.sdr?.let { " · SDR$it" } ?: ""), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+                repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
+            } }
             Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                 Column {
-                    Box(Modifier.fillMaxWidth().height(156.dp)) {
+                    Box(Modifier.fillMaxWidth().height(132.dp)) {
                         Canvas(Modifier.fillMaxSize()) {
                             val step = 16.dp.toPx()
                             var x = -size.height * 2
@@ -138,7 +167,7 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
                                 wallRatio = spec?.let { (it.wallThicknessMm!! / it.outsideDiameterMm!!).toFloat() } ?: .16f)
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("Ø ${spec?.outsideDiameterMm?.let(::libraryNumber) ?: "—"}", fontWeight = FontWeight.Bold)
-                                Canvas(Modifier.size(78.dp).padding(4.dp)) {
+                                Canvas(Modifier.size(64.dp).padding(4.dp)) {
                                     val radius = size.minDimension / 2
                                     val ratio = spec?.let { (it.wallThicknessMm!! / it.outsideDiameterMm!!).toFloat() } ?: .16f
                                     drawCircle(Color(family.colorArgb), radius)
@@ -156,7 +185,9 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            spec?.catalogArticle?.let { Text("Art. $it", style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("library-article")) }
+            TextButton({ custom = !custom }, Modifier.testTag("library-custom"), contentPadding = PaddingValues(0.dp)) { Text(words.custom) }
+            if (custom) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(outside, { outside = it.take(12) }, Modifier.weight(1f).testTag("library-outside"),
                     label = { Text(words.outside) }, suffix = { Text("mm") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = outside.isNotEmpty() && spec == null)
@@ -164,9 +195,7 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
                     label = { Text(words.wall) }, suffix = { Text("mm") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = wall.isNotEmpty() && spec == null)
             }
-            Text(if (family.referenceSize != null) words.reference else words.manual, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            family.source?.let { source -> TextButton({ uri.openUri(source) }, contentPadding = PaddingValues(0.dp)) { Text(words.source) } }
+            (spec?.catalogSource ?: initial.source).let { source -> TextButton({ uri.openUri(source) }, contentPadding = PaddingValues(0.dp)) { Text(words.source) } }
         }
         if (onSelect != null) Button({ spec?.let(onSelect) }, enabled = spec != null,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(min = 48.dp).testTag("library-use"), shape = MaterialTheme.shapes.medium) {
@@ -188,13 +217,15 @@ private class LibraryCopy(private val language: AppLanguage) {
     val noResults get() = t("Ничего не найдено", "No matching systems", "Keine Systeme gefunden", "Brak systemów", "Aucun système trouvé", "Nessun sistema trovato")
     val outside get() = t("Наружный Ø", "Outside Ø", "Aussen-Ø", "Zewnętrzna Ø", "Ø extérieur", "Ø esterno")
     val wall get() = t("Стенка", "Wall", "Wand", "Ścianka", "Paroi", "Parete")
+    val chooseSize get() = t("Выберите размер трубы", "Choose pipe size", "Rohrmass wählen", "Wybierz rozmiar rury", "Choisissez la dimension", "Scegli la dimensione")
+    val custom get() = t("Свой размер", "Custom dimensions", "Eigene Masse", "Własne wymiary", "Dimensions personnalisées", "Dimensioni personalizzate")
     val source get() = t("Каталог производителя ↗", "Manufacturer catalog ↗", "Herstellerkatalog ↗", "Katalog producenta ↗", "Catalogue fabricant ↗", "Catalogo produttore ↗")
     val manual get() = t("Введите размеры из паспорта трубы. Фитинги подбираются по конкретной системе.", "Enter dimensions from the pipe datasheet. Match fittings to the specific system.", "Masse aus dem Rohrdatenblatt eingeben. Fittings nach dem konkreten System wählen.", "Wpisz wymiary z karty rury. Dobierz złączki do konkretnego systemu.", "Saisissez les cotes de la fiche du tube. Choisissez les raccords du système précis.", "Inserisci le quote della scheda del tubo. Scegli raccordi del sistema specifico.")
     val reference get() = t("Пример из каталога: GEROtherm KIT 32 × 3,0 · SDR11. Другой размер вводится вручную.", "Catalog example: GEROtherm KIT 32 × 3.0 · SDR11. Enter other sizes manually.", "Katalogbeispiel: GEROtherm KIT 32 × 3,0 · SDR11. Andere Masse manuell eingeben.", "Przykład katalogowy: GEROtherm KIT 32 × 3,0 · SDR11. Inne wymiary wpisz ręcznie.", "Exemple catalogue : GEROtherm KIT 32 × 3,0 · SDR11. Autres cotes à saisir.", "Esempio catalogo: GEROtherm KIT 32 × 3,0 · SDR11. Altre quote manuali.")
     val use get() = t("Использовать в трассе", "Use in drawing", "In Leitung verwenden", "Użyj na trasie", "Utiliser dans le tracé", "Usa nel percorso")
     val standardDimensions get() = t("Размеры стандартных деталей", "Standard fitting dimensions", "Masse der Normbauteile", "Wymiary kształtek normowych", "Cotes des pièces normalisées", "Quote dei pezzi standard")
     fun subtitle(f: PipeLibraryFamily): String = when (f.id) {
-        "steel" -> t("Чёрная / оцинкованная", "Black / galvanised", "Schwarz / verzinkt", "Czarna / ocynkowana", "Noir / galvanisé", "Nero / zincato")
+        "steel" -> "EN 10220 · ŽP"
         "stainless" -> t("Нержавеющая сталь", "Stainless steel", "Edelstahl", "Stal nierdzewna", "Acier inoxydable", "Acciaio inox")
         "geberit-pe", "silent-db20" -> application(PipeApplication.DRAINAGE)
         "pe-sole" -> "Sole · GEROtherm"

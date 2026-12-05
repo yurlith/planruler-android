@@ -59,6 +59,8 @@ data class IsoPipeSpec(
     val outsideDiameterMm: Double? = null,
     val wallThicknessMm: Double? = null,
     val sdr: Int? = null,
+    val catalogArticle: String? = null,
+    val catalogSource: String? = null,
 )
 
 @Serializable

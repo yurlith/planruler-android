@@ -49,6 +49,7 @@ internal fun IsoDrawingDock(
     onAdd: () -> Unit,
     onFinish: () -> Unit,
     hasHead: Boolean,
+    canAdd: Boolean = true,
 ) {
     val words = IsoWorkbenchText(language)
     val focus = LocalFocusManager.current
@@ -59,11 +60,11 @@ internal fun IsoDrawingDock(
             OutlinedTextField(length, onLength, label = { Text(words.length) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f).testTag("iso-run-length"))
-            Button({ focus.clearFocus(); keyboard?.hide(); onAdd() }, enabled = isometricTypedLength(length) != null,
+            Button({ focus.clearFocus(); keyboard?.hide(); onAdd() }, enabled = canAdd && isometricTypedLength(length) != null,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("iso-add-run"), shape = MaterialTheme.shapes.medium,
                 contentPadding = PaddingValues(horizontal = 8.dp)) { Text("+ " + words.addPipe, maxLines = 1) }
-            if (hasHead) IconButton(onFinish, Modifier.testTag("iso-finish-run")) {
-                Text("✓", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = words.finish })
+            if (hasHead) TextButton({ focus.clearFocus(); keyboard?.hide(); onFinish() }, Modifier.testTag("iso-finish-run"), contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text(words.finish, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -257,7 +258,15 @@ internal class IsoWorkbenchText(private val language: AppLanguage) {
     val snap get() = t("Шаг", "Snap", "Schritt", "Krok", "Pas", "Passo")
     val parts get() = t("Детали", "Parts", "Teile", "Części", "Pièces", "Pezzi")
     val pan get() = t("Переместить поле", "Pan paper", "Raster verschieben", "Przesuń siatkę", "Déplacer la grille", "Sposta la griglia")
-    val drawHint get() = t("Ведите пальцем по осям. Два пальца — масштаб и сдвиг.", "Draw along the axes. Use two fingers to pan and zoom.", "Entlang der Achsen zeichnen. Zwei Finger: Verschieben und Zoom.", "Rysuj wzdłuż osi. Dwa palce: przesuwanie i zoom.", "Dessinez sur les axes. Deux doigts : déplacer et zoomer.", "Disegna lungo gli assi. Due dita: sposta e ingrandisci.")
+    val drawHint get() = t("Ведите пальцем — рисовать. Нажмите трубу — изменить.", "Drag to draw. Tap a pipe to edit.", "Ziehen: zeichnen. Rohr antippen: bearbeiten.", "Przeciągnij, by rysować. Dotknij rury, by edytować.", "Glissez pour tracer. Touchez un tube pour modifier.", "Trascina per disegnare. Tocca un tubo per modificarlo.")
+    val startHint get() = t("Нажмите на поле: начало новой трассы", "Tap the paper to place the new start", "Raster antippen: neue Leitung beginnen", "Dotknij siatki, by wybrać początek", "Touchez la grille pour placer le départ", "Tocca la griglia per scegliere l’inizio")
+    val selectHint get() = t("Нажмите трубу: длина, продолжение, удаление", "Tap a pipe: length, continue, delete", "Rohr antippen: Länge, Fortsetzen, Löschen", "Dotknij rury: długość, kontynuuj, usuń", "Touchez un tube : longueur, continuer, supprimer", "Tocca un tubo: lunghezza, continua, elimina")
+    val crossNoJoin get() = t("Пересечь без соединения", "Cross without joining", "Kreuzen ohne Verbinden", "Krzyżuj bez łączenia", "Croiser sans raccorder", "Incrocia senza collegare")
+    val actions get() = t("Действия", "Actions", "Aktionen", "Działania", "Actions", "Azioni")
+    val service get() = t("Назначение трубы", "Pipe service", "Rohrmedium", "Medium rury", "Fluide du tube", "Fluido del tubo")
+    val fromStart get() = t("От начала трубы", "From pipe start", "Ab Rohranfang", "Od początku rury", "Depuis le début", "Dall’inizio del tubo")
+    val fromEnd get() = t("От конца трубы", "From pipe end", "Ab Rohrende", "Od końca rury", "Depuis la fin", "Dalla fine del tubo")
+    val branchHere get() = t("Тройник в выбранной точке", "Branch at selected point", "Abzweig an gewählter Stelle", "Odgałęzienie w wybranym punkcie", "Branche au point choisi", "Diramazione nel punto scelto")
     val newRun get() = t("Новая трасса", "New run", "Neue Leitung", "Nowa trasa", "Nouveau tracé", "Nuovo percorso")
     val selected get() = t("Выбранный участок", "Selected run", "Gewählter Abschnitt", "Wybrany odcinek", "Tronçon sélectionné", "Tratto selezionato")
     fun grid(style: IsoGridStyle) = when (style) {

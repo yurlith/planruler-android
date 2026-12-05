@@ -172,17 +172,20 @@ object IsoSceneBuilder {
             P2(points.sumOf { it.x } / points.size, points.sumOf { it.y } / points.size)
         } ?: P2.ZERO
 
+        val crossings = IsoCrossings.of(sheet)
         sheet.pipes.forEach { pipe ->
             val a = projected[pipe.from] ?: return@forEach
             val b = projected[pipe.to] ?: return@forEach
+            IsoCrossings.visibleRanges(pipe.id, a.distanceTo(b), crossings) { style.textHeightMm * .7 }.forEach { (from, to) ->
             strokes += IsoStroke(
-                points = listOf(a, b),
+                points = listOf(a + (b - a) * from, a + (b - a) * to),
                 colorArgb = if (pipe.id in selection.pipeIds) style.selectionArgb else IsoSystemStyle.colorOf(pipe.spec),
                 weight = IsoWeight.THICK,
                 role = IsoRole.PIPE,
                 dashed = IsoSystemStyle.dashed(pipe.spec.system),
                 pipeId = pipe.id,
             )
+            }
         }
         // Symbols are laid out first so that every annotation is placed around them; they are
         // still painted after the dimensions and tags, as on a drawing.

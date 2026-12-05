@@ -79,12 +79,13 @@ class IsometricCompletionJourneyTest {
             click(Offset(center.x + (sqrt(3.0) * 37.5 - 127.5).toFloat(), center.y + 112.5f))
         }
         compose.onNodeWithContentDescription("Selected run").performClick()
-        compose.onNodeWithText("Pipe catalog").performClick()
-        compose.onNodeWithTag("pipe-catalog-search").performTextInput("DN 50")
-        compose.onNodeWithText("DN50 ·", substring = true).performClick()
+        compose.onNodeWithText("Pipe and system").performClick()
+        compose.onNodeWithTag("library-family-steel").performClick()
+        compose.onNodeWithTag("library-size-60.3-2.9").performScrollTo().performClick()
+        compose.onNodeWithTag("library-use").performClick()
         compose.waitUntil(10_000) { stored().isometrics.single().pipes.first().spec.nominalDiameter == 50 }
         assertTrue(stored().isometrics.single().pipes.first().spec.material!!.contains("60.3"))
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("pipe-catalog-search").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("swiss-pipe-library").fetchSemanticsNodes().isEmpty() }
         compose.waitForIdle()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).apply {
             waitForIdle()

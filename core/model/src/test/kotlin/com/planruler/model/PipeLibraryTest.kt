@@ -30,7 +30,7 @@ class PipeLibraryTest {
         val drainage = SwissPipeLibrary.family("geberit-pe")!!
         assertFalse(PipeApplication.BRINE in drainage.applications)
         assertFalse(PipeApplication.DRAINAGE in sole.applications)
-        assertEquals(IsoPipeSystem.SEWER, SwissPipeLibrary.spec(drainage, "Ablauf", "32", "3", IsoPipeSystem.HEATING_SUPPLY)!!.system)
+        assertEquals(IsoPipeSystem.SEWER, SwissPipeLibrary.spec(drainage, drainage.variants.first(), "32", "3", IsoPipeSystem.HEATING_SUPPLY)!!.system)
     }
     @Test fun oldSpecsReadAndNewDimensionsRoundTrip() {
         val old = Json.decodeFromString<IsoPipeSpec>("""{"system":"COLD_WATER","nominalDiameter":20}""")
@@ -38,5 +38,40 @@ class PipeLibraryTest {
         assertNull(old.libraryFamilyId)
         val spec = SwissPipeLibrary.spec(sole, sole.variants.first(), "32", "3", IsoPipeSystem.OTHER)!!
         assertEquals(spec, Json.decodeFromString<IsoPipeSpec>(Json.encodeToString(spec)))
+    }
+    @Test fun everyVisibleSeriesHasReadyDimensionsAndProvenance() {
+        assertEquals(12, SwissPipeLibrary.families.size)
+        SwissPipeLibrary.families.forEach { family ->
+            assertTrue(family.name, family.variants.isNotEmpty())
+            family.variants.forEach { variant ->
+                val sizes = SwissPipeLibrary.sizes(family.id, variant)
+                assertTrue("${family.name} $variant", sizes.isNotEmpty())
+                sizes.forEach { entry ->
+                    assertTrue(entry.source.startsWith("https://"))
+                    val spec = SwissPipeLibrary.spec(entry, IsoPipeSystem.COLD_WATER)
+                    assertEquals(entry.size.outsideMm, spec.outsideDiameterMm!!, 0.0)
+                    assertEquals(entry.size.wallMm, spec.wallThicknessMm!!, 0.0)
+                    assertEquals(entry.article, spec.catalogArticle)
+                    assertEquals(spec, Json.decodeFromString<IsoPipeSpec>(Json.encodeToString(spec)))
+                }
+            }
+        }
+    }
+    @Test fun equallyNamedOutsideSizesDoNotShareWallsBetweenSystems() {
+        val flow = SwissPipeLibrary.sizes("flowfit", "FlowFit ML").single { it.size.outsideMm == 32.0 }
+        val mepla = SwissPipeLibrary.sizes("mepla-pushfit", "Mepla ML").single { it.size.outsideMm == 32.0 }
+        assertEquals(2.8, flow.size.wallMm, 0.0)
+        assertEquals(3.0, mepla.size.wallMm, 0.0)
+        assertNotEquals(flow.article, mepla.article)
+        val sole40 = SwissPipeLibrary.sizes("pe-sole", "HakaGerodur GEROtherm DUPLEX").filter { it.size.outsideMm == 40.0 }
+        assertEquals(setOf(3.7, 4.5), sole40.map { it.size.wallMm }.toSet())
+        assertEquals(setOf(9, 11), sole40.map { it.size.sdr }.toSet())
+    }
+    @Test fun customDimensionsLoseTheManufacturerArticle() {
+        val family = SwissPipeLibrary.family("flowfit")!!
+        val custom = SwissPipeLibrary.spec(family, "FlowFit ML", "32", "3.2", IsoPipeSystem.COLD_WATER)!!
+        assertNull(custom.catalogArticle)
+        assertNull(custom.catalogSource)
+        assertNull(custom.nominalDiameter)
     }
 }
