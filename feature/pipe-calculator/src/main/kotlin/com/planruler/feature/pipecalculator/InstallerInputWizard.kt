@@ -76,7 +76,7 @@ internal fun InstallerInputWizard(
 
     ElevatedCard(
         Modifier.fillMaxWidth().testTag(PipeCalculatorTags.InstallerWizard),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -369,8 +369,8 @@ private fun InstallerTaskCard(
     Column(
         Modifier
             .width(148.dp)
-            .background(background, RoundedCornerShape(20.dp))
-            .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(20.dp))
+            .background(background, RoundedCornerShape(8.dp))
+            .border(if (selected) 2.dp else 1.dp, border, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .testTag(PipeCalculatorTags.InstallerTaskPrefix + task.name)
             .padding(10.dp),
@@ -418,7 +418,7 @@ private fun InstallerMeasurementDiagram(task: InstallationTaskType, language: Ap
     val color = MaterialTheme.colorScheme.primary
     val terminalColor = MaterialTheme.colorScheme.tertiary
     val description = task.label(language)
-    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Canvas(
             Modifier.fillMaxWidth().height(150.dp).padding(16.dp).semantics { contentDescription = description },
         ) {

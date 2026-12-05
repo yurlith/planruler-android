@@ -240,7 +240,7 @@ internal fun ParametricAssemblyDrawingCard(
 
     ElevatedCard(
         Modifier.fillMaxWidth().testTag(PipeCalculatorTags.AssemblyDrawing),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -292,7 +292,7 @@ internal fun ParametricAssemblyDrawingCard(
                 Surface(
                     Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(
                         if (state.busy) localizedUi(language, "Строим маршрут…", "Building route…")
@@ -488,7 +488,7 @@ internal fun ParametricAssemblyDrawingCard(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(8.dp),
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
@@ -558,7 +558,7 @@ internal fun ParametricAssemblyDrawingCard(
                     color = if (job.status == InstallationJobStatus.CHECKED) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(8.dp),
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(

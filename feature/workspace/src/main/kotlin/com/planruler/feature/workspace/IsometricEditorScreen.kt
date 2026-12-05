@@ -3,6 +3,8 @@ package com.planruler.feature.workspace
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import com.planruler.designsystem.component.PipeLibraryScreen
+import com.planruler.model.SwissPipeLibrary
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -150,7 +152,7 @@ fun IsometricEditorScreen(
     var tool by remember(sheet.id) { mutableStateOf(if (sheet.pipes.isEmpty()) IsoTool.PIPE else IsoTool.SELECT) }
     var spec by remember(sheet.id) { mutableStateOf(sheet.pipes.lastOrNull()?.spec ?: IsoPipeSpec(IsoPipeSystem.HEATING_SUPPLY, 20)) }
     var componentKind by remember { mutableStateOf(IsoComponentKind.BALL_VALVE) }
-    var allowOffsets by remember { mutableStateOf(false) }
+    var allowOffsets by remember { mutableStateOf(true) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var viewport by remember(sheet.id) { mutableStateOf(sheet.viewport ?: ViewportState(0.1, 0.0, 0.0)) }
     var fitted by remember(sheet.id) { mutableStateOf(sheet.viewport != null) }
@@ -169,6 +171,7 @@ fun IsometricEditorScreen(
     var showSheets by remember { mutableStateOf(false) }
     var showOffset by remember { mutableStateOf(false) }
     var showSpec by remember { mutableStateOf(false) }
+    var showLibrary by remember { mutableStateOf(false) }
     var showGrid by remember { mutableStateOf(false) }
     var showComponents by remember { mutableStateOf(false) }
     var showSelection by remember { mutableStateOf(false) }
@@ -181,6 +184,7 @@ fun IsometricEditorScreen(
 
     BackHandler {
         when {
+            showLibrary -> showLibrary = false
             head != null -> head = null
             pick != null -> pick = null
             else -> onClose()
@@ -289,9 +293,21 @@ fun IsometricEditorScreen(
         null -> IsoSelection()
     }
 
+    if (showLibrary) {
+        Surface(Modifier.fillMaxSize()) {
+            PipeLibraryScreen(settings.language, Modifier.statusBarsPadding().navigationBarsPadding(), current = spec,
+                onSelect = { chosen ->
+                    spec = chosen
+                    (pick as? IsoPick.Pipe)?.let { selected -> viewModel.isoEdit { setPipeSpec(listOf(selected.id), chosen) } }
+                    showLibrary = false
+                }, onClose = { showLibrary = false }, onStandardDimensions = { showLibrary = false; showSpec = true })
+        }
+        return
+    }
+
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface) {
+            Surface(color = MaterialTheme.colorScheme.surface) {
                 Row(
                     Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.x1),
                     verticalAlignment = Alignment.CenterVertically,
@@ -303,8 +319,7 @@ fun IsometricEditorScreen(
                             .clickable { showSheets = true }
                             .padding(horizontal = Space.x2, vertical = Space.x1),
                     ) {
-                        Text(text.isometric, style = MaterialTheme.typography.labelSmall)
-                        Text(sheet.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text.isometric, style = MaterialTheme.typography.titleLarge, maxLines = 1)
                     }
                     PlanRulerIconButton(
                         PlanRulerIcons.Undo,
@@ -321,6 +336,7 @@ fun IsometricEditorScreen(
                     Box {
                         PlanRulerIconButton(PlanRulerIcons.More, text.more, { menu = true })
                         DropdownMenu(menu, { menu = false }) {
+                            DropdownMenuItem(text = { Text(words.pipeSettings) }, onClick = { menu = false; showSpec = true })
                             DropdownMenuItem(
                                 text = { Text(text.isoFromPlan) },
                                 onClick = {
@@ -390,6 +406,16 @@ fun IsometricEditorScreen(
                 }
             }
 
+            HorizontalDivider()
+            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ showLibrary = true }, Modifier.weight(1f).testTag("iso-pipe-settings")) {
+                    val family = SwissPipeLibrary.family(spec.libraryFamilyId)
+                    val sizeLabel = spec.outsideDiameterMm?.let { "Ø${isoWorkbenchNumber(it)}" } ?: "DN ${spec.nominalDiameter ?: "—"}"
+                    Text("${family?.name ?: text.isoSystemName(spec.system)} · $sizeLabel ⌄", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                TextButton({ showGrid = true }, Modifier.testTag("iso-grid-settings")) { Text(words.grid(sheet.gridStyle) + " ⌄", style = MaterialTheme.typography.labelMedium) }
+            }
+            HorizontalDivider()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 IsometricCanvas(
                     sheet = sheet,
@@ -473,20 +499,9 @@ fun IsometricEditorScreen(
                     movingSheet = nodeDrag?.let { moving -> nodeTarget?.let { moving.preview(sheet, it) } },
                 )
 
-                Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(onClick = { showGrid = true }, shape = RoundedCornerShape(14.dp), shadowElevation = 2.dp,
-                        modifier = Modifier.weight(1f).testTag("iso-grid-settings")) {
-                        Text("${words.grid(sheet.gridStyle)} · ${words.snap} ${isoWorkbenchNumber(gridStep)} mm",
-                            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Surface(shape = RoundedCornerShape(14.dp), shadowElevation = 3.dp) {
-                        Row {
-                            PlanRulerIconButton(PlanRulerIcons.Target, text.isoFit, { viewport = isoFitViewport(sheet, canvasSize) })
-                            PlanRulerIconButton(PlanRulerIcons.Hand, words.pan, { tool = if (tool == IsoTool.PAN) IsoTool.PIPE else IsoTool.PAN; head = null })
-                        }
-                    }
+                Row(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+                    PlanRulerIconButton(PlanRulerIcons.Target, text.isoFit, { viewport = isoFitViewport(sheet, canvasSize) })
+                    PlanRulerIconButton(PlanRulerIcons.Hand, words.pan, { tool = if (tool == IsoTool.PAN) IsoTool.PIPE else IsoTool.PAN; head = null })
                 }
                 if (sheet.pipes.isEmpty()) {
                     Text(words.drawHint, Modifier.align(Alignment.BottomStart).padding(16.dp),
@@ -494,16 +509,8 @@ fun IsometricEditorScreen(
                 }
             }
 
-            Surface(tonalElevation = 3.dp, shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
+            Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton({ showSpec = true }, Modifier.weight(1f).testTag("iso-pipe-settings")) {
-                            Text("${text.isoSystemName(spec.system)} · DN ${spec.nominalDiameter ?: "—"}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        TextButton({ showBom = true }) {
-                            Text("${isoWorkbenchNumber(bom.totalLengthMm / 1000)} m · ${bom.elbowCount} ${text.isoElbows}", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
                     if (tool == IsoTool.PIPE) {
                         IsoDrawingDock(settings.language, projection, typedAxis, { typedAxis = it }, typedLength,
                             { typedLength = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(10) },
@@ -554,6 +561,7 @@ fun IsometricEditorScreen(
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp))
+
     }
 
     lengthEdit?.let { id -> network.pipesById[id] }?.let { pipe ->
@@ -690,7 +698,7 @@ fun IsometricEditorScreen(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(words.pipeSettings, style = MaterialTheme.typography.titleLarge)
             PipeCatalogButton(text) { entry ->
-                spec = spec.copy(nominalDiameter = entry.dn, material = "${entry.material} · Ø${entry.outsideDiameterMm} × ${entry.wallThicknessMm} mm")
+                spec = IsoPipeSpec(system = spec.system, nominalDiameter = entry.dn, material = "${entry.material} · Ø${entry.outsideDiameterMm} × ${entry.wallThicknessMm} mm", outsideDiameterMm = entry.outsideDiameterMm, wallThicknessMm = entry.wallThicknessMm)
                 showSpec = false
             }
             IsoPipeSystem.entries.chunked(2).forEach { systems ->
@@ -700,7 +708,7 @@ fun IsometricEditorScreen(
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PIPE_SIZES.forEach { size -> FilterChip(spec.nominalDiameter == size, { spec = spec.copy(nominalDiameter = size, material = null) }, { Text("DN $size") }) }
+                PIPE_SIZES.forEach { size -> FilterChip(spec.nominalDiameter == size, { spec = IsoPipeSpec(system = spec.system, nominalDiameter = size) }, { Text("DN $size") }) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(text.isoOffsets, Modifier.weight(1f)); Switch(allowOffsets, { allowOffsets = it })
@@ -725,7 +733,7 @@ fun IsometricEditorScreen(
                 is IsoPick.Pipe -> network.pipesById[current.id]?.let { pipe ->
                     TextButton({ showSelection = false; lengthEdit = pipe.id }) { Text("L ${labeler.length(network.length(pipe))} mm") }
                     PipeCatalogButton(text) { entry ->
-                        val chosen = pipe.spec.copy(nominalDiameter = entry.dn, material = "${entry.material} · Ø${entry.outsideDiameterMm} × ${entry.wallThicknessMm} mm")
+                        val chosen = IsoPipeSpec(system = pipe.spec.system, nominalDiameter = entry.dn, material = "${entry.material} · Ø${entry.outsideDiameterMm} × ${entry.wallThicknessMm} mm", outsideDiameterMm = entry.outsideDiameterMm, wallThicknessMm = entry.wallThicknessMm)
                         spec = chosen; viewModel.isoEdit { setPipeSpec(listOf(pipe.id), chosen) }; showSelection = false
                     }
                     TextButton({ viewModel.isoEdit { setPipeSpec(listOf(pipe.id), spec) }; showSelection = false }) { Text(text.isoApplySpec) }

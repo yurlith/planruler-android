@@ -1,5 +1,7 @@
 package com.planruler.feature.workspace
 
+import com.planruler.designsystem.component.drawPipeContour
+import com.planruler.designsystem.component.drawPipeMouth
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -51,24 +53,17 @@ internal fun IsoDrawingDock(
     val words = IsoWorkbenchText(language)
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (hasHead) words.continueRun else words.firstRun, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            if (hasHead) TextButton(onFinish, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)) { Text(words.finish) }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            IsoDirectionPad(projection, axis, onAxis, words, Modifier.width(154.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
-                    length, onLength, label = { Text(words.length) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().testTag("iso-run-length"),
-                )
-                Button({ focus.clearFocus(); keyboard?.hide(); onAdd() }, enabled = isometricTypedLength(length) != null,
-                    modifier = Modifier.fillMaxWidth().height(44.dp).testTag("iso-add-run"), shape = RoundedCornerShape(14.dp)) {
-                    Text(words.addPipe)
-                }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        IsoDirectionPad(projection, axis, onAxis, words, Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(length, onLength, label = { Text(words.length) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f).testTag("iso-run-length"))
+            Button({ focus.clearFocus(); keyboard?.hide(); onAdd() }, enabled = isometricTypedLength(length) != null,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("iso-add-run"), shape = MaterialTheme.shapes.medium,
+                contentPadding = PaddingValues(horizontal = 8.dp)) { Text("+ " + words.addPipe, maxLines = 1) }
+            if (hasHead) IconButton(onFinish, Modifier.testTag("iso-finish-run")) {
+                Text("✓", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { contentDescription = words.finish })
             }
         }
     }
@@ -79,30 +74,24 @@ private fun IsoDirectionPad(
     projection: IsoProjection, selected: IsoAxis, onSelect: (IsoAxis) -> Unit,
     words: IsoWorkbenchText, modifier: Modifier = Modifier,
 ) {
-    val upper = listOf(IsoAxis.NORTH, IsoAxis.UP, IsoAxis.EAST)
-    val lower = listOf(IsoAxis.WEST, IsoAxis.DOWN, IsoAxis.SOUTH)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        listOf(upper, lower).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                row.forEach { axis ->
-                    val color = if (selected == axis) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                    Surface(
-                        onClick = { onSelect(axis) }, shape = RoundedCornerShape(12.dp),
-                        color = if (selected == axis) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("iso-direction-${axis.name}")
-                            .semantics { contentDescription = words.direction(axis) },
-                    ) {
-                        Canvas(Modifier.fillMaxSize().padding(12.dp)) {
-                            val projected = projection.project(axis.unit).normalized()
-                            val vector = Offset(projected.x.toFloat(), -projected.y.toFloat())
-                            val a = center - vector * (size.minDimension * .42f)
-                            val b = center + vector * (size.minDimension * .42f)
-                            val normal = Offset(-vector.y, vector.x)
-                            drawLine(color, a, b, 2.5.dp.toPx(), cap = StrokeCap.Round)
-                            drawLine(color, b, b - vector * 7.dp.toPx() + normal * 4.dp.toPx(), 2.5.dp.toPx(), cap = StrokeCap.Round)
-                            drawLine(color, b, b - vector * 7.dp.toPx() - normal * 4.dp.toPx(), 2.5.dp.toPx(), cap = StrokeCap.Round)
-                        }
-                    }
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(IsoAxis.NORTH, IsoAxis.UP, IsoAxis.EAST, IsoAxis.WEST, IsoAxis.DOWN, IsoAxis.SOUTH).forEach { axis ->
+            val active = selected == axis
+            val color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+            Surface(onClick = { onSelect(axis) }, shape = MaterialTheme.shapes.medium,
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                modifier = Modifier.weight(1f).height(48.dp).testTag("iso-direction-${axis.name}")
+                    .semantics { contentDescription = words.direction(axis) }) {
+                Canvas(Modifier.fillMaxSize().padding(12.dp)) {
+                    val projected = projection.project(axis.unit).normalized()
+                    val vector = Offset(projected.x.toFloat(), -projected.y.toFloat())
+                    val a = center - vector * (size.minDimension * .42f)
+                    val b = center + vector * (size.minDimension * .42f)
+                    val normal = Offset(-vector.y, vector.x)
+                    drawLine(color, a, b, 2.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(color, b, b - vector * 7.dp.toPx() + normal * 4.dp.toPx(), 2.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(color, b, b - vector * 7.dp.toPx() - normal * 4.dp.toPx(), 2.dp.toPx(), cap = StrokeCap.Round)
                 }
             }
         }
@@ -124,60 +113,75 @@ internal fun IsoOffsetSheet(language: AppLanguage, dn: Int?, initialAxis: IsoAxi
     var towards by rememberSaveable { mutableStateOf(if (abs(initialAxis.unit.z) > .5) IsoAxis.EAST else IsoAxis.UP) }
     val draft = IsometricOffsetDraft(height, angle, radius, gap, lead, tail, forward, towards)
     val plan = remember(draft) { draft.plan() }
+    var help by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(.94f)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(text.offset, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(text.offsetHint, style = MaterialTheme.typography.bodySmall)
-            IsoOffsetSketch(plan)
-            Text(text.forward, style = MaterialTheme.typography.labelLarge)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                IsoAxis.entries.forEach { candidate ->
-                    FilterChip(forward == candidate, {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.94f).padding(horizontal = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text.offset, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                IconButton({ help = true }) { Text("?", style = MaterialTheme.typography.titleLarge) }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                IsoOffsetSketch(plan)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IsoAxisChoice(text.forward, forward, IsoAxis.entries, text, Modifier.weight(1f)) { candidate ->
                         forward = candidate
                         if (abs(candidate.unit.dot(towards.unit)) > .5) towards = if (abs(candidate.unit.z) > .5) IsoAxis.EAST else IsoAxis.UP
-                    }, { Text(text.direction(candidate)) })
+                    }
+                    IsoAxisChoice(text.offsetDirection, towards, IsoAxis.entries.filter { abs(it.unit.dot(forward.unit)) < .5 }, text, Modifier.weight(1f)) { towards = it }
                 }
-            }
-            Text(text.offsetDirection, style = MaterialTheme.typography.labelLarge)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                IsoAxis.entries.filter { abs(it.unit.dot(forward.unit)) < .5 }.forEach { candidate ->
-                    FilterChip(towards == candidate, { towards = candidate }, { Text(text.direction(candidate)) }, Modifier.testTag("iso-offset-${candidate.name}"))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IsoNumberField(height, { height = it }, text.offsetHeight, "iso-offset-height", Modifier.weight(1f))
+                    IsoNumberField(radius, { radius = it }, text.radius, "iso-offset-radius", Modifier.weight(1f))
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IsoNumberField(height, { height = it }, text.offsetHeight, "iso-offset-height", Modifier.weight(1f))
-                IsoNumberField(radius, { radius = it }, text.radius, "iso-offset-radius", Modifier.weight(1f))
-            }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(15.0, 22.5, 30.0, 45.0, 60.0, 90.0).forEach { candidate ->
-                    FilterChip(angle == candidate, { angle = candidate }, { Text("${isoWorkbenchNumber(candidate)}°") })
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(15.0, 22.5, 30.0, 45.0, 60.0, 90.0).forEach { candidate ->
+                        FilterChip(angle == candidate, { angle = candidate }, { Text("${isoWorkbenchNumber(candidate)}°") })
+                    }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IsoNumberField(lead, { lead = it }, text.before, "iso-offset-lead", Modifier.weight(1f))
+                    IsoNumberField(tail, { tail = it }, text.after, "iso-offset-tail", Modifier.weight(1f))
+                }
+                IsoNumberField(gap, { gap = it }, text.gap, "iso-offset-gap", Modifier.fillMaxWidth())
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IsoNumberField(lead, { lead = it }, text.before, "iso-offset-lead", Modifier.weight(1f))
-                IsoNumberField(tail, { tail = it }, text.after, "iso-offset-tail", Modifier.weight(1f))
-            }
-            IsoNumberField(gap, { gap = it }, text.gap, "iso-offset-gap", Modifier.fillMaxWidth())
-            Text(text.cutHint, style = MaterialTheme.typography.bodySmall)
-            Spacer(Modifier.height(8.dp))
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Surface(color = if (plan == null) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(18.dp)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Surface(color = if (plan == null) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.medium, modifier = Modifier.padding(vertical = 6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     if (plan == null) Text(text.offsetInvalid) else {
-                        Text(text.cut, style = MaterialTheme.typography.labelLarge)
-                        Text("C = ${isoWorkbenchNumber(plan.cuts[1])} mm", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.testTag("iso-offset-cut"))
-                        Text("${text.before}: ${isoWorkbenchNumber(plan.cuts[0])} mm · ${text.after}: ${isoWorkbenchNumber(plan.cuts[2])} mm", style = MaterialTheme.typography.bodySmall)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(text.cut, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                            Text("${isoWorkbenchNumber(plan.cuts[1])} mm", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.testTag("iso-offset-cut"))
+                        }
+                        Text("${text.before}: ${isoWorkbenchNumber(plan.cuts[0])} · ${text.after}: ${isoWorkbenchNumber(plan.cuts[2])} mm", style = MaterialTheme.typography.bodySmall)
                         Text("L = ${isoWorkbenchNumber(plan.geometry.travelMm)} mm · X = ${isoWorkbenchNumber(plan.geometry.advanceMm)} mm", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
             Button({ plan?.let { if (onAdd(it)) onDismiss() } }, enabled = plan != null,
-                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("iso-offset-add"), shape = RoundedCornerShape(16.dp)) { Text(text.addOffset) }
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(min = 48.dp).testTag("iso-offset-add"), shape = MaterialTheme.shapes.medium) {
+                Text(text.addOffset)
+            }
         }
+    }
+    if (help) AlertDialog({ help = false }, title = { Text(text.offset) }, text = { Text(text.offsetHint + "\n\n" + text.cutHint) },
+        confirmButton = { TextButton({ help = false }) { Text("OK") } })
+}
+
+@Composable
+private fun IsoAxisChoice(label: String, axis: IsoAxis, values: List<IsoAxis>, words: IsoWorkbenchText, modifier: Modifier, onSelect: (IsoAxis) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box(modifier) {
+        OutlinedButton({ expanded = true }, Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp), shape = MaterialTheme.shapes.medium) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Text(words.direction(axis), style = MaterialTheme.typography.labelLarge)
+            }
+            Text("⌄")
         }
+        DropdownMenu(expanded, { expanded = false }) { values.forEach { candidate ->
+            DropdownMenuItem(text = { Text(words.direction(candidate)) }, onClick = { onSelect(candidate); expanded = false }, Modifier.testTag("iso-offset-${candidate.name}"))
+        } }
     }
 }
 
@@ -185,7 +189,7 @@ internal fun IsoOffsetSheet(language: AppLanguage, dn: Int?, initialAxis: IsoAxi
 private fun IsoOffsetSketch(plan: IsometricOffsetPlan?) {
     val color = MaterialTheme.colorScheme.primary
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Canvas(Modifier.fillMaxWidth().height(104.dp).padding(16.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(116.dp).padding(18.dp)) {
             val g = plan?.geometry
             val h = g?.offsetMm ?: 500.0
             val run = g?.advanceMm ?: 500.0
@@ -197,8 +201,21 @@ private fun IsoOffsetSketch(plan: IsometricOffsetPlan?) {
             val points = listOf(Offset(left, bottom), Offset(left + lead.toFloat() * scale, bottom),
                 Offset(left + (lead + run).toFloat() * scale, bottom - h.toFloat() * scale),
                 Offset(left + (lead + run + tail).toFloat() * scale, bottom - h.toFloat() * scale))
-            points.zipWithNext().forEach { (a, b) -> drawLine(color, a, b, 5.dp.toPx(), cap = StrokeCap.Round) }
-            points.forEach { drawCircle(color, 4.dp.toPx(), it) }
+            val pipe = androidx.compose.ui.graphics.Path().apply {
+                moveTo(points[0].x, points[0].y)
+                for (i in 1 until points.lastIndex) {
+                    val before = points[i - 1] - points[i]
+                    val after = points[i + 1] - points[i]
+                    val trim = min(min(before.getDistance(), after.getDistance()) * .25f, 14.dp.toPx())
+                    val a = points[i] + before / before.getDistance().coerceAtLeast(1f) * trim
+                    val b = points[i] + after / after.getDistance().coerceAtLeast(1f) * trim
+                    lineTo(a.x, a.y); quadraticBezierTo(points[i].x, points[i].y, b.x, b.y)
+                }
+                lineTo(points.last().x, points.last().y)
+            }
+            drawPipeContour(pipe, 13.dp.toPx(), androidx.compose.ui.graphics.Color(0xFF9CCEFF), points.first(), points.last())
+            drawPipeMouth(points.first(), Offset(-1f, 0f), 13.dp.toPx(), androidx.compose.ui.graphics.Color(0xFF9CCEFF))
+            drawPipeMouth(points.last(), Offset(1f, 0f), 13.dp.toPx(), androidx.compose.ui.graphics.Color(0xFF9CCEFF))
         }
     }
 }
@@ -207,7 +224,7 @@ private fun IsoOffsetSketch(plan: IsometricOffsetPlan?) {
 internal fun IsoNumberField(value: String, onValue: (String) -> Unit, label: String, tag: String, modifier: Modifier = Modifier) {
     OutlinedTextField(value, { onValue(it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(10)) },
         label = { Text(label) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        shape = RoundedCornerShape(14.dp), modifier = modifier.testTag(tag))
+        shape = MaterialTheme.shapes.medium, modifier = modifier.testTag(tag))
 }
 
 internal fun isoWorkbenchNumber(value: Double): String = if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale.US, "%.1f", value)

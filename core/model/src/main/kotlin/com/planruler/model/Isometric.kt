@@ -54,6 +54,11 @@ data class IsoPipeSpec(
     val material: String? = null,
     /** Optional display colour carried over from the 2D takeoff template. */
     val colorArgb: Long? = null,
+    val libraryFamilyId: String? = null,
+    val libraryVariant: String? = null,
+    val outsideDiameterMm: Double? = null,
+    val wallThicknessMm: Double? = null,
+    val sdr: Int? = null,
 )
 
 @Serializable

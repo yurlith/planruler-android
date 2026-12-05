@@ -133,7 +133,7 @@ internal fun Assembly3DViewerCard(
     val selectedPart = assembly.parts.firstOrNull { it.id == activeSelection }
 
     if (mesh == null) {
-        ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
+        ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
             Text(
                 text.meshUnavailable,
                 Modifier.fillMaxWidth().padding(16.dp).testTag(PipeCalculatorTags.Assembly3DCanvas),
@@ -174,7 +174,7 @@ internal fun Assembly3DViewerCard(
 
     ElevatedCard(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -224,7 +224,7 @@ internal fun Assembly3DViewerCard(
                 Modifier
                     .fillMaxWidth()
                     .height(460.dp)
-                    .background(palette.backdropTop, RoundedCornerShape(20.dp))
+                    .background(palette.backdropTop, RoundedCornerShape(8.dp))
                     .onSizeChanged { viewportSize = it },
             ) {
                 Canvas(
@@ -383,7 +383,7 @@ internal fun Assembly3DViewerCard(
             }
             selectedPart?.let { part ->
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = palette.selection.copy(alpha = 0.10f),
                     modifier = Modifier.fillMaxWidth().testTag(PipeCalculatorTags.Assembly3DSelection),
                 ) {

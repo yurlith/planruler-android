@@ -497,7 +497,7 @@ private fun MeasurementMagnifier(
         Modifier
             .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
             .size(windowSize)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(colors.backdrop),
     ) {
         val magnified = ViewportState(

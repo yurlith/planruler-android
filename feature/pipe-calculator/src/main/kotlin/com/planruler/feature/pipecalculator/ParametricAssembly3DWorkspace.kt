@@ -198,7 +198,7 @@ internal fun SingleAssembly3DCard(
     ) {
         ElevatedCard(
             Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(8.dp),
             colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -584,7 +584,7 @@ internal fun OffsetAdviceCard(
     language: AppLanguage,
     onAngle: ((Double) -> Unit)?,
 ) {
-    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
         Column(Modifier.padding(16.dp)) {
             OffsetAdvice(advice.request, advice.profile, language, onAngle)
         }
@@ -609,7 +609,7 @@ internal fun routeCutName(topology: RouteTopology3D, index: Int, count: Int, lan
 @Composable
 private fun WorkspaceSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -716,7 +716,7 @@ private fun AssemblyStatsSummary(assembly: ParametricAssembly3D, text: Workspace
         maximumSupportSpanM(assembly.metadata.nominalDiameter.toDouble(), PipeSupportMaterial.STEEL).maximumSpanM
     }
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         modifier = Modifier.fillMaxWidth().testTag(PipeCalculatorTags.Assembly3DMassSummary),
     ) {
@@ -1237,7 +1237,7 @@ private fun SolutionSummary(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().testTag(PipeCalculatorTags.Assembly3DSolverResult),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {

@@ -50,14 +50,16 @@ val verifyTranslationCoverage = tasks.register("verifyTranslationCoverage") {
                 match.groupValues[2].takeUnless { '$' in it }?.let { required += decoded(it) }
             }
         }
-        val generated = catalog.readText(Charsets.UTF_8)
+        val generated = fileTree("src/main/kotlin/com/planruler/designsystem/localization").matching { include("*.kt") }
+            .files.sortedBy { it.name }.joinToString("\n") { it.readText(Charsets.UTF_8) }
         listOf("German", "Polish", "French", "Italian").forEach { language ->
-            val block = Regex(
-                """(?s)internal val generated${language}Ui.*?= mapOf\((.*?)\n\)""",
-            ).find(generated)?.groupValues?.get(1)
-                ?: error("Generated $language catalogue is missing")
+            // Runtime combines the generated, base and feature dictionaries. Check the same sources.
+            val blocks = Regex(
+                """(?s)internal val (?:generated|base|isometric|offset|workshop)${language}Ui[^=\n]*=\s*mapOf\((.*?)\n\)""",
+            ).findAll(generated).map { it.groupValues[1] }.toList()
+            check(blocks.isNotEmpty()) { "$language catalogue is missing" }
             val available = Regex("""(?m)^\s*"((?:\\.|[^"\\])*)"\s+to\s+"((?:\\.|[^"\\])*)"""")
-                .findAll(block)
+                .findAll(blocks.joinToString("\n"))
                 .associate { decoded(it.groupValues[1]) to decoded(it.groupValues[2]) }
             val missing = required - available.keys
             check(missing.isEmpty()) {

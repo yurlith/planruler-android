@@ -225,6 +225,8 @@ private fun FabricationWorkshopEditor(
     settings: AppSettings,
     onSettings: (AppSettings) -> Unit,
 ) {
+    var showManager by rememberSaveable { mutableStateOf(false) }
+    var showInputPanel by rememberSaveable { mutableStateOf(false) }
     val text = WorkshopText(language)
     var draft by remember(job.id.value) { mutableStateOf(InstallerDraft.from(job)) }
     var refresh by rememberSaveable { mutableIntStateOf(0) }
@@ -283,12 +285,21 @@ private fun FabricationWorkshopEditor(
 
     LazyColumn(
         Modifier.fillMaxSize().testTag(PipeCalculatorTags.InstallationList),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item { managerContent() }
-        if (!isPipeScene) item { InstallerInputWizard(language = language, draft = draft, onDraft = { draft = it }) }
-        if (!isPipeScene) item { WorkshopHero(text, calculation.getOrNull(), draft.nominalDiameter, draft.pressureClass, draft.angle, draft.taskType) }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ showManager = !showManager }, Modifier.weight(1f).testTag("workshop-project-toggle"), shape = MaterialTheme.shapes.medium) {
+                    Text(job.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                if (!isPipeScene) OutlinedButton({ showInputPanel = !showInputPanel }, Modifier.weight(1f).testTag("workshop-input-toggle"), shape = MaterialTheme.shapes.medium) {
+                    Text(uiText(language, UiTextKey.WORKSHOP_PARAMETERS))
+                }
+            }
+        }
+        if (showManager) item { managerContent() }
+        if (!isPipeScene && showInputPanel) item { InstallerInputWizard(language = language, draft = draft, onDraft = { draft = it }) }
         item {
             LazyRow(
                 modifier = Modifier.testTag("installation-sections"),
@@ -442,7 +453,7 @@ private fun InstallationJobManager(
 
     ElevatedCard(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -582,7 +593,7 @@ private fun InstallationJobManager(
 
 @Composable
 private fun PersistenceNotice(language: AppLanguage, hasProjects: Boolean) {
-    OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+    OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
         Text(
             localizedUi(
                 language,
@@ -611,7 +622,7 @@ private fun WorkshopHero(
     val flanged = taskType == InstallationTaskType.FLANGED_OFFSET
     ElevatedCard(
         colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(8.dp),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(text.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
@@ -659,7 +670,7 @@ private fun WorkshopControls(
     onStockLength: (Int) -> Unit,
     onRefresh: () -> Unit,
 ) {
-    ElevatedCard(shape = RoundedCornerShape(24.dp)) {
+    ElevatedCard(shape = RoundedCornerShape(8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(text.inputGeometry, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(text.diameter, style = MaterialTheme.typography.labelLarge)
@@ -742,7 +753,7 @@ private fun AssemblyBlueprint(result: FlangedOffsetAssemblyResult, text: Worksho
             .fillMaxWidth()
             .testTag(PipeCalculatorTags.OffsetDiagram)
             .semantics { contentDescription = text.blueprintDescription },
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(8.dp),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -773,7 +784,7 @@ private fun AssemblyBlueprint(result: FlangedOffsetAssemblyResult, text: Worksho
                 Modifier
                     .fillMaxWidth()
                     .height(360.dp)
-                    .background(palette.blueprintBackground, RoundedCornerShape(18.dp))
+                    .background(palette.blueprintBackground, RoundedCornerShape(8.dp))
                     .padding(4.dp),
             ) {
                 drawBlueprint(result, cutPulse, palette)
@@ -1047,14 +1058,14 @@ private fun CutListPanel(result: FlangedOffsetAssemblyResult, text: WorkshopText
     val palette = LocalScenePalette.current
     ElevatedCard(
         Modifier.fillMaxWidth().testTag(PipeCalculatorTags.OffsetAssemblyResults),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(8.dp),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(text.cutList, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
             Text(text.cutListHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             result.cuts.forEachIndexed { index, cut ->
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = when (index) {
                         1 -> palette.blueprintCut.copy(alpha = 0.12f)
                         else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
@@ -1093,7 +1104,7 @@ private fun FlangeFrontView(
     val surfaceColor = MaterialTheme.colorScheme.surface
     val outlineColor = MaterialTheme.colorScheme.outline
     val outlineVariantColor = MaterialTheme.colorScheme.outlineVariant
-    OutlinedCard(modifier.fillMaxWidth().testTag(PipeCalculatorTags.WorkshopFlange), shape = RoundedCornerShape(24.dp)) {
+    OutlinedCard(modifier.fillMaxWidth().testTag(PipeCalculatorTags.WorkshopFlange), shape = RoundedCornerShape(8.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(text.flangePattern, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
@@ -1139,7 +1150,7 @@ private fun StockPlanGraph(
     val palette = LocalScenePalette.current
     val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-    OutlinedCard(modifier.fillMaxWidth().testTag(PipeCalculatorTags.WorkshopStockPlan), shape = RoundedCornerShape(24.dp)) {
+    OutlinedCard(modifier.fillMaxWidth().testTag(PipeCalculatorTags.WorkshopStockPlan), shape = RoundedCornerShape(8.dp)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text.stockPlan, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
@@ -1185,7 +1196,7 @@ private fun StockPlanGraph(
 
 @Composable
 private fun AssemblyMetrics(result: FlangedOffsetAssemblyResult, text: WorkshopText) {
-    OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+    OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text.assemblyPassport, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             WorkshopMetric(text.centerTravel, "L = ${technical(result.diagonalCenterTravelMm)} mm")
@@ -1213,7 +1224,7 @@ private fun WorkshopMetric(label: String, value: String) {
 
 @Composable
 private fun WorkshopAdvisory(result: FlangedOffsetAssemblyResult, text: WorkshopText) {
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.tertiaryContainer) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(text.fabricationCheck, fontWeight = FontWeight.Black)
             Text(text.formula, style = MaterialTheme.typography.bodySmall)
@@ -1228,7 +1239,7 @@ private fun WorkshopAdvisory(result: FlangedOffsetAssemblyResult, text: Workshop
 
 @Composable
 private fun WorkshopError(message: String) {
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.errorContainer) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.errorContainer) {
         Text(message, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Bold)
     }
 }

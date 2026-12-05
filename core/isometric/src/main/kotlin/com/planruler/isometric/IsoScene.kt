@@ -113,7 +113,7 @@ object DefaultIsoLabeler : IsoLabeler {
     override fun length(mm: Double): String = String.format(Locale.US, "%.0f", mm)
     override fun elevation(mm: Double): String =
         (if (mm >= 0) "+" else "−") + String.format(Locale.US, "%.3f", abs(mm) / 1_000.0)
-    override fun pipeTag(spec: IsoPipeSpec): String? = spec.nominalDiameter?.let { "DN$it" }
+    override fun pipeTag(spec: IsoPipeSpec): String? = spec.nominalDiameter?.let { "DN$it" } ?: spec.outsideDiameterMm?.let { "Ø${it.toString().removeSuffix(".0")}" }
 }
 
 data class IsoSelection(

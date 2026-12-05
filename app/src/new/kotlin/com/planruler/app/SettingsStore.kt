@@ -22,7 +22,7 @@ class SettingsStore(context: Context) {
 
     fun load(): AppSettings = AppSettings(
         language = enum(KEY_LANGUAGE, AppLanguage.entries.filter { it != AppLanguage.RUSSIAN }, defaultLanguage()),
-        theme = enum(KEY_THEME, ThemePreference.entries, ThemePreference.SYSTEM),
+        theme = enum(KEY_THEME, ThemePreference.entries, ThemePreference.LIGHT),
         dynamicColor = preferences.getBoolean(KEY_DYNAMIC, false),
         touchProfile = enum(KEY_TOUCH, TouchProfile.entries, TouchProfile.FINGER),
         handedness = enum(KEY_HAND, Handedness.entries, Handedness.RIGHT),

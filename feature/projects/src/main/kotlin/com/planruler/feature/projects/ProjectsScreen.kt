@@ -1,5 +1,8 @@
 package com.planruler.feature.projects
 
+import com.planruler.designsystem.component.PipeIllustration
+import com.planruler.designsystem.component.PipeGlyph
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -224,7 +227,7 @@ fun ProjectsScreen(
         },
         bottomBar = {
             if (layout.navigation == NavigationStyle.BOTTOM_BAR) {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     listOf(ProjectsTab.HOME, ProjectsTab.PROJECTS, ProjectsTab.WORKSHOP, ProjectsTab.MENU).forEach { candidate ->
                         NavigationBarItem(
                             selected = tab == candidate,
@@ -394,7 +397,7 @@ private fun HomeDashboard(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(260.dp),
         modifier = Modifier.fillMaxSize().testTag(PlanRulerTestTags.HomeRoot),
-        contentPadding = PaddingValues(start = Space.x4, end = Space.x4, top = Space.x4, bottom = 104.dp),
+        contentPadding = PaddingValues(start = Space.x4, end = Space.x4, top = Space.x4, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(Space.x3),
         verticalArrangement = Arrangement.spacedBy(Space.x3),
     ) {
@@ -422,6 +425,7 @@ private fun HomeDashboard(
                 },
                 onClick = onNewIsometric,
                 modifier = Modifier.testTag("new-isometric"),
+                preview = { PipeIllustration(Modifier.fillMaxSize(), glyph = PipeGlyph.TEE) },
                 accent = MaterialTheme.colorScheme.primary,
             )
         }
@@ -460,6 +464,7 @@ private fun HomeDashboard(
                 ElevatedCard(
                     Modifier.fillMaxWidth().clickable { onOpen(project) },
                     shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
                 ) {
                     Row(
                         Modifier.fillMaxWidth().padding(Space.x4),
@@ -558,7 +563,7 @@ private fun ProjectsContent(
                 else -> LazyVerticalGrid(
                     columns = if (view == ProjectView.GRID) GridCells.Adaptive(180.dp) else GridCells.Fixed(1),
                     modifier = Modifier.fillMaxSize().testTag(PlanRulerTestTags.ProjectsList),
-                    contentPadding = PaddingValues(start = Space.x4, end = Space.x4, top = Space.x2, bottom = 104.dp),
+                    contentPadding = PaddingValues(start = Space.x4, end = Space.x4, top = Space.x2, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(Space.x3),
                     verticalArrangement = Arrangement.spacedBy(Space.x3),
                 ) {

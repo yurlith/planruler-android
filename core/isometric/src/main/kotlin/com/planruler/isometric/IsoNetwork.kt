@@ -26,6 +26,8 @@ data class IsoFitting(
     val nominalDiameter: Int? = null,
     /** Branch or smaller size of a reducing fitting. */
     val branchDiameter: Int? = null,
+    val physicalSizeLabel: String? = null,
+    val material: String? = null,
 )
 
 /** Read-only topology view of a sheet: adjacency, directions and implied fittings. */
@@ -148,6 +150,15 @@ class IsoNetwork(val sheet: IsometricSheet) {
                 branchDiameter = sizes.minOrNull()?.takeIf { it != sizes.maxOrNull() },
             )
             else -> IsoFitting(nodeId, IsoFittingKind.MANIFOLD, system, nominalDiameter = sizes.maxOrNull())
+        }?.let { fitting ->
+            val outside = pipes.mapNotNull { it.spec.outsideDiameterMm }
+            val physical = outside.takeIf { it.size == pipes.size }?.distinct()?.sortedDescending()
+            fitting.copy(
+                kind = if (fitting.kind == IsoFittingKind.COUPLING && physical != null && physical.size > 1) IsoFittingKind.REDUCER else fitting.kind,
+                physicalSizeLabel = physical?.joinToString(" × ", prefix = "Ø") { it.toString().removeSuffix(".0") },
+                material = pipes.mapNotNull { it.spec.material?.takeIf { _ -> it.spec.libraryFamilyId != null } }
+                    .distinct().sorted().joinToString(" / ").takeIf { it.isNotEmpty() },
+            )
         }
     }
 

@@ -1,5 +1,8 @@
 package com.planruler.feature.pipecalculator
 
+import com.planruler.designsystem.component.PipeLibraryScreen
+import androidx.compose.material3.TextButton
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -218,12 +221,18 @@ fun PipeCalculatorScreen(
 ) {
     val text = CalculatorText(language)
     var showCatalog by rememberSaveable { mutableStateOf(false) }
+    var showStandards by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxSize().testTag(PipeCalculatorTags.Root)) {
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = !showCatalog, onClick = { showCatalog = false }, label = { Text("3D") })
             FilterChip(selected = showCatalog, onClick = { showCatalog = true }, label = { Text(text.catalogShort) })
         }
-        if (showCatalog) CatalogPage(text) else FabricationWorkshop(
+        if (showCatalog) {
+            if (showStandards) {
+                TextButton({ showStandards = false }) { Text("‹ " + text.catalogShort) }
+                CatalogPage(text)
+            } else PipeLibraryScreen(language, onStandardDimensions = { showStandards = true })
+        } else FabricationWorkshop(
             language, fabrication3d, projectRepository = projectRepository,
             onProjectsChanged = onProjectsChanged, settings = settings, onSettings = onSettings)
     }

@@ -9,14 +9,14 @@ import androidx.compose.ui.graphics.Color
 import com.planruler.model.ThemePreference
 
 // Brand
-private val ElectricBlue = Color(0xFF2563EB)
+private val ElectricBlue = Color(0xFF0057FF)
 private val ElectricBlueDeep = Color(0xFF1D4ED8)
 private val Teal = Color(0xFF0D9488)
 private val Amber = Color(0xFFD97706)
 private val Red = Color(0xFFDC2626)
 private val Green = Color(0xFF16A34A)
 private val Ink = Color(0xFF111827)
-private val Paper = Color(0xFFF6F8FC)
+private val Paper = Color.White
 
 /** Stable engineering colours; meaning is also repeated with labels/icons in the UI. */
 object EngineeringColors {
@@ -59,7 +59,7 @@ val LocalCanvasColors = staticCompositionLocalOf { canvasColors(ThemePreference.
 
 /** The nine professional measurement colours plus user choice. */
 val MeasurementPalette = listOf(
-    0xFF2563EB, 0xFF16A34A, 0xFFEA580C, 0xFF9333EA, 0xFF0D9488,
+    0xFF0057FF, 0xFF16A34A, 0xFFEA580C, 0xFF9333EA, 0xFF0D9488,
     0xFFDC2626, 0xFFCA8A04, 0xFFFFFFFF, 0xFF111827,
 ).map { it.toLong() or 0xFF000000L }
 
@@ -82,12 +82,12 @@ fun planRulerColorScheme(preference: ThemePreference, systemDark: Boolean): Colo
 private val LightScheme = lightColorScheme(
     primary = ElectricBlue,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDBE6FF),
+    primaryContainer = Color(0xFFE5EFFF),
     onPrimaryContainer = Color(0xFF10276B),
-    secondary = Teal,
+    secondary = ElectricBlue,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD3F1EC),
-    onSecondaryContainer = Color(0xFF07564D),
+    secondaryContainer = Color(0xFFEAF1FF),
+    onSecondaryContainer = Color(0xFF10276B),
     tertiary = Amber,
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFFDEBC8),
@@ -96,7 +96,12 @@ private val LightScheme = lightColorScheme(
     onBackground = Ink,
     surface = Color.White,
     onSurface = Ink,
-    surfaceVariant = Color(0xFFE8ECF4),
+    surfaceVariant = Color(0xFFF2F5FB),
+    surfaceContainer = Color(0xFFF7F9FD),
+    surfaceContainerHigh = Color(0xFFF0F4FB),
+    surfaceContainerHighest = Color(0xFFE9EFF8),
+    surfaceContainerLow = Color.White,
+    surfaceContainerLowest = Color.White,
     onSurfaceVariant = Color(0xFF4B5563),
     outline = Color(0xFF8C96A6),
     outlineVariant = Color(0xFFCBD3E0),

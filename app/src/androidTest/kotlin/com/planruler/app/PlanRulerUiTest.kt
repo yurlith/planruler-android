@@ -120,6 +120,7 @@ class PlanRulerUiTest {
         compose.waitForIdle()
         compose.onNodeWithText("3D pipes").assertIsDisplayed()
         compose.onNodeWithTag(PlanRulerTestTags.navigation("MENU")).performClick()
+        compose.onNodeWithTag("settings-group-appearance").performClick()
         compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
             .performScrollToNode(androidx.compose.ui.test.hasText("Polski"))
         compose.onNodeWithText("Русский").assertDoesNotExist()
@@ -128,6 +129,7 @@ class PlanRulerUiTest {
     @Test
     fun polishSelectionTranslatesProjectsAndPersists() {
         compose.onNodeWithTag(PlanRulerTestTags.navigation("MENU")).performClick()
+        compose.onNodeWithTag("settings-group-appearance").performClick()
         compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
             .performScrollToNode(androidx.compose.ui.test.hasText("Polski"))
         compose.onNodeWithText("Polski").performClick()
@@ -142,6 +144,7 @@ class PlanRulerUiTest {
     @Test
     fun germanSelectionTranslatesProjectsAndPersists() {
         compose.onNodeWithTag(PlanRulerTestTags.navigation("MENU")).performClick()
+        compose.onNodeWithTag("settings-group-appearance").performClick()
         compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
             .performScrollToNode(androidx.compose.ui.test.hasText("Deutsch"))
         compose.onNodeWithText("Deutsch").performClick()
@@ -295,6 +298,7 @@ class PlanRulerUiTest {
         val tags = com.planruler.feature.pipecalculator.PipeCalculatorTags
         compose.onNodeWithTag(PlanRulerTestTags.navigation("WORKSHOP")).performClick()
         compose.onNodeWithText("Katalog").performClick()
+        compose.onNodeWithTag("library-standard-dimensions").performClick()
         compose.onNodeWithTag(tags.CatalogSections)
             .performScrollToNode(androidx.compose.ui.test.hasText(flangeLabel))
         compose.onNodeWithText(flangeLabel).performClick()

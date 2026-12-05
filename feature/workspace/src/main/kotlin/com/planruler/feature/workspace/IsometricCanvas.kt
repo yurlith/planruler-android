@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.planruler.designsystem.theme.LocalPlanRulerDimens
+import com.planruler.isometric.IsoRole
 import com.planruler.isometric.IsoGrid
 import com.planruler.isometric.IsoLabeler
 import com.planruler.isometric.IsoProjection
@@ -187,9 +188,10 @@ internal fun IsometricCanvas(
         drawRect(PAPER)
         val transform = isoTransform(this.size.width.toDouble(), this.size.height.toDouble(), viewport)
         drawGrid(sheet, transform, zoom)
+        drawPipeBodies(movingSheet ?: sheet, transform, selection, zoom)
         listOfNotNull(movingScene ?: scene, rubberBand).forEach { layer ->
-            layer.strokes.forEach { stroke -> drawIsoStroke(stroke, transform) }
-            layer.dots.forEach { dot ->
+            layer.strokes.filter { it.role != IsoRole.PIPE && it.role != IsoRole.FITTING }.forEach { stroke -> drawIsoStroke(stroke, transform) }
+            layer.dots.filter { it.role != IsoRole.FITTING }.forEach { dot ->
                 val center = transform.toScreen(dot.center)
                 val radius = (dot.radiusMm * zoom).toFloat().coerceAtLeast(2.dp.toPx())
                 if (dot.filled) {
@@ -202,7 +204,7 @@ internal fun IsometricCanvas(
             drawIsoTexts(layer.texts, transform, zoom)
         }
         val projection = IsoProjection.of(sheet.projection)
-        (movingSheet ?: sheet).nodes.forEach { node ->
+        (movingSheet ?: sheet).nodes.filter { it.id in selection.nodeIds }.forEach { node ->
             val point = transform.toScreen(projection.project(node.position))
             drawCircle(PAPER, 4.dp.toPx(), point)
             drawCircle(Color(0xFF246B8E), 4.dp.toPx(), point, style = Stroke(1.5.dp.toPx()))
@@ -225,9 +227,9 @@ internal fun IsometricCanvas(
 
 private const val LAYOUT_ZOOM_STEP = 1.25
 
-private val PAPER = Color(0xFFFAFCFE)
-private val GRID_MINOR = Color(0xFFD8E3ED)
-private val GRID_MAJOR = Color(0xFFA7BDCF)
+private val PAPER = Color(0xFFFFFFFF)
+private val GRID_MINOR = Color(0xFFD9E7FF)
+private val GRID_MAJOR = Color(0xFFB5D0FF)
 
 private fun DrawScope.drawGrid(sheet: IsometricSheet, transform: ViewportTransform, zoom: Double) {
     if (sheet.gridStyle == IsoGridStyle.NONE) return
@@ -239,7 +241,7 @@ private fun DrawScope.drawGrid(sheet: IsometricSheet, transform: ViewportTransfo
         transform.toDrawing(Offset(size.width, size.height)),
     )
     val bounds = Rect2.around(corners) ?: return
-    val spec = IsoGrid.spec(sheet.gridStepMm, zoom, minSpacingPx = 18.dp.toPx().toDouble())
+    val spec = IsoGrid.spec(sheet.gridStepMm, zoom, minSpacingPx = 10.dp.toPx().toDouble())
     val lines = if (sheet.gridStyle == IsoGridStyle.SQUARE) IsoGrid.squareLines(bounds, spec)
         else IsoGrid.lines(projection, bounds, spec)
     lines.forEach { line ->
@@ -247,7 +249,7 @@ private fun DrawScope.drawGrid(sheet: IsometricSheet, transform: ViewportTransfo
             if (line.major) GRID_MAJOR else GRID_MINOR,
             transform.toScreen(line.start),
             transform.toScreen(line.end),
-            strokeWidth = if (line.major) 1.2.dp.toPx() else 0.7.dp.toPx(),
+            strokeWidth = if (line.major) 0.8.dp.toPx() else 0.45.dp.toPx(),
         )
     }
 }
