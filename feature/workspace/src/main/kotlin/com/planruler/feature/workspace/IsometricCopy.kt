@@ -101,7 +101,7 @@ class IsometricLabeler(private val language: AppLanguage) : IsoLabeler {
     }
 
     override fun pipeTag(spec: IsoPipeSpec): String? =
-        listOfNotNull(isoSystemCode(language, spec.system), spec.nominalDiameter?.let { "DN$it" })
+        listOfNotNull(isoSystemCode(language, spec.system), spec.nominalDiameter?.let { "DN$it" } ?: spec.outsideDiameterMm?.let { "Ø${it.toString().removeSuffix(".0")}" })
             .joinToString(" ")
             .takeIf(String::isNotEmpty)
 }
@@ -162,8 +162,8 @@ fun isoBomLines(bom: IsoBillOfMaterials, text: Wt, language: AppLanguage): List<
             text.isoFittings,
             item,
             system(fitting.system),
-            size(fitting.nominalDiameter, fitting.branchDiameter),
-            "",
+            fitting.physicalSizeLabel ?: size(fitting.nominalDiameter, fitting.branchDiameter),
+            fitting.material.orEmpty(),
             fitting.count.toString(),
             pieces,
         )

@@ -1,5 +1,7 @@
 package com.planruler.feature.settings
 
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -60,11 +62,17 @@ fun SettingsScreen(
 ) {
     val text = St(settings.language)
     var backupDialog by remember { mutableStateOf<BackupDialog?>(null) }
+    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     LazyColumn(modifier.fillMaxWidth().navigationBarsPadding().testTag(SettingsListTag)) {
         item {
-            SectionHeader(text.measurement)
-            ChipsRow(text.defaultUnit, LengthUnit.entries, settings.defaultUnit, { it.symbol }) {
-                onSettings(settings.copy(defaultUnit = it))
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { expanded = if (expanded == "measurement") null else "measurement" }
+                .padding(horizontal = 16.dp).testTag("settings-group-measurement"), verticalAlignment = Alignment.CenterVertically) {
+                Text(text.measurement, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(if (expanded == "measurement") "⌃" else "⌄")
+            }
+            if (expanded == "measurement") {
+                ChipsRow(text.defaultUnit, LengthUnit.entries, settings.defaultUnit, { it.symbol }) {
+                    onSettings(settings.copy(defaultUnit = it))
             }
             ChipsRow(text.decimals, listOf(0, 1, 2, 3), settings.decimals, { it.toString() }) {
                 onSettings(settings.copy(decimals = it))
@@ -77,12 +85,19 @@ fun SettingsScreen(
             SwitchRow(text.keepTool, settings.keepToolAfterFinish) {
                 onSettings(settings.copy(keepToolAfterFinish = it))
             }
+
+            }
             HorizontalDivider()
         }
         item {
-            SectionHeader(text.control)
-            ChipsRow(text.touchProfile, TouchProfile.entries, settings.touchProfile, text::touchProfileLabel) {
-                onSettings(settings.copy(touchProfile = it))
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { expanded = if (expanded == "control") null else "control" }
+                .padding(horizontal = 16.dp).testTag("settings-group-control"), verticalAlignment = Alignment.CenterVertically) {
+                Text(text.control, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(if (expanded == "control") "⌃" else "⌄")
+            }
+            if (expanded == "control") {
+                ChipsRow(text.touchProfile, TouchProfile.entries, settings.touchProfile, text::touchProfileLabel) {
+                    onSettings(settings.copy(touchProfile = it))
             }
             ChipsRow(text.handedness, Handedness.entries, settings.handedness, text::handednessLabel) {
                 onSettings(settings.copy(handedness = it))
@@ -99,15 +114,22 @@ fun SettingsScreen(
             ) { onSettings(settings.copy(magnifierPlacement = it)) }
             SwitchRow(text.haptics, settings.haptics) { onSettings(settings.copy(haptics = it)) }
             SwitchRow(text.confirmDelete, settings.confirmDelete) { onSettings(settings.copy(confirmDelete = it)) }
+
+            }
             HorizontalDivider()
         }
         item {
-            SectionHeader(text.appearance)
-            ChipsRow(text.theme, ThemePreference.entries, settings.theme, text::themeLabel) {
-                onSettings(settings.copy(theme = it))
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { expanded = if (expanded == "appearance") null else "appearance" }
+                .padding(horizontal = 16.dp).testTag("settings-group-appearance"), verticalAlignment = Alignment.CenterVertically) {
+                Text(text.appearance, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(if (expanded == "appearance") "⌃" else "⌄")
+            }
+            if (expanded == "appearance") {
+                ChipsRow(text.theme, ThemePreference.entries, settings.theme, text::themeLabel) {
+                    onSettings(settings.copy(theme = it))
             }
             SwitchRow(text.dynamicColor, settings.dynamicColor) { onSettings(settings.copy(dynamicColor = it)) }
-            ChipsRow(text.language, AppLanguage.entries, settings.language, text::languageLabel) {
+            ChipsRow(text.language, AppLanguage.entries.filter { it != AppLanguage.RUSSIAN }, settings.language, text::languageLabel) {
                 onSettings(settings.copy(language = it))
             }
             SliderRow(text.uiScale, settings.uiScale, 0.85f..1.3f) { onSettings(settings.copy(uiScale = it)) }
@@ -117,22 +139,35 @@ fun SettingsScreen(
             SliderRow(text.strokeWidth, settings.defaultStrokeWidth, 1f..8f) {
                 onSettings(settings.copy(defaultStrokeWidth = it))
             }
+
+            }
             HorizontalDivider()
         }
         item {
-            SectionHeader(text.projects)
-            ChipsRow(
-                text.autosaveDelay,
-                listOf(300L, 700L, 1500L, 3000L),
-                settings.autosaveDelayMs,
-                { "${it / 1000.0} ${text.seconds}" },
-            ) { onSettings(settings.copy(autosaveDelayMs = it)) }
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { expanded = if (expanded == "projects") null else "projects" }
+                .padding(horizontal = 16.dp).testTag("settings-group-projects"), verticalAlignment = Alignment.CenterVertically) {
+                Text(text.projects, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(if (expanded == "projects") "⌃" else "⌄")
+            }
+            if (expanded == "projects") {
+                ChipsRow(
+                    text.autosaveDelay,
+                    listOf(300L, 700L, 1500L, 3000L),
+                    settings.autosaveDelayMs,
+                    { "${it / 1000.0} ${text.seconds}" },
+                ) { onSettings(settings.copy(autosaveDelayMs = it)) }
+            }
             HorizontalDivider()
         }
         item {
-            SectionHeader(text.export)
-            SwitchRow(text.exportLegend, settings.exportIncludeLegend) {
-                onSettings(settings.copy(exportIncludeLegend = it))
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { expanded = if (expanded == "export") null else "export" }
+                .padding(horizontal = 16.dp).testTag("settings-group-export"), verticalAlignment = Alignment.CenterVertically) {
+                Text(text.export, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(if (expanded == "export") "⌃" else "⌄")
+            }
+            if (expanded == "export") {
+                SwitchRow(text.exportLegend, settings.exportIncludeLegend) {
+                    onSettings(settings.copy(exportIncludeLegend = it))
             }
             SwitchRow(text.exportScale, settings.exportIncludeScale) {
                 onSettings(settings.copy(exportIncludeScale = it))
@@ -140,22 +175,29 @@ fun SettingsScreen(
             ChipsRow(text.csvDelimiter, listOf(",", ";", "\t"), settings.csvDelimiter, {
                 if (it == "\t") "TAB" else it
             }) { onSettings(settings.copy(csvDelimiter = it)) }
+
+            }
             HorizontalDivider()
         }
         item {
-            SectionHeader(text.localBackup)
-            Text(
-                text.localBackupBody,
-                Modifier.padding(horizontal = Space.x4, vertical = Space.x2),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Space.x4, vertical = Space.x2),
-                horizontalArrangement = Arrangement.spacedBy(Space.x2),
-            ) {
-                Button({ backupDialog = BackupDialog.EXPORT }, Modifier.weight(1f)) { Text(text.createBackup) }
-                OutlinedButton({ backupDialog = BackupDialog.IMPORT }, Modifier.weight(1f)) { Text(text.restoreBackup) }
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { expanded = if (expanded == "localBackup") null else "localBackup" }
+                .padding(horizontal = 16.dp).testTag("settings-group-localBackup"), verticalAlignment = Alignment.CenterVertically) {
+                Text(text.localBackup, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(if (expanded == "localBackup") "⌃" else "⌄")
+            }
+            if (expanded == "localBackup") {
+                Text(
+                    text.localBackupBody,
+                    Modifier.padding(horizontal = Space.x4, vertical = Space.x2),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = Space.x4, vertical = Space.x2),
+                    horizontalArrangement = Arrangement.spacedBy(Space.x2),
+                ) {
+                    Button({ backupDialog = BackupDialog.EXPORT }, Modifier.weight(1f)) { Text(text.createBackup) }
+                    OutlinedButton({ backupDialog = BackupDialog.IMPORT }, Modifier.weight(1f)) { Text(text.restoreBackup) }
             }
             backupStatus?.let {
                 Text(
@@ -171,22 +213,31 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.tertiary,
                 style = MaterialTheme.typography.bodySmall,
             )
+
+            }
             HorizontalDivider()
         }
         item {
-            SectionHeader(text.privacy)
-            Text(
-                text.privacyBody,
-                Modifier.padding(horizontal = Space.x4, vertical = Space.x2),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text.version,
-                Modifier.padding(horizontal = Space.x4, vertical = Space.x4),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { expanded = if (expanded == "privacy") null else "privacy" }
+                .padding(horizontal = 16.dp).testTag("settings-group-privacy"), verticalAlignment = Alignment.CenterVertically) {
+                Text(text.privacy, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(if (expanded == "privacy") "⌃" else "⌄")
+            }
+            if (expanded == "privacy") {
+                Text(
+                    text.privacyBody,
+                    Modifier.padding(horizontal = Space.x4, vertical = Space.x2),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text.version,
+                    Modifier.padding(horizontal = Space.x4, vertical = Space.x4),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            HorizontalDivider()
         }
     }
 

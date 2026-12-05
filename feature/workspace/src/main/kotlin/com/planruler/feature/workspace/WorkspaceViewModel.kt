@@ -698,7 +698,7 @@ class WorkspaceViewModel(
     fun duplicate(id: MeasurementId) { reportAndPersist(engine.duplicateMeasurement(id)) }
     fun repeatLast(): Measurement? {
         val last = engine.state.value.measurements.lastOrNull() ?: return null
-        val zoom = ui.value.project?.viewport?.zoom?.coerceAtLeast(0.1) ?: 1.0
+        val zoom = ui.value.project?.viewport?.zoom?.coerceAtLeast(0.000001) ?: 1.0
         val result = engine.duplicateMeasurement(last.id, DocPoint(24.0 / zoom, 24.0 / zoom))
         reportAndPersist(result)
         return (result as? EngineResult.Ok)?.value
@@ -849,7 +849,7 @@ class WorkspaceViewModel(
             sensitivityDocumentUnits = SnapSensitivity.documentUnits(
                 sensitivityDp,
                 density,
-                zoom.coerceAtLeast(0.1),
+                zoom.coerceAtLeast(0.000001),
             ),
             enabled = mode != SnapMode.OFF,
             excludedMeasurementId = excludedId,
@@ -868,7 +868,7 @@ class WorkspaceViewModel(
         (engine.evaluate(measurement) as? EngineResult.Ok)?.value
     fun clearMessage() { mutableUi.value = ui.value.copy(message = null) }
 
-    fun save() { viewModelScope.launch { saveNow(showFeedback = true) } }
+    fun save(showFeedback: Boolean = true) { viewModelScope.launch { saveNow(showFeedback = showFeedback) } }
 
     /** Creates a workshop draft from one measured route and persists both in one project snapshot. */
     fun createInstallationJob(measurement: Measurement, onCreated: () -> Unit): Boolean {

@@ -93,41 +93,15 @@ fun PlanRulerToolTile(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column {
-            if (preview != null) {
-                Surface(
-                    Modifier.fillMaxWidth().heightIn(min = 84.dp),
-                    color = accent.copy(alpha = 0.09f),
-                    contentColor = accent,
-                ) {
-                    Box(Modifier.padding(Space.x3), contentAlignment = Alignment.Center) { preview() }
-                }
+        Row(Modifier.fillMaxWidth().heightIn(min = 82.dp).padding(Space.x3), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.x3)) {
+            Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+                if (preview != null) preview() else Icon(icon, null, Modifier.size(30.dp), tint = accent)
             }
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 96.dp).padding(Space.x4),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(Space.x3),
-            ) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = accent.copy(alpha = 0.13f),
-                    contentColor = accent,
-                ) {
-                    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                        Icon(icon, null, Modifier.size(24.dp))
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        body,
-                        Modifier.padding(top = Space.x1),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -150,7 +124,7 @@ fun PlanRulerMenuRow(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(Space.x3),
+            Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(Space.x3),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.x3),
         ) {
@@ -159,7 +133,7 @@ fun PlanRulerMenuRow(
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
-                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                     Icon(icon, null, Modifier.size(23.dp))
                 }
             }

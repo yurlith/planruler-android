@@ -78,7 +78,8 @@ class IsometricCompletionJourneyTest {
             // Midpoint of the extended horizontal run, away from its node hit targets.
             click(Offset(center.x + (sqrt(3.0) * 37.5 - 127.5).toFloat(), center.y + 112.5f))
         }
-        compose.onNodeWithText("Pipe catalog").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Selected run").performClick()
+        compose.onNodeWithText("Pipe catalog").performClick()
         compose.onNodeWithTag("pipe-catalog-search").performTextInput("DN 50")
         compose.onNodeWithText("DN50 ·", substring = true).performClick()
         compose.waitUntil(10_000) { stored().isometrics.single().pipes.first().spec.nominalDiameter == 50 }
@@ -90,7 +91,7 @@ class IsometricCompletionJourneyTest {
             takeScreenshot(File(context.getExternalFilesDir(null), "isometric-editor.png"))
         }
         compose.activityRule.scenario.recreate()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag(PlanRulerTestTags.WorkspaceCanvas).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("isometric-canvas").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(-1000.0, stored().isometrics.single().nodes.first().position.x, 0.0)
     }
 

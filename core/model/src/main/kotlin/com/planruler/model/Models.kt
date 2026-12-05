@@ -46,10 +46,10 @@ data class ViewportTransform(
     val viewportWidth: Double,
     val viewportHeight: Double,
     val state: ViewportState,
-    val minZoom: Double = 0.1,
+    val minZoom: Double = 0.000001,
     val maxZoom: Double = 32.0,
 ) {
-    private val zoom = state.zoom.coerceIn(minZoom, maxZoom)
+    private val zoom = (state.zoom.takeIf { it.isFinite() && it > 0.0 } ?: 1.0).coerceIn(minZoom, maxZoom)
     fun screenToDocument(point: ScreenPoint) = DocPoint(
         (point.x - viewportWidth / 2.0) / zoom + state.centerX,
         (point.y - viewportHeight / 2.0) / zoom + state.centerY,

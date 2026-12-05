@@ -282,7 +282,7 @@ private fun OffsetResultCard(
     val result = outcome.result
     ElevatedCard(
         Modifier.fillMaxWidth().testTag(PipeCalculatorTags.OffsetResult),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.elevatedCardColors(
             containerColor = if (result.fits) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
         ),

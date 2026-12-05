@@ -25,6 +25,10 @@ enum class IsoProjectionStyle {
     FRONTAL,
 }
 
+/** Visible drawing paper; model coordinates and snapping remain independent of the paper style. */
+@Serializable
+enum class IsoGridStyle { ISOMETRIC, SQUARE, NONE }
+
 /** Service carried by a run. It drives the line style and the conventional system code. */
 @Serializable
 enum class IsoPipeSystem {
@@ -50,6 +54,11 @@ data class IsoPipeSpec(
     val material: String? = null,
     /** Optional display colour carried over from the 2D takeoff template. */
     val colorArgb: Long? = null,
+    val libraryFamilyId: String? = null,
+    val libraryVariant: String? = null,
+    val outsideDiameterMm: Double? = null,
+    val wallThicknessMm: Double? = null,
+    val sdr: Int? = null,
 )
 
 @Serializable
@@ -118,6 +127,7 @@ data class IsometricSheet(
     val viewport: ViewportState? = null,
     val createdAtEpochMs: Long,
     val modifiedAtEpochMs: Long,
+    val gridStyle: IsoGridStyle = IsoGridStyle.ISOMETRIC,
 )
 
 /**

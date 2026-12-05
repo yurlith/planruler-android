@@ -26,6 +26,8 @@ data class IsoFittingTotal(
     /** Rounded bend of a special elbow, so 37° bends are not merged with 52° bends. */
     val specialAngleDeg: Int?,
     val count: Int,
+    val physicalSizeLabel: String? = null,
+    val material: String? = null,
 )
 
 data class IsoComponentTotal(val kind: IsoComponentKind, val nominalDiameter: Int?, val count: Int)
@@ -68,6 +70,7 @@ object IsoTakeoff {
                     it.branchDiameter,
                     it.standardAngleDeg,
                     if (it.kind == IsoFittingKind.ELBOW && it.standardAngleDeg == null) it.angleDeg?.roundToInt() else null,
+                    it.physicalSizeLabel, it.material,
                 )
             }
             .map { (key, group) ->
@@ -79,6 +82,7 @@ object IsoTakeoff {
                     key.standardAngle,
                     key.specialAngle,
                     group.size,
+                    key.physicalSizeLabel, key.material,
                 )
             }
             .sortedWith(
@@ -109,6 +113,8 @@ object IsoTakeoff {
         val branch: Int?,
         val standardAngle: Int?,
         val specialAngle: Int?,
+        val physicalSizeLabel: String?,
+        val material: String?,
     )
 
     private const val VERTICAL_SLACK_MM = 1.0

@@ -92,6 +92,9 @@ fun WorkspaceScreen(
     onImportRevision: () -> Unit,
     onCalculateAssembly: () -> Unit,
     onExportIsometric: (IsometricExportFormat) -> Unit = {},
+    openIsometricInitially: Boolean = false,
+    onInitialIsometricOpened: () -> Unit = {},
+    onIsometricVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val text = remember(settings.language) { Wt(settings.language) }
     val ui by viewModel.ui.collectAsState()
@@ -121,6 +124,7 @@ fun WorkspaceScreen(
     var magnifierFocus by remember { mutableStateOf<DocPoint?>(null) }
     var dragVertex by remember { mutableStateOf<Int?>(null) }
     var dragStart by remember { mutableStateOf<DocPoint?>(null) }
+    var dragVertexOffset by remember { mutableStateOf(DocPoint(0.0, 0.0)) }
     var draggingNewDistance by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var projectMenu by remember { mutableStateOf(false) }
@@ -130,7 +134,7 @@ fun WorkspaceScreen(
     var templateEditor by remember { mutableStateOf<TakeoffTemplate?>(null) }
     var exactMeasurement by remember { mutableStateOf<Measurement?>(null) }
     var riseTarget by remember { mutableStateOf<Pair<MeasurementId, Int>?>(null) }
-    var isometricOpen by remember { mutableStateOf(false) }
+    var isometricOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     fun haptic(constant: Int) {
         if (settings.haptics) view.performHapticFeedback(constant)
@@ -140,7 +144,7 @@ fun WorkspaceScreen(
     LaunchedEffect(settings) { viewModel.applySettings(settings) }
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) viewModel.save()
+            if (event == Lifecycle.Event.ON_STOP) viewModel.save(showFeedback = false)
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -165,8 +169,12 @@ fun WorkspaceScreen(
         viewModel.updateViewport(viewport)
         viewModel.requestTiles(viewport, canvasSize.width, canvasSize.height)
     }
-    LaunchedEffect(ui.renderedPage, canvasSize) {
+    var initializedPage by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    LaunchedEffect(ui.renderedPage?.documentId, ui.renderedPage?.pageIndex, canvasSize) {
         val page = ui.renderedPage ?: return@LaunchedEffect
+        val identity = page.documentId.toString() to page.pageIndex
+        if (initializedPage == identity || canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
+        initializedPage = identity
         if (canvasSize.width > 0 && canvasSize.height > 0) {
             val saved = ui.project?.viewport
             viewport = if (
@@ -315,14 +323,25 @@ fun WorkspaceScreen(
 
     fun openIsometric() {
         if (draft != null) viewModel.cancel()
-        viewModel.save()
+        viewModel.save(showFeedback = false)
         viewModel.openIsometric(text.isometric)
         projectMenu = false
         overlay = null
         isometricOpen = true
     }
 
-    if (isometricOpen) {
+    LaunchedEffect(openIsometricInitially, ui.loading, ui.project?.id) {
+        if (!ui.loading && ui.project != null && (openIsometricInitially || isometricOpen)) {
+            openIsometric()
+            onInitialIsometricOpened()
+        }
+    }
+
+    LaunchedEffect(isometricOpen, ui.loading, openIsometricInitially) {
+        if (!ui.loading && !openIsometricInitially) onIsometricVisibilityChanged(isometricOpen)
+    }
+
+    if (isometricOpen && !ui.loading) {
         // The plan stays loaded underneath; leaving the editor returns to the same view.
         IsometricEditorScreen(
             viewModel = viewModel,
@@ -641,14 +660,12 @@ fun WorkspaceScreen(
                             true
                         } else if (editable) {
                             val target = requireNotNull(hit)
-                            // A ruler is resized by dragging either handle or the line itself.
-                            // When the line body is grabbed, move the endpoint nearest to the
-                            // finger instead of translating the whole measurement.
-                            val editableVertex = target.vertexIndex ?: target.measurement
-                                .takeIf { it.type == MeasurementType.DISTANCE }
-                                ?.points
-                                ?.indices
-                                ?.minByOrNull { index -> target.measurement.points[index].distanceTo(point) }
+                            // Handles resize; the body translates. Preserve the grab offset
+                            // inside the touch target so a handle never jumps to the finger.
+                            val editableVertex = target.vertexIndex
+                            val original = editableVertex?.let { target.measurement.points[it] }
+                            dragVertexOffset = original?.let { DocPoint(it.x - point.x, it.y - point.y) }
+                                ?: DocPoint(0.0, 0.0)
                             selectedId = target.measurement.id
                             selectedVertex = editableVertex
                             dragVertex = editableVertex
@@ -687,7 +704,9 @@ fun WorkspaceScreen(
                         } else if (id != null && vertex != null) {
                             val measurement = engine.measurements.firstOrNull { it.id == id }
                             val anchor = measurement?.points?.getOrNull(if (vertex == 0) 1 else vertex - 1)
-                            val resolved = snapFor(point, anchor, id)
+                            val resolved = snapFor(
+                                DocPoint(point.x + dragVertexOffset.x, point.y + dragVertexOffset.y), anchor, id,
+                            )
                             magnifierFocus = resolved
                             viewModel.previewVertex(vertex, resolved)
                         } else if (id != null) {

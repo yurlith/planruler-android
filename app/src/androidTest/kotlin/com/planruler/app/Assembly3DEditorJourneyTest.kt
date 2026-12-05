@@ -659,6 +659,57 @@ class Assembly3DEditorJourneyTest {
     }
 
     @Test
+    fun multiplePipelinesShareCanvasAndSurviveDraggingAndRecreation() {
+        openInstallationWorkshop()
+        tap("pipe-scene-add")
+        awaitExists("pipe-scene-run-1")
+        scrollTo3DCanvas()
+        awaitTag(PipeCalculatorTags.Assembly3DDirectValue, "L 1000.0 mm")
+        compose.onNodeWithTag(PipeCalculatorTags.Assembly3DLengthHandle).performTouchInput {
+            swipe(center, center + Offset(60f, 0f), 700L)
+        }
+        awaitTaggedTextChanged(PipeCalculatorTags.Assembly3DDirectValue, "L 1000.0 mm")
+        tap(PipeCalculatorTags.Assembly3DUndo)
+        awaitTag(PipeCalculatorTags.Assembly3DDirectValue, "L 1000.0 mm")
+        tap("pipe-scene-move")
+        awaitTag(PipeCalculatorTags.Assembly3DDirectValue, "X 0.0 mm")
+        scrollToDrawingControl(PipeCalculatorTags.Assembly3DStartXHandle)
+        compose.onNodeWithTag(PipeCalculatorTags.Assembly3DStartXHandle).assertIsDisplayed()
+        compose.onNodeWithTag(PipeCalculatorTags.Assembly3DStartXHandle).performTouchInput {
+            swipe(center, center + Offset(60f, 0f), 700L)
+        }
+        awaitTaggedTextChanged(PipeCalculatorTags.Assembly3DDirectValue, "X 0.0 mm")
+        tap(PipeCalculatorTags.Assembly3DUndo)
+        awaitTag(PipeCalculatorTags.Assembly3DDirectValue, "X 0.0 mm")
+        tap("pipe-scene-move")
+        val context = instrumentation.targetContext
+        val repository = FileProjectRepository(context.filesDir.resolve("projects"))
+        compose.waitUntil(ENGINE_TIMEOUT_MS) {
+            val project = runBlocking {
+                (repository.load(ProjectId("instrumentation-project-$fixtureId")) as ProjectResult.Ok).value
+            }
+            project.installationJobs.single().chainRecipe?.encodedPlan?.lines()?.size == 4
+        }
+        device.takeScreenshot(java.io.File(context.getExternalFilesDir(null), "planruler17-multiple-pipes.png"))
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        openInstallationWorkshop()
+        awaitExists("pipe-scene-run-1")
+        tap("pipe-scene-run-0")
+        awaitExists("pipe-scene-run-0")
+        compose.onNodeWithTag("pipe-scene-run-0").assertIsSelected()
+        val list = compose.onNodeWithTag(PipeCalculatorTags.InstallationList)
+        list.performScrollToNode(hasText("Drawing") and hasClickAction())
+        compose.onAllNodes(hasText("Drawing") and hasClickAction()).onFirst().performClick()
+        list.performScrollToNode(hasTestTag(PipeCalculatorTags.AssemblyDrawing))
+        awaitExists(PipeCalculatorTags.AssemblyDrawingCanvas)
+        scrollToDrawingControl(PipeCalculatorTags.AssemblyDrawingPartsRow)
+        compose.onNodeWithTag(PipeCalculatorTags.AssemblyDrawingPartsRow)
+            .performScrollToNode(hasText("2·P1", substring = true))
+        awaitText("2·P1")
+    }
+
+    @Test
     fun pipeLengthIsDraggedOnTheModelAndOneUndoRestoresIt() {
         openInstallationWorkshop()
         tap(PipeCalculatorTags.Assembly3DManualMode)
