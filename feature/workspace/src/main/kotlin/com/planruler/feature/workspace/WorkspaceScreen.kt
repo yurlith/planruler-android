@@ -1,6 +1,7 @@
 package com.planruler.feature.workspace
 
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -351,6 +352,19 @@ fun WorkspaceScreen(
             onExport = onExportIsometric,
         )
         return
+    }
+
+    BackHandler {
+        when {
+            pickingCalibration || pickingVerification -> {
+                pickingCalibration = false; pickingVerification = false; calibrationPoints = emptyList()
+            }
+            overlay != null -> overlay = null
+            engine.draft != null -> viewModel.cancel()
+            selectedId != null -> { selectedId = null; selectedVertex = null }
+            focusMode -> focusMode = false
+            else -> { viewModel.save(); onBack() }
+        }
     }
 
     Scaffold(

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -15,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
@@ -24,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.planruler.isometric.IsoAxis
 import com.planruler.isometric.IsoProjection
@@ -50,6 +53,7 @@ internal fun IsoDrawingDock(
     onFinish: () -> Unit,
     hasHead: Boolean,
     canAdd: Boolean = true,
+    onLengthFocus: (Boolean) -> Unit = {},
 ) {
     val words = IsoWorkbenchText(language)
     val focus = LocalFocusManager.current
@@ -58,11 +62,12 @@ internal fun IsoDrawingDock(
         IsoDirectionPad(projection, axis, onAxis, words, Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(length, onLength, label = { Text(words.length) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.weight(1f).testTag("iso-run-length"))
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus(); keyboard?.hide() }),
+                modifier = Modifier.weight(1f).onFocusChanged { onLengthFocus(it.isFocused) }.testTag("iso-run-length"))
             Button({ focus.clearFocus(); keyboard?.hide(); onAdd() }, enabled = canAdd && isometricTypedLength(length) != null,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("iso-add-run"), shape = MaterialTheme.shapes.medium,
-                contentPadding = PaddingValues(horizontal = 8.dp)) { Text("+ " + words.addPipe, maxLines = 1) }
+                contentPadding = PaddingValues(horizontal = 8.dp)) { Text("+ " + words.add, maxLines = 1) }
             if (hasHead) TextButton({ focus.clearFocus(); keyboard?.hide(); onFinish() }, Modifier.testTag("iso-finish-run"), contentPadding = PaddingValues(horizontal = 4.dp)) {
                 Text(words.finish, style = MaterialTheme.typography.labelMedium)
             }
@@ -238,6 +243,8 @@ internal class IsoWorkbenchText(private val language: AppLanguage) {
     val firstRun get() = t("Первый участок", "First run", "Erster Abschnitt", "Pierwszy odcinek", "Premier tronçon", "Primo tratto")
     val continueRun get() = t("Продолжить трассу", "Continue the run", "Leitung fortsetzen", "Kontynuuj trasę", "Continuer le tracé", "Continua il percorso")
     val finish get() = t("Завершить", "Finish", "Beenden", "Zakończ", "Terminer", "Termina")
+    val add get() = t("Добавить", "Add", "Einfügen", "Dodaj", "Ajouter", "Aggiungi")
+    val continuePipe get() = t("Продолжить", "Continue", "Fortsetzen", "Kontynuuj", "Continuer", "Continua")
     val length get() = t("Длина, мм", "Length, mm", "Länge, mm", "Długość, mm", "Longueur, mm", "Lunghezza, mm")
     val addPipe get() = t("Добавить трубу", "Add pipe", "Rohr hinzufügen", "Dodaj rurę", "Ajouter un tube", "Aggiungi tubo")
     val offset get() = t("Этаж", "Offset", "Etage", "Odsadzka", "Baïonnette", "Sfalsamento")
