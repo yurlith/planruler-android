@@ -3,7 +3,9 @@ package com.planruler.feature.pipecalculator
 import com.planruler.designsystem.component.PipeLibraryScreen
 import androidx.compose.material3.TextButton
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -29,12 +31,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.planruler.designsystem.localization.localizedUi
 import com.planruler.designsystem.localization.UiTextKey
@@ -45,6 +49,7 @@ import com.planruler.designsystem.theme.Space
 import com.planruler.fabrication3d.Fabrication3DEngine
 import com.planruler.model.AppLanguage
 import com.planruler.model.AppSettings
+import com.planruler.model.IsoOffsetRequest
 import com.planruler.project.api.ProjectRepository
 import com.planruler.pipecalculator.ExpansionVesselInput
 import com.planruler.pipecalculator.ExpansionVesselResult
@@ -75,7 +80,19 @@ import com.planruler.pipecalculator.waterAt
 import java.util.Locale
 
 object PipeCalculatorTags {
+    const val OffsetModePicker = "pipe_offset_mode_picker"
+    const val OffsetElbows = "pipe_offset_elbows"
+    const val OffsetGeometry = "pipe_offset_geometry"
+    const val OffsetWelded = "pipe_offset_welded"
+    const val OffsetManual = "pipe_offset_manual"
+    const val OffsetDetails = "pipe_offset_details"
+    const val OffsetToDrawing = "quick-offset-to-drawing"
+    const val OffsetTravel = "pipe_offset_travel"
+    const val OffsetConfirm = "pipe_offset_confirm"
     const val Root = "pipe_calculator_root"
+    const val OffsetTab = "pipe_tab_offset"
+    const val WorkshopTab = "pipe_tab_workshop"
+    const val CatalogTab = "pipe_tab_catalog"
     const val OffsetPage = "pipe_offset_page"
     const val InstallerSiteWeldHint = "installer_site_weld_hint"
     const val InstallerCutList = "installer_cut_list"
@@ -213,6 +230,7 @@ private enum class CatalogSection { PIPES, ELBOWS, TEES, REDUCERS, FLANGES }
 fun PipeCalculatorScreen(
     language: AppLanguage,
     fabrication3d: Fabrication3DEngine,
+    onDrawOffset: (IsoOffsetRequest) -> Unit,
     modifier: Modifier = Modifier,
     projectRepository: ProjectRepository? = null,
     onProjectsChanged: () -> Unit = {},
@@ -220,21 +238,45 @@ fun PipeCalculatorScreen(
     onSettings: (AppSettings) -> Unit = {},
 ) {
     val text = CalculatorText(language)
-    var showCatalog by rememberSaveable { mutableStateOf(false) }
+    var tool by rememberSaveable { mutableStateOf(CalculatorTool.OFFSET) }
     var showStandards by rememberSaveable { mutableStateOf(false) }
+    val tabState = rememberSaveableStateHolder()
     Column(modifier.fillMaxSize().testTag(PipeCalculatorTags.Root)) {
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !showCatalog, onClick = { showCatalog = false }, label = { Text("3D") })
-            FilterChip(selected = showCatalog, onClick = { showCatalog = true }, label = { Text(text.catalogShort) })
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @Composable
+            fun tab(target: CalculatorTool, title: String, tag: String) {
+                val selected = target == tool
+                val colors = MaterialTheme.colorScheme
+                Surface(selected = selected, onClick = { tool = target },
+                    modifier = Modifier.weight(if (target == CalculatorTool.INSTALLATION) .55f else 1f)
+                        .testTag(tag),
+                    color = if (selected) colors.secondaryContainer else colors.surface,
+                    contentColor = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                    shape = MaterialTheme.shapes.small,
+                    border = if (selected) null else BorderStroke(1.dp, colors.outline)) {
+                    Box(Modifier.heightIn(min = 42.dp).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+                        Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            tab(CalculatorTool.OFFSET, localizedUi(language, "Этаж", "Offset"), PipeCalculatorTags.OffsetTab)
+            tab(CalculatorTool.INSTALLATION, "3D", PipeCalculatorTags.WorkshopTab)
+            tab(CalculatorTool.CATALOG, text.catalogShort, PipeCalculatorTags.CatalogTab)
         }
-        if (showCatalog) {
-            if (showStandards) {
-                TextButton({ showStandards = false }) { Text("‹ " + text.catalogShort) }
-                CatalogPage(text)
-            } else PipeLibraryScreen(language, onStandardDimensions = { showStandards = true })
-        } else FabricationWorkshop(
-            language, fabrication3d, projectRepository = projectRepository,
-            onProjectsChanged = onProjectsChanged, settings = settings, onSettings = onSettings)
+        tabState.SaveableStateProvider(tool.name) {
+            when (tool) {
+                CalculatorTool.OFFSET -> OffsetCalculatorPage(language, onDrawOffset)
+                CalculatorTool.CATALOG -> if (showStandards) {
+                    Column {
+                        TextButton({ showStandards = false }) { Text("‹ " + text.catalogShort) }
+                        CatalogPage(text)
+                    }
+                } else PipeLibraryScreen(language, onStandardDimensions = { showStandards = true })
+                else -> FabricationWorkshop(language, fabrication3d, projectRepository = projectRepository,
+                    onProjectsChanged = onProjectsChanged, settings = settings, onSettings = onSettings)
+            }
+        }
     }
 }
 

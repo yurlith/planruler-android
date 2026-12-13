@@ -1,5 +1,6 @@
 package com.planruler.feature.pipecalculator
 
+import com.planruler.model.IsoOffsetRequest
 import com.planruler.pipecalculator.CalculationException
 import com.planruler.pipecalculator.ELBOW_45_3D_CATALOG
 import com.planruler.pipecalculator.PipeOffsetInput
@@ -8,6 +9,7 @@ import com.planruler.pipecalculator.bendTakeoutMm
 import com.planruler.pipecalculator.nearestStandardOffsetAngle
 import com.planruler.pipecalculator.offsetAngleForAdvanceDeg
 import com.planruler.pipecalculator.pipeOffset
+import kotlin.math.abs
 
 /** How the offset is given: one plane, two planes, or offset plus the room along the run. */
 internal enum class OffsetMode { PLAIN, ROLLING, BY_ADVANCE }
@@ -30,14 +32,42 @@ internal data class OffsetForm(
     val second: String = "300",
     val advance: String = "800",
     val angle: String = "45",
-    val fittings: OffsetFittings = OffsetFittings.WELDED_3D,
+    /** No selected fittings means that only centreline dimensions are requested. */
+    val fittings: OffsetFittings? = OffsetFittings.WELDED_3D,
     val dn: Int = 50,
-    val takeout: String = "40",
+    val takeout: String = "",
     val gap: String = OFFSET_WELD_GAP_MM,
+    val takeoutAngleDeg: Double? = null,
 ) {
     /** Switching the fitting kind also switches the usual joint allowance. */
     fun withFittings(kind: OffsetFittings): OffsetForm =
         if (kind == fittings) this else copy(fittings = kind, gap = if (kind == OffsetFittings.WELDED_3D) OFFSET_WELD_GAP_MM else "0")
+
+    /** A manual Z is a dimension of that particular elbow, even when the angle comes from H/X. */
+    fun manualTakeoutAt(angleDeg: Double): String =
+        if (takeoutAngleDeg != null && abs(angleDeg - takeoutAngleDeg) < 1e-9) takeout else ""
+
+    /** Transfer the original two dimensions and the solved angle, never rounded labels or a fallback sketch. */
+    fun drawingRequest(): IsoOffsetRequest? {
+        val solved = calculate() as? OffsetOutcome.Ready ?: return null
+        val result = solved.result
+        val height = number(offset)?.takeIf { it in 0.0..500_000.0 } ?: return null
+        val roll = if (mode == OffsetMode.ROLLING) {
+            number(second)?.takeIf { it in 0.0..500_000.0 } ?: return null
+        } else 0.0
+        if (result.offsetMm < 1.0 || result.angleDeg !in 1.0..90.0) return null
+        // A drawing with cuts needs at least 1 mm of straight pipe on each of its three legs.
+        if (fittings != null && (result.cutLengthMm < 1.0 || result.takeoutMm + result.jointGapMm > 499_999.0)) return null
+        return IsoOffsetRequest(
+            heightMm = height,
+            rollMm = roll,
+            angleDeg = result.angleDeg,
+            weldedDn = dn.takeIf { fittings == OffsetFittings.WELDED_3D },
+            radiusMm = solved.radiusMm,
+            takeoutMm = result.takeoutMm.takeIf { fittings == OffsetFittings.CUSTOM },
+            gapMm = result.jointGapMm,
+        )
+    }
 
     fun calculate(): OffsetOutcome {
         val first = number(offset) ?: return OffsetOutcome.Invalid(OffsetField.OFFSET)
@@ -65,12 +95,14 @@ internal data class OffsetForm(
         } else {
             null
         }
-        val takeoutMm = if (radius != null) {
-            bendTakeoutMm(radius, angleDeg)
-        } else {
-            number(takeout)?.takeIf { it >= 0.0 } ?: return OffsetOutcome.Invalid(OffsetField.TAKEOUT)
+        val takeoutMm = when {
+            fittings == null -> 0.0
+            radius != null -> bendTakeoutMm(radius, angleDeg)
+            else -> number(manualTakeoutAt(angleDeg))?.takeIf { it > 0.0 }
+                ?: return OffsetOutcome.Invalid(OffsetField.TAKEOUT)
         }
-        val gapMm = number(gap)?.takeIf { it >= 0.0 } ?: return OffsetOutcome.Invalid(OffsetField.GAP)
+        val gapMm = if (fittings == null) 0.0 else
+            number(gap)?.takeIf { it >= 0.0 } ?: return OffsetOutcome.Invalid(OffsetField.GAP)
         val result = try {
             pipeOffset(PipeOffsetInput(first, side, angleDeg, takeoutMm, gapMm))
         } catch (_: CalculationException) {
@@ -84,8 +116,13 @@ internal data class OffsetForm(
     }
 
     private fun number(value: String): Double? =
-        value.trim().replace(',', '.').replace(" ", "").toDoubleOrNull()?.takeIf { it.isFinite() }
+        value.trim().replace(',', '.').replace(" ", "")
+            .takeIf { it.length <= 12 && it.all { c -> c.isDigit() || c == '.' } }
+            ?.toDoubleOrNull()?.takeIf { it.isFinite() }
 }
+
+/** The displayed precision is 0.1 mm. A tiny floating-point remainder must not produce a 0.0 mm cut. */
+internal val PipeOffsetResult.hasDisplayableCut: Boolean get() = cutLengthMm >= 0.05
 
 internal sealed interface OffsetOutcome {
     data class Ready(

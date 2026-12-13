@@ -3,6 +3,8 @@ package com.planruler.feature.workspace
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import com.planruler.designsystem.component.PipeLibraryScreen
 import com.planruler.model.SwissPipeLibrary
 import androidx.compose.foundation.horizontalScroll
@@ -21,23 +23,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.Saver
+import kotlinx.serialization.json.Json
 import com.planruler.model.IsoGridStyle
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -59,10 +60,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -72,6 +75,7 @@ import com.planruler.designsystem.component.ToolButton
 import com.planruler.designsystem.icon.PlanRulerIcons
 import com.planruler.designsystem.theme.Space
 import com.planruler.isometric.IsoAxis
+import com.planruler.isometric.IsometricEngine
 import com.planruler.isometric.IsoGrid
 import com.planruler.isometric.IsoHit
 import com.planruler.isometric.IsoHitTester
@@ -83,6 +87,7 @@ import com.planruler.isometric.IsoSelection
 import com.planruler.isometric.IsoTakeoff
 import com.planruler.isometric.P2
 import com.planruler.isometric.RunPlan
+import com.planruler.isometric.RunDirection
 import com.planruler.isometric.RunPlanOptions
 import com.planruler.isometric.RunStart
 import com.planruler.isometric.Vec3
@@ -93,6 +98,9 @@ import com.planruler.model.IsoComponentId
 import com.planruler.model.IsoComponentKind
 import com.planruler.model.IsoNodeId
 import com.planruler.model.IsoPipeId
+import com.planruler.model.IsoOffsetRequest
+import com.planruler.pipecalculator.ELBOW_45_3D_CATALOG
+import com.planruler.model.IsoPipe
 import com.planruler.model.IsoPipeSpec
 import com.planruler.model.IsoPipeSystem
 import com.planruler.model.IsoProjectionStyle
@@ -100,9 +108,8 @@ import com.planruler.model.IsometricSheet
 import com.planruler.model.ViewportState
 import kotlinx.coroutines.delay
 import java.util.Locale
-import kotlin.math.roundToInt
 
-private enum class IsoTool { SELECT, PIPE, VALVE, PAN }
+private enum class IsoTool { SELECT, PIPE, VALVE }
 
 /** What the user picked on the sheet. */
 private sealed interface IsoPick {
@@ -113,6 +120,30 @@ private sealed interface IsoPick {
 
 /** Where the next run of the chain starts. */
 private data class ChainHead(val start: RunStart, val position: Vec3)
+
+private val PipeSpecSaver = Saver<IsoPipeSpec, String>(
+    save = { Json.encodeToString(IsoPipeSpec.serializer(), it) },
+    restore = { Json.decodeFromString(IsoPipeSpec.serializer(), it) },
+)
+
+private val PickSaver = listSaver<IsoPick?, String>(
+    save = { pick ->
+        when (pick) {
+            is IsoPick.Node -> listOf("node", pick.id.value)
+            is IsoPick.Pipe -> listOf("pipe", pick.id.value)
+            is IsoPick.Component -> listOf("component", pick.id.value)
+            null -> emptyList()
+        }
+    },
+    restore = {
+        when (it.firstOrNull()) {
+            "node" -> IsoPick.Node(IsoNodeId(it[1]))
+            "pipe" -> IsoPick.Pipe(IsoPipeId(it[1]))
+            "component" -> IsoPick.Component(IsoComponentId(it[1]))
+            else -> null
+        }
+    },
+)
 
 private val ChainHeadSaver = listSaver<ChainHead?, Any>(
     save = { head -> head?.let {
@@ -159,6 +190,8 @@ private const val VIEWPORT_SETTLE_MS = 300L
 @Composable
 fun IsometricEditorScreen(
     viewModel: WorkspaceViewModel,
+    initialOffset: IsoOffsetRequest?,
+    onOffsetHandled: () -> Unit,
     settings: AppSettings,
     snackbar: SnackbarHostState,
     onClose: () -> Unit,
@@ -177,36 +210,57 @@ fun IsometricEditorScreen(
     var editingLength by remember { mutableStateOf(false) }
 
     var tool by rememberSaveable(sheet.id.value) { mutableStateOf(if (sheet.pipes.isEmpty()) IsoTool.PIPE else IsoTool.SELECT) }
-    var spec by remember(sheet.id) { mutableStateOf(sheet.pipes.lastOrNull()?.spec ?: IsoPipeSpec(IsoPipeSystem.HEATING_SUPPLY, 20)) }
+    var spec by rememberSaveable(sheet.id.value, stateSaver = PipeSpecSaver) {
+        val requested = initialOffset?.let { request ->
+            val elbow = ELBOW_45_3D_CATALOG.firstOrNull { it.dn == request.weldedDn }
+            IsoPipeSpec(nominalDiameter = request.weldedDn, libraryFamilyId = elbow?.let { "steel" },
+                outsideDiameterMm = elbow?.outsideDiameterMm)
+        }
+        mutableStateOf(sheet.pipes.lastOrNull()?.spec ?: requested ?: IsoPipeSpec(IsoPipeSystem.HEATING_SUPPLY, 20))
+    }
     var componentKind by remember { mutableStateOf(IsoComponentKind.BALL_VALVE) }
-    var allowOffsets by remember { mutableStateOf(true) }
+    var allowOffsets by rememberSaveable { mutableStateOf(true) }
+    var panOnly by rememberSaveable(sheet.id.value) { mutableStateOf(false) }
+    var showNext by rememberSaveable(sheet.id.value) { mutableStateOf(false) }
     var connectExisting by rememberSaveable(sheet.id.value) { mutableStateOf(true) }
     var placingNewRun by rememberSaveable(sheet.id.value) { mutableStateOf(false) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var viewport by remember(sheet.id) { mutableStateOf(sheet.viewport ?: ViewportState(0.1, 0.0, 0.0)) }
     var fitted by remember(sheet.id) { mutableStateOf(sheet.viewport != null) }
-    var pick by remember(sheet.id) { mutableStateOf<IsoPick?>(null) }
-    var branchAnchor by remember(sheet.id) { mutableStateOf<ChainHead?>(null) }
+    var pick by rememberSaveable(sheet.id.value, stateSaver = PickSaver) { mutableStateOf<IsoPick?>(null) }
+    var branchAnchor by rememberSaveable(sheet.id.value, stateSaver = ChainHeadSaver) { mutableStateOf<ChainHead?>(null) }
+    var selectedStart by rememberSaveable(sheet.id.value) { mutableStateOf(false) }
     var head by rememberSaveable(sheet.id.value, stateSaver = ChainHeadSaver) { mutableStateOf<ChainHead?>(null) }
     var dragOrigin by remember(sheet.id) { mutableStateOf<ChainHead?>(null) }
     var preview by remember(sheet.id) { mutableStateOf<RunPlan?>(null) }
     var nodeDrag by remember(sheet.id) { mutableStateOf<IsoNodeDrag?>(null) }
     var nodeTarget by remember(sheet.id) { mutableStateOf<Vec3?>(null) }
     var menu by remember { mutableStateOf(false) }
-    var lengthEdit by remember { mutableStateOf<IsoPipeId?>(null) }
+    var lengthEdit by rememberSaveable(sheet.id.value) { mutableStateOf<String?>(null) }
     var gridEdit by remember { mutableStateOf(false) }
     var renameEdit by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var showBom by remember { mutableStateOf(false) }
     var showSheets by remember { mutableStateOf(false) }
-    var showOffset by remember { mutableStateOf(false) }
+    var showOffset by rememberSaveable(sheet.id.value) { mutableStateOf(initialOffset != null && sheet.pipes.isEmpty()) }
     var showSpec by remember { mutableStateOf(false) }
     var showLibrary by remember { mutableStateOf(false) }
     var showGrid by remember { mutableStateOf(false) }
     var showComponents by remember { mutableStateOf(false) }
     var showSelection by remember { mutableStateOf(false) }
-    var typedLength by rememberSaveable { mutableStateOf("1000") }
-    var typedAxis by rememberSaveable { mutableStateOf(IsoAxis.EAST) }
+    var typedLength by rememberSaveable(sheet.id.value) { mutableStateOf("1000") }
+    var typedAxis by rememberSaveable(sheet.id.value) { mutableStateOf(IsoAxis.EAST) }
+
+    fun finishRun() {
+        head = null
+        pick = null
+        branchAnchor = null
+        preview = null
+        showNext = false
+        panOnly = false
+        placingNewRun = false
+        tool = IsoTool.SELECT
+    }
 
     fun haptic() {
         if (settings.haptics) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -216,7 +270,8 @@ fun IsometricEditorScreen(
         when {
             showLibrary -> showLibrary = false
             editingLength -> focus.clearFocus()
-            head != null -> head = null
+            panOnly -> panOnly = false
+            tool == IsoTool.PIPE && (head != null || placingNewRun) -> finishRun()
             pick != null -> pick = null
             else -> onClose()
         }
@@ -246,23 +301,23 @@ fun IsometricEditorScreen(
         if (!joinExisting) return IsoGrid.modelPointOnBase(projection, point, gridStep, sheet.workingLevelMm)
             ?.let { ChainHead(RunStart.Point(it), it) }
         return when (val hit = IsoHitTester.hit(sheet, point, toleranceMm)) {
-        is IsoHit.Node -> position(hit.id)?.let { ChainHead(RunStart.Node(hit.id), it) }
-        is IsoHit.Pipe -> {
-            val pipe = network.pipesById[hit.id]
-            val a = pipe?.let { position(it.from) }
-            val b = pipe?.let { position(it.to) }
-            if (pipe == null || a == null || b == null) {
-                null
-            } else {
-                val length = a.distanceTo(b)
-                val along = (Math.round(hit.distanceAlongMm / gridStep) * gridStep).coerceIn(0.0, length)
-                ChainHead(RunStart.OnPipe(hit.id, along), a + (b - a) / length * along)
+            is IsoHit.Node -> position(hit.id)?.let { ChainHead(RunStart.Node(hit.id), it) }
+            is IsoHit.Pipe -> {
+                val pipe = network.pipesById[hit.id]
+                val a = pipe?.let { position(it.from) }
+                val b = pipe?.let { position(it.to) }
+                if (pipe == null || a == null || b == null) {
+                    null
+                } else {
+                    val length = a.distanceTo(b)
+                    val along = (Math.round(hit.distanceAlongMm / gridStep) * gridStep).coerceIn(0.0, length)
+                    ChainHead(RunStart.OnPipe(hit.id, along), a + (b - a) / length * along)
+                }
             }
+            is IsoHit.Component -> null
+            null -> IsoGrid.modelPointOnBase(projection, point, gridStep, sheet.workingLevelMm)
+                ?.let { ChainHead(RunStart.Point(it), it) }
         }
-        is IsoHit.Component -> null
-        null -> IsoGrid.modelPointOnBase(projection, point, gridStep, sheet.workingLevelMm)
-            ?.let { ChainHead(RunStart.Point(it), it) }
-    }
     }
 
     fun planTo(from: Vec3, point: P2): RunPlan? = IsoRunPlanner.plan(
@@ -277,14 +332,16 @@ fun IsometricEditorScreen(
         val added = viewModel.isoEdit { addRun(from.start, delta, spec, connectExisting) } ?: return
         val end = viewModel.isometric.engine.sheet.nodes.firstOrNull { it.id == added.endNodeId } ?: return
         head = ChainHead(RunStart.Node(added.endNodeId), end.position.toVec())
-        pick = IsoPick.Pipe(added.pipeId)
+        pick = null
+        showNext = false
+        IsoAxis.of(delta)?.let { typedAxis = it }
         placingNewRun = false
         haptic()
     }
 
     fun currentOrigin(): ChainHead = head ?: (pick as? IsoPick.Node)?.id?.let { id ->
         position(id)?.let { ChainHead(RunStart.Node(id), it) }
-    } ?: (pick as? IsoPick.Pipe)?.id?.let { network.pipesById[it]?.to }?.let { id ->
+    } ?: (pick as? IsoPick.Pipe)?.id?.let { network.pipesById[it] }?.let { if (selectedStart) it.from else it.to }?.let { id ->
         position(id)?.let { ChainHead(RunStart.Node(id), it) }
     } ?: sheet.pipes.lastOrNull()?.takeUnless { placingNewRun }?.to?.let { id ->
         position(id)?.let { ChainHead(RunStart.Node(id), it) }
@@ -299,7 +356,69 @@ fun IsometricEditorScreen(
     }
 
     fun newRun() {
+        panOnly = false; showNext = false; branchAnchor = null
         head = null; pick = null; preview = null; tool = IsoTool.PIPE; placingNewRun = true
+    }
+
+    fun outward(pipe: IsoPipe, start: Boolean): IsoAxis {
+        val a = position(pipe.from) ?: return typedAxis
+        val b = position(pipe.to) ?: return typedAxis
+        val delta = if (start) a - b else b - a
+        return IsoAxis.of(delta) ?: IsoAxis.entries.maxBy { it.unit.dot(delta) }
+    }
+
+    fun selectAt(point: P2) {
+        val selection = pickAt(point)
+        finishRun()
+        pick = selection
+        branchAnchor = if (selection is IsoPick.Pipe) startAt(point, true) else null
+        val pipe = (selection as? IsoPick.Pipe)?.let { network.pipesById[it.id] } ?: return
+        val a = position(pipe.from) ?: return
+        val b = position(pipe.to) ?: return
+        selectedStart = projection.project(a).distanceTo(point) + 1e-6 < projection.project(b).distanceTo(point)
+        spec = pipe.spec
+        typedAxis = outward(pipe, selectedStart)
+        haptic()
+    }
+
+    fun continueFrom(pipe: IsoPipe, start: Boolean) {
+        val id = if (start) pipe.from else pipe.to
+        val origin = position(id) ?: return
+        finishRun()
+        spec = pipe.spec
+        typedAxis = outward(pipe, start)
+        head = ChainHead(RunStart.Node(id), origin)
+        tool = IsoTool.PIPE
+        showSelection = false
+        showNext = true
+    }
+
+    fun branchFrom(pipe: IsoPipe, anchor: ChainHead) {
+        finishRun()
+        head = anchor
+        spec = pipe.spec
+        connectExisting = true
+        typedAxis = if (outward(pipe, false).vertical) IsoAxis.EAST else IsoAxis.UP
+        tool = IsoTool.PIPE
+        showNext = true
+        showSelection = false
+    }
+
+    val selected = (pick as? IsoPick.Pipe)?.let { network.pipesById[it.id] }
+    val canStart = !placingNewRun || head != null
+    val typedPreview = if (tool == IsoTool.PIPE && canStart && showNext && !panOnly && dragOrigin == null) {
+        isometricTypedLength(typedLength)?.let { length ->
+            val origin = currentOrigin().position
+            val axis = typedAxis.unit
+            RunPlan(origin, RunDirection(axis, typedAxis, projection.project(axis)), length, origin + axis * length)
+        }
+    } else null
+
+    // The input preview follows the real scale. Fit only when editing would put it off paper.
+    LaunchedEffect(typedPreview, canvasSize) {
+        val plan = typedPreview ?: return@LaunchedEffect
+        if (canvasSize.width == 0 || canvasSize.height == 0) return@LaunchedEffect
+        viewport = isoRevealRun(plan, projection, canvasSize, viewport)
     }
 
     fun deleteSelection() {
@@ -379,13 +498,13 @@ fun IsometricEditorScreen(
                     PlanRulerIconButton(
                         PlanRulerIcons.Undo,
                         text.undo,
-                        { viewModel.isoEdit { undo() }; head = null; pick = null; tool = IsoTool.SELECT },
+                        { viewModel.isoEdit { undo() }; finishRun() },
                         enabled = state.canUndo,
                     )
                     PlanRulerIconButton(
                         PlanRulerIcons.Redo,
                         text.redo,
-                        { viewModel.isoEdit { redo() }; head = null; pick = null; tool = IsoTool.SELECT },
+                        { viewModel.isoEdit { redo() }; finishRun() },
                         enabled = state.canRedo,
                     )
                     Box {
@@ -400,182 +519,238 @@ fun IsometricEditorScreen(
                 TextButton({ showLibrary = true }, Modifier.weight(1f).testTag("iso-pipe-settings")) {
                     val family = SwissPipeLibrary.family(spec.libraryFamilyId)
                     val sizeLabel = spec.outsideDiameterMm?.let { "Ø${isoWorkbenchNumber(it)}" } ?: "DN ${spec.nominalDiameter ?: "—"}"
-                    Text("${family?.name ?: text.isoSystemName(spec.system)} · $sizeLabel ⌄", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(family?.name ?: text.isoSystemName(spec.system), Modifier.weight(1f, fill = false),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(" · $sizeLabel ⌄", maxLines = 1)
                 }
-                TextButton({ showGrid = true }, Modifier.testTag("iso-grid-settings")) { Text(words.grid(sheet.gridStyle) + " ⌄", style = MaterialTheme.typography.labelMedium) }
+                PlanRulerIconButton(PlanRulerIcons.Grid, words.grid + " · " + words.grid(sheet.gridStyle),
+                    { showGrid = true }, Modifier.testTag("iso-grid-settings"))
+                PlanRulerIconButton(PlanRulerIcons.Target, text.isoFit, { viewport = isoFitViewport(sheet, canvasSize) })
+                PlanRulerIconButton(PlanRulerIcons.Hand, words.pan, {
+                    focus.clearFocus()
+                    panOnly = !panOnly
+                }, Modifier.testTag("iso-pan").background(
+                    if (panOnly) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                    RoundedCornerShape(16.dp),
+                ), tint = if (panOnly) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
             }
             HorizontalDivider()
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val landscape = maxWidth >= 480.dp && maxWidth > maxHeight
                 val controlsWidth = minOf(280.dp, maxWidth * .48f)
-                val drawing: @Composable (Modifier) -> Unit = { area -> Box(area) {
-                IsometricCanvas(
-                    sheet = sheet,
-                    viewport = viewport,
-                    selection = selection,
-                    preview = preview,
-                    chainStart = if (tool == IsoTool.PIPE) head?.position else null,
-                    labeler = labeler,
-                    description = text.isometric,
-                    onSize = { next ->
-                        // Changing between the drawing dock and selection actions must not
-                        // make the pipe jump away from the finger.
-                        if (canvasSize.width == next.width && canvasSize.height > 0) {
-                            viewport = viewport.copy(centerY = viewport.centerY + (next.height - canvasSize.height) / (2 * zoom))
-                        }
-                        canvasSize = next
-                    },
-                    onViewport = { viewport = it },
-                    onTap = { point, double ->
-                        focus.clearFocus()
-                        when (tool) {
-                            IsoTool.PAN -> Unit
-                            IsoTool.SELECT -> { pick = pickAt(point); branchAnchor = startAt(point, true) }
-                            IsoTool.VALVE -> placeComponent(point)
-                            IsoTool.PIPE -> {
-                                val from = head
-                                val touched = pickAt(point)
-                                when {
-                                    double -> { head = null; pick = null; tool = IsoTool.SELECT }
-                                    placingNewRun || (from == null && touched == null) -> { head = startAt(point); placingNewRun = false }
-                                    touched != null -> { pick = touched; branchAnchor = startAt(point, true); head = null; tool = IsoTool.SELECT; haptic() }
-                                    from != null -> planTo(from.position, point)?.let { plan -> addRun(from, plan.delta) }
+                val drawing: @Composable (Modifier) -> Unit = { area ->
+                    Box(area) {
+                        IsometricCanvas(
+                            sheet = sheet,
+                            viewport = viewport,
+                            selection = selection,
+                            preview = preview ?: typedPreview,
+                            selectedStart = if (selected != null) selectedStart else null,
+                            onDimension = if (tool == IsoTool.SELECT && !panOnly) { id ->
+                                network.pipesById[id]?.let { pipe ->
+                                    finishRun()
+                                    pick = IsoPick.Pipe(id)
+                                    selectedStart = false
+                                    spec = pipe.spec
+                                    typedAxis = outward(pipe, false)
+                                    lengthEdit = id.value
                                 }
-                            }
-                        }
-                    },
-                    onLongPress = { point ->
-                        if (tool != IsoTool.PAN) when (val picked = pickAt(point)) {
-                            is IsoPick.Pipe -> {
-                                pick = picked
-                                branchAnchor = startAt(point, true)
-                                head = null; tool = IsoTool.SELECT; showSelection = true
-                            }
-                            else -> pick = picked
-                        }
-                    },
-                    onDragStart = { point ->
-                        if (tool == IsoTool.SELECT) {
-                            val node = (IsoHitTester.hit(sheet, point, toleranceMm) as? IsoHit.Node)?.id
-                            nodeDrag = node?.let { id -> position(id)?.let { IsoNodeDrag(id, it, point) } }
-                            nodeTarget = nodeDrag?.origin
-                            if (node != null) pick = IsoPick.Node(node)
-                            nodeDrag != null
-                        } else if (tool != IsoTool.PIPE) {
-                            false
-                        } else {
-                            val current = head
-                            val origin = if (current != null && projection.project(current.position).distanceTo(point) <= toleranceMm) {
-                                current
-                            } else {
-                                startAt(point)
-                            }
-                            dragOrigin = origin
-                            preview = null
-                            origin != null
-                        }
-                    },
-                    onDrag = { point ->
-                        nodeDrag?.let { nodeTarget = it.target(point, projection, gridStep) }
-                        dragOrigin?.let { origin -> preview = planTo(origin.position, point) }
-                    },
-                    onDragEnd = {
-                        val moving = nodeDrag
-                        val target = nodeTarget
-                        nodeDrag = null
-                        nodeTarget = null
-                        if (moving != null && target != null && target != moving.origin) {
-                            viewModel.isoEdit { moveNode(moving.nodeId, target) }
-                        }
-                        val origin = dragOrigin
-                        val plan = preview
-                        dragOrigin = null
-                        preview = null
-                        if (origin != null && plan != null) addRun(origin, plan.delta)
-                    },
-                    onDragCancel = {
-                        nodeDrag = null
-                        nodeTarget = null
-                        dragOrigin = null
-                        preview = null
-                    },
-                    movingSheet = nodeDrag?.let { moving -> nodeTarget?.let { moving.preview(sheet, it) } },
-                )
-
-                Row(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                    PlanRulerIconButton(PlanRulerIcons.Target, text.isoFit, { viewport = isoFitViewport(sheet, canvasSize) })
-                    PlanRulerIconButton(PlanRulerIcons.Hand, words.pan, { tool = if (tool == IsoTool.PAN) IsoTool.PIPE else IsoTool.PAN; head = null })
-                }
-                if (sheet.pipes.isEmpty() || placingNewRun) {
-                    Text(if (placingNewRun) words.startHint else words.drawHint, Modifier.align(Alignment.BottomStart).padding(16.dp),
-                        color = androidx.compose.ui.graphics.Color(0xFF52677C), style = MaterialTheme.typography.bodySmall)
-                }
-            } }
-                val controls: @Composable (Modifier) -> Unit = { area -> Surface(modifier = area, color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
-                    if (tool == IsoTool.PIPE) {
-                        if (!keyboardVisible) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            TextButton({ newRun() }, Modifier.testTag("iso-new-run")) { Text(words.newRun) }
-                            FilterChip(!connectExisting, { connectExisting = !connectExisting },
-                                { Text(words.crossNoJoin, maxLines = 1, style = MaterialTheme.typography.labelMedium) },
-                                Modifier.weight(1f).testTag("iso-cross-no-join"))
-                        }
-                        IsoDrawingDock(settings.language, projection, typedAxis, { typedAxis = it }, typedLength,
-                            { typedLength = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(10) },
-                            onAdd = {
-                                isometricTypedLength(typedLength)?.let { addRun(currentOrigin(), typedAxis.unit * it) }
-                                head?.let { end ->
-                                    val transform = isoTransform(canvasSize.width.toDouble(), canvasSize.height.toDouble(), viewport)
-                                    val point = transform.toScreen(projection.project(end.position))
-                                    val margin = with(density) { 64.dp.toPx() }
-                                    if (point.x < margin || point.x > canvasSize.width - margin ||
-                                        point.y < margin || point.y > canvasSize.height - margin) {
-                                        viewport = isoFitViewport(viewModel.isometric.engine.sheet, canvasSize)
+                            } else null,
+                            branchPosition = branchAnchor?.takeIf { it.start is RunStart.OnPipe && selected != null }?.position,
+                            chainStart = if (tool == IsoTool.PIPE) head?.position else null,
+                            labeler = labeler,
+                            description = text.isometric,
+                            onSize = { next ->
+                                // Changing between the drawing dock and selection actions must not
+                                // make the pipe jump away from the finger.
+                                if (canvasSize.width == next.width && canvasSize.height > 0) {
+                                    viewport = viewport.copy(centerY = viewport.centerY + (next.height - canvasSize.height) / (2 * zoom))
+                                }
+                                canvasSize = next
+                            },
+                            onViewport = { viewport = it },
+                            onTap = { point, double ->
+                                focus.clearFocus()
+                                if (!panOnly) when (tool) {
+                                    IsoTool.SELECT -> selectAt(point)
+                                    IsoTool.VALVE -> placeComponent(point)
+                                    IsoTool.PIPE -> {
+                                        val from = head
+                                        val touched = pickAt(point)
+                                        val plan = from?.let { planTo(it.position, point) }
+                                        when {
+                                            placingNewRun || (from == null && touched == null) -> {
+                                                startAt(point)?.let { head = it; placingNewRun = false; showNext = false; haptic() }
+                                            }
+                                            double && from != null && projection.project(from.position).distanceTo(point) <= toleranceMm -> finishRun()
+                                            from != null && plan != null && (plan.joinNodeId != null || plan.joinPipeId != null) ->
+                                                addRun(from, plan.delta)
+                                            touched != null -> selectAt(point)
+                                            from != null && plan != null -> addRun(from, plan.delta)
+                                        }
                                     }
                                 }
                             },
-                            onFinish = { head = null; pick = null; tool = IsoTool.SELECT }, hasHead = head != null,
-                            canAdd = !placingNewRun || head != null,
-                            onLengthFocus = { editingLength = it })
-                    } else {
-                        val selectedPipe = (pick as? IsoPick.Pipe)?.id?.let { network.pipesById[it] }
-                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (selectedPipe != null) {
-                                TextButton({ lengthEdit = selectedPipe.id }, Modifier.weight(1f).testTag("iso-edit-length")) { Text("L ${labeler.length(network.length(selectedPipe))} mm") }
-                                TextButton({
-                                    position(selectedPipe.to)?.let { head = ChainHead(RunStart.Node(selectedPipe.to), it) }
-                                    spec = selectedPipe.spec
-                                    pick = null; tool = IsoTool.PIPE
-                                }) { Text(words.continuePipe, maxLines = 1) }
-                                PlanRulerIconButton(PlanRulerIcons.Delete, text.delete, { deleteSelection() })
-                                PlanRulerIconButton(PlanRulerIcons.More, words.selected, { showSelection = true })
-                            } else if (pick is IsoPick.Node) {
-                                TextButton({ head = currentOrigin(); pick = null; tool = IsoTool.PIPE }, Modifier.weight(1f)) { Text(text.isoContinue) }
-                                PlanRulerIconButton(PlanRulerIcons.Delete, text.delete, { deleteSelection() })
-                                PlanRulerIconButton(PlanRulerIcons.More, text.more, { showSelection = true })
-                            } else if (pick is IsoPick.Component) {
-                                TextButton({ showSelection = true }, Modifier.weight(1f)) { Text(text.isoValves) }
-                                PlanRulerIconButton(PlanRulerIcons.Delete, text.delete, { deleteSelection() })
-                            } else {
-                                Text(if (tool == IsoTool.VALVE) text.isoValveHint else words.selectHint,
-                                    Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
-                                TextButton({ newRun() }, Modifier.testTag("iso-new-run")) { Text(words.newRun) }
+                            onLongPress = { point ->
+                                if (!panOnly && pickAt(point) != null) {
+                                    selectAt(point)
+                                    showSelection = pick is IsoPick.Pipe
+                                }
+                            },
+                            onDragStart = { point ->
+                                if (panOnly) false else if (tool == IsoTool.SELECT) {
+                                    val node = (IsoHitTester.hit(sheet, point, toleranceMm) as? IsoHit.Node)?.id
+                                    nodeDrag = node?.let { id -> position(id)?.let { IsoNodeDrag(id, it, point) } }
+                                    nodeTarget = nodeDrag?.origin
+                                    if (node != null) pick = IsoPick.Node(node)
+                                    nodeDrag != null
+                                } else if (tool != IsoTool.PIPE) {
+                                    false
+                                } else {
+                                    val current = head
+                                    val origin = when {
+                                        current == null -> startAt(point)
+                                        projection.project(current.position).distanceTo(point) <= toleranceMm -> current
+                                        else -> null // Dragging the paper must not create a disconnected run.
+                                    }
+                                    dragOrigin = origin
+                                    preview = null
+                                    origin != null
+                                }
+                            },
+                            onDrag = { point ->
+                                nodeDrag?.let { nodeTarget = it.target(point, projection, gridStep) }
+                                dragOrigin?.let { origin -> preview = planTo(origin.position, point) }
+                            },
+                            onDragEnd = {
+                                val moving = nodeDrag
+                                val target = nodeTarget
+                                nodeDrag = null
+                                nodeTarget = null
+                                if (moving != null && target != null && target != moving.origin) {
+                                    viewModel.isoEdit { moveNode(moving.nodeId, target) }
+                                }
+                                val origin = dragOrigin
+                                val plan = preview
+                                dragOrigin = null
+                                preview = null
+                                if (origin != null && plan != null) addRun(origin, plan.delta)
+                            },
+                            onDragCancel = {
+                                nodeDrag = null
+                                nodeTarget = null
+                                dragOrigin = null
+                                preview = null
+                            },
+                            movingSheet = nodeDrag?.let { moving -> nodeTarget?.let { moving.preview(sheet, it) } },
+                        )
+
+                        val pending = preview ?: typedPreview
+                        val hint = when {
+                            panOnly -> words.pan
+                            pending != null -> "${if (pending.joinNodeId != null || pending.joinPipeId != null) "✓ " else ""}${labeler.editableLength(pending.lengthMm)} mm"
+                            placingNewRun -> words.startHint
+                            head != null && sheet.pipes.size <= 1 && canvasSize.height >= with(density) { 300.dp.toPx() } -> words.continueHint
+                            sheet.pipes.isEmpty() && tool == IsoTool.PIPE -> words.drawHint
+                            else -> null
+                        }
+                        if (hint != null && (!keyboardVisible || pending != null)) {
+                            // Unlike a Material Surface, a drawing-only Box lets the canvas receive touches through the hint.
+                            val shape = RoundedCornerShape(12.dp)
+                            Box(Modifier.align(Alignment.BottomStart).padding(8.dp)
+                                .background(Color(0xEFF3F8FF), shape).border(1.dp, Color(0xFFC3DBF9), shape)) {
+                                Text(hint, Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .then(if (pending != null) Modifier.testTag("iso-run-preview") else Modifier),
+                                    color = Color(0xFF184E80), style = MaterialTheme.typography.labelMedium, maxLines = 2)
                             }
                         }
                     }
-                    HorizontalDivider()
-                    if (!keyboardVisible) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        ToolButton(PlanRulerIcons.Polyline, text.isoPipe, tool == IsoTool.PIPE, {
-                            if (head == null && sheet.pipes.isNotEmpty() && !placingNewRun) head = currentOrigin()
-                            tool = IsoTool.PIPE
-                        })
-                        ToolButton(PlanRulerIcons.Cursor, text.isoSelect, tool == IsoTool.SELECT, { tool = IsoTool.SELECT; head = null })
-                        ToolButton(PlanRulerIcons.Angle, words.offset, false, { showOffset = true })
-                        ToolButton(PlanRulerIcons.Valve, text.isoValves, tool == IsoTool.VALVE, { showComponents = true })
-                        ToolButton(PlanRulerIcons.Schedule, words.parts, false, { showBom = true })
+                }
+                val controls: @Composable (Modifier) -> Unit = { area ->
+                    Surface(modifier = area, color = MaterialTheme.colorScheme.surface) {
+                        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+                            if (tool == IsoTool.PIPE) {
+                                if (!keyboardVisible) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton({ newRun() }, Modifier.testTag("iso-new-run")) { Text(words.newRun) }
+                                    FilterChip(!connectExisting, { connectExisting = !connectExisting },
+                                        { Text((if (!connectExisting) "✓ " else "") + if (density.fontScale > 1.15f || canvasSize.width < with(density) { 350.dp.toPx() }) words.crossing else words.crossNoJoin,
+                                            maxLines = 2, style = MaterialTheme.typography.labelMedium) },
+                                        Modifier.weight(1f).testTag("iso-cross-no-join").semantics { contentDescription = words.crossNoJoin })
+                                }
+                                IsoDrawingDock(settings.language, projection, typedAxis, { typedAxis = it; showNext = true; panOnly = false }, typedLength,
+                                    { typedLength = it; showNext = true; panOnly = false },
+                                    onAdd = {
+                                        isometricTypedLength(typedLength)?.let { addRun(currentOrigin(), typedAxis.unit * it) }
+                                        head?.let { end ->
+                                            val transform = isoTransform(canvasSize.width.toDouble(), canvasSize.height.toDouble(), viewport)
+                                            val point = transform.toScreen(projection.project(end.position))
+                                            val margin = with(density) { 64.dp.toPx() }
+                                            if (point.x < margin || point.x > canvasSize.width - margin ||
+                                                point.y < margin || point.y > canvasSize.height - margin) {
+                                                viewport = isoFitViewport(viewModel.isometric.engine.sheet, canvasSize)
+                                            }
+                                        }
+                                    },
+                                    onFinish = { finishRun() }, hasHead = head != null,
+                                    canAdd = canStart && !panOnly,
+                                    onLengthFocus = { editingLength = it; if (it) { showNext = true; panOnly = false } })
+                            } else {
+                                val selectedPipe = selected
+                                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    if (selectedPipe != null) {
+                                        TextButton({ lengthEdit = selectedPipe.id.value }, Modifier.weight(1f).testTag("iso-edit-length"),
+                                            contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                            Text("✎  ${labeler.editableLength(network.length(selectedPipe))} mm", maxLines = 1)
+                                        }
+                                        branchAnchor?.takeIf { (it.start as? RunStart.OnPipe)?.pipeId == selectedPipe.id }?.let { anchor ->
+                                            TextButton({ branchFrom(selectedPipe, anchor) }, Modifier.testTag("iso-branch-direct"),
+                                                contentPadding = PaddingValues(horizontal = 4.dp)) { Text(words.branch, maxLines = 1) }
+                                        }
+                                        PlanRulerIconButton(PlanRulerIcons.Delete, text.delete, { deleteSelection() })
+                                        PlanRulerIconButton(PlanRulerIcons.More, words.selected, { showSelection = true })
+                                    } else if (pick is IsoPick.Node) {
+                                        TextButton({ head = currentOrigin(); pick = null; tool = IsoTool.PIPE }, Modifier.weight(1f)) { Text(text.isoContinue) }
+                                        PlanRulerIconButton(PlanRulerIcons.Delete, text.delete, { deleteSelection() })
+                                        PlanRulerIconButton(PlanRulerIcons.More, text.more, { showSelection = true })
+                                    } else if (pick is IsoPick.Component) {
+                                        TextButton({ showSelection = true }, Modifier.weight(1f)) { Text(text.isoValves) }
+                                        PlanRulerIconButton(PlanRulerIcons.Delete, text.delete, { deleteSelection() })
+                                    } else {
+                                        Text(if (tool == IsoTool.VALVE) text.isoValveHint else words.selectHint,
+                                            Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
+                                        TextButton({ newRun() }, Modifier.testTag("iso-new-run")) { Text(words.newRun) }
+                                    }
+                                }
+                                if (selectedPipe != null) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(true, false).forEach { start ->
+                                        val end = if (start) "A" else "B"
+                                        OutlinedButton({ continueFrom(selectedPipe, start) },
+                                            Modifier.weight(1f).testTag(if (start) "iso-continue-from" else "iso-continue-to")
+                                                .semantics { contentDescription = if (start) words.fromStart else words.fromEnd },
+                                            contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                            Text("${words.continuePipe}  $end", maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalDivider()
+                            if (!keyboardVisible) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                ToolButton(PlanRulerIcons.Polyline, text.isoPipe, tool == IsoTool.PIPE, {
+                                    if (selected != null) continueFrom(selected, selectedStart)
+                                    else {
+                                        if (head == null && sheet.pipes.isNotEmpty() && !placingNewRun) head = currentOrigin()
+                                        pick = null; panOnly = false; tool = IsoTool.PIPE
+                                    }
+                                }, Modifier.weight(1f))
+                                ToolButton(PlanRulerIcons.Cursor, text.isoSelect, tool == IsoTool.SELECT, { finishRun() }, Modifier.weight(1f))
+                                ToolButton(PlanRulerIcons.Angle, words.offset, false, { showOffset = true }, Modifier.weight(1f), enabled = canStart)
+                                ToolButton(PlanRulerIcons.Valve, text.isoValves, tool == IsoTool.VALVE, { showComponents = true }, Modifier.weight(1f))
+                                ToolButton(PlanRulerIcons.Schedule, words.parts, false, { showBom = true }, Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
-            } }
                 if (landscape) Row(Modifier.fillMaxSize()) {
                     drawing(Modifier.weight(1f).fillMaxHeight())
                     controls(Modifier.width(controlsWidth).fillMaxHeight().verticalScroll(rememberScrollState()))
@@ -589,17 +764,32 @@ fun IsometricEditorScreen(
 
     }
 
-    lengthEdit?.let { id -> network.pipesById[id] }?.let { pipe ->
+    lengthEdit?.let { id -> network.pipesById[IsoPipeId(id)] }?.let { pipe ->
+        var keepStart by rememberSaveable(pipe.id.value) { mutableStateOf(true) }
+        val original = labeler.editableLength(network.length(pipe))
         IsoValueDialog(
             title = text.isoLengthMm,
             label = text.isoLengthMm,
-            initial = labeler.length(network.length(pipe)),
+            initial = original,
             numeric = true,
             text = text,
+            options = {
+                Text(words.fixedEnd, style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("A", "B").forEach { end ->
+                        FilterChip(selected = keepStart == (end == "A"), onClick = { keepStart = end == "A" },
+                            label = { Text(end) }, modifier = Modifier.weight(1f).testTag("iso-fixed-$end"))
+                    }
+                }
+            },
             onDismiss = { lengthEdit = null },
             onApply = { value ->
-                value.replace(',', '.').toDoubleOrNull()?.let { mm ->
-                    if (viewModel.isoEdit { setPipeLength(pipe.id, mm) } != null) lengthEdit = null
+                isometricTypedLength(value)?.let { mm ->
+                    val anchor = if (keepStart) pipe.from else pipe.to
+                    if (mm == isoDecimal(original) || viewModel.isoEdit { setPipeLength(pipe.id, mm, anchor) } != null) {
+                        lengthEdit = null
+                        branchAnchor = null
+                    }
                 }
             },
         )
@@ -608,8 +798,9 @@ fun IsometricEditorScreen(
         IsoValueDialog(
             title = text.isoGridStep,
             label = text.isoGridStep,
-            initial = sheet.gridStepMm.roundToInt().toString(),
+            initial = labeler.editableLength(sheet.gridStepMm),
             numeric = true,
+            maxMm = IsometricEngine.MAX_GRID_MM,
             text = text,
             onDismiss = { gridEdit = false },
             onApply = { value ->
@@ -661,7 +852,9 @@ fun IsometricEditorScreen(
                 text.isoRename to { renameEdit = true },
             )
             actions.chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { (label, action) -> OutlinedButton({ menu = false; action() }, Modifier.weight(1f).heightIn(min = 48.dp), shape = MaterialTheme.shapes.medium) { Text(label) } }
+                pair.forEach { (label, action) -> OutlinedButton({ menu = false; action() },
+                    Modifier.weight(1f).heightIn(min = 48.dp), enabled = canStart || label != words.offset,
+                    shape = MaterialTheme.shapes.medium) { Text(label) } }
             } }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(words.crossNoJoin, Modifier.weight(1f))
@@ -706,20 +899,25 @@ fun IsometricEditorScreen(
             onDismiss = { showSheets = false },
         )
     }
-    if (showOffset) IsoOffsetSheet(settings.language, spec.nominalDiameter, typedAxis, onAdd = { plan ->
-        val added = viewModel.isoEdit { addPath(currentOrigin().start, plan.deltas, spec, connectExisting) }
+    if (showOffset && canStart) IsoOffsetSheet(settings.language, selected?.spec ?: spec,
+        selected?.let { outward(it, selectedStart) } ?: typedAxis, onAdd = { plan ->
+        val actualSpec = selected?.spec ?: spec
+        val added = viewModel.isoEdit { addPath(currentOrigin().start, plan.deltas, actualSpec, connectExisting) }
         if (added != null) {
             val last = added.last()
             val end = viewModel.isometric.engine.sheet.nodes.first { it.id == last.endNodeId }.position.toVec()
             head = ChainHead(RunStart.Node(last.endNodeId), end)
-            pick = IsoPick.Pipe(last.pipeId)
+            pick = null; showNext = false; panOnly = false; placingNewRun = false; spec = actualSpec
             typedAxis = IsoAxis.entries.maxBy { it.unit.dot(plan.deltas.last()) }
             tool = IsoTool.PIPE
             viewport = isoFitViewport(viewModel.isometric.engine.sheet, canvasSize)
             haptic()
         }
         added != null
-    }, onDismiss = { showOffset = false })
+    }, onDismiss = {
+        showOffset = false
+        if (initialOffset != null) onOffsetHandled()
+    }, initial = initialOffset)
     if (showGrid) ModalBottomSheet({ showGrid = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(words.grid, style = MaterialTheme.typography.titleLarge)
@@ -797,20 +995,18 @@ fun IsometricEditorScreen(
             when (val current = pick) {
                 is IsoPick.Pipe -> network.pipesById[current.id]?.let { pipe ->
                     Text(pipe.spec.material ?: text.isoSystemName(pipe.spec.system), style = MaterialTheme.typography.bodySmall)
-                    TextButton({ showSelection = false; lengthEdit = pipe.id }) { Text("L ${labeler.length(network.length(pipe))} mm") }
+                    TextButton({ showSelection = false; lengthEdit = pipe.id.value }) { Text("L ${labeler.editableLength(network.length(pipe))} mm") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(pipe.from to words.fromStart, pipe.to to words.fromEnd).forEach { (id, label) ->
                             OutlinedButton({
-                                position(id)?.let { head = ChainHead(RunStart.Node(id), it) }
-                                spec = pipe.spec; pick = null; tool = IsoTool.PIPE; showSelection = false
+                                continueFrom(pipe, id == pipe.from)
                             }, Modifier.weight(1f)) { Text(label) }
                         }
                     }
                     TextButton({ spec = pipe.spec; showSelection = false; showLibrary = true }) { Text(words.pipeSettings) }
                     branchAnchor?.takeIf { (it.start as? RunStart.OnPipe)?.pipeId == pipe.id }?.let { anchor ->
                         OutlinedButton({
-                            head = anchor; spec = pipe.spec; pick = null; connectExisting = true
-                            tool = IsoTool.PIPE; showSelection = false
+                            branchFrom(pipe, anchor)
                         }, Modifier.fillMaxWidth().testTag("iso-branch-here")) { Text(words.branchHere) }
                     }
                     TextButton({
@@ -843,23 +1039,25 @@ private fun IsoValueDialog(
     text: Wt,
     onDismiss: () -> Unit,
     onApply: (String) -> Unit,
+    maxMm: Double = 500_000.0,
+    options: @Composable () -> Unit = {},
 ) {
-    var value by remember(initial) { mutableStateOf(initial) }
-    val valid = if (numeric) value.replace(',', '.').toDoubleOrNull()?.let { it > 0.0 } == true else value.isNotBlank()
+    var value by rememberSaveable(initial) { mutableStateOf(initial) }
+    val valid = if (numeric) isometricTypedLength(value)?.let { it <= maxMm } == true else value.isNotBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value,
-                { next ->
-                    value = if (numeric) next.filter { it.isDigit() || it == '.' || it == ',' }.take(9) else next.take(120)
-                },
-                label = { Text(label) },
-                keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (numeric) {
+                    IsoNumberField(value, { value = it }, label, "iso-edit-mm", Modifier.fillMaxWidth(), invalid = !valid)
+                    if (!valid) Text("1 – ${maxMm.toInt()} mm", color = MaterialTheme.colorScheme.error)
+                } else {
+                    OutlinedTextField(value, { value = it.take(120) }, label = { Text(label) },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+                options()
+            }
         },
         confirmButton = { Button({ onApply(value) }, enabled = valid) { Text(text.apply) } },
         dismissButton = { TextButton(onDismiss) { Text(text.cancel) } },

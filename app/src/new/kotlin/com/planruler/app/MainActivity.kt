@@ -30,6 +30,7 @@ import com.planruler.feature.workspace.IsometricExportFormat
 import com.planruler.feature.workspace.WorkspaceScreen
 import com.planruler.feature.workspace.WorkspaceViewModel
 import com.planruler.model.AppSettings
+import com.planruler.model.IsoOffsetRequest
 import com.planruler.model.PlanProject
 import com.planruler.model.ProjectId
 import com.planruler.project.api.ProjectResult
@@ -98,6 +99,17 @@ private fun PlanRulerRoot(
     var trash by remember { mutableStateOf(emptyList<TrashedProject>()) }
     var refresh by remember { mutableIntStateOf(0) }
     var projectsInitialTab by remember { mutableStateOf(ProjectsTab.HOME) }
+    var pendingOffset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<IsoOffsetRequest?>(null) }
+
+    fun openNewDrawing(offset: IsoOffsetRequest? = null) {
+        val uri = BlankDocument.uri(UUID.randomUUID().toString())
+        pendingOffset = offset
+        importUri = uri
+        importMime = BlankDocument.MIME_TYPE
+        workspaceKey = uri
+        openIsometricInitially = true
+        projectsInitialTab = ProjectsTab.PROJECTS
+    }
     var backupStatus by remember { mutableStateOf<String?>(null) }
     var pendingExportPassword by remember { mutableStateOf<CharArray?>(null) }
     var pendingImportPassword by remember { mutableStateOf<CharArray?>(null) }
@@ -230,14 +242,7 @@ private fun PlanRulerRoot(
                 workspaceKey = uri
                 projectsInitialTab = ProjectsTab.PROJECTS
             },
-            onNewIsometric = {
-                val uri = BlankDocument.uri(UUID.randomUUID().toString())
-                importUri = uri
-                importMime = BlankDocument.MIME_TYPE
-                workspaceKey = uri
-                openIsometricInitially = true
-                projectsInitialTab = ProjectsTab.PROJECTS
-            },
+            onNewIsometric = { openNewDrawing() },
             onOpen = {
                 openIsometricInitially = BlankDocument.isBlankUri(it.documentUri) && it.isometrics.isNotEmpty()
                 projectsInitialTab = ProjectsTab.PROJECTS
@@ -296,6 +301,7 @@ private fun PlanRulerRoot(
                 PipeCalculatorScreen(
                     language = settings.language,
                     fabrication3d = graph.fabrication3d,
+                    onDrawOffset = { openNewDrawing(it) },
                     modifier = modifier,
                     projectRepository = graph.projects,
                     onProjectsChanged = { refresh++ },
@@ -370,6 +376,8 @@ private fun PlanRulerRoot(
         WorkspaceScreen(
             viewModel = vm,
             openIsometricInitially = openIsometricInitially,
+            initialOffset = pendingOffset,
+            onOffsetHandled = { pendingOffset = null },
             onInitialIsometricOpened = { openIsometricInitially = false },
             onIsometricVisibilityChanged = { preferences.edit().putBoolean("isometric_open", it).apply() },
             settings = settings,
@@ -383,6 +391,7 @@ private fun PlanRulerRoot(
             },
             onBack = {
                 openIsometricInitially = false
+                pendingOffset = null
                 vm.save()
                 projectId = null
                 importUri = null

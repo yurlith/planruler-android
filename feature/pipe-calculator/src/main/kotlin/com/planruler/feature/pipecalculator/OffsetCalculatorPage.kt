@@ -2,38 +2,28 @@ package com.planruler.feature.pipecalculator
 
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.planruler.designsystem.component.MeasurementNumberField
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.style.TextOverflow
+import com.planruler.designsystem.component.drawPipeContour
+import com.planruler.designsystem.component.drawPipeMouth
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -43,11 +33,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.planruler.designsystem.localization.localizedUi
 import com.planruler.model.AppLanguage
+import com.planruler.model.IsoOffsetRequest
 import com.planruler.pipecalculator.PIPE_INSTALLATION_SERIES
 import com.planruler.pipecalculator.PipeOffsetResult
 import com.planruler.pipecalculator.STANDARD_OFFSET_ANGLES
@@ -56,196 +46,280 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-/**
- * The quick "Etage": offset in, cut length out, recalculated on every keystroke. No project,
- * no job and no 3D model in the way — the workshop's full fabrication flow stays one tile away.
- */
+private enum class OffsetPanel { MODE, ANGLE, ELBOWS, DETAILS }
+
+/** Geometry is available immediately. Fabrication dimensions require an explicit fitting choice. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun OffsetCalculatorPage(language: AppLanguage) {
+internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffsetRequest) -> Unit) {
     val text = OffsetText(language)
+    val focus = LocalFocusManager.current
     var mode by rememberSaveable { mutableStateOf(OffsetMode.PLAIN) }
     var offset by rememberSaveable { mutableStateOf("500") }
     var second by rememberSaveable { mutableStateOf("300") }
     var advance by rememberSaveable { mutableStateOf("800") }
     var angle by rememberSaveable { mutableStateOf("45") }
-    var customAngle by rememberSaveable { mutableStateOf(false) }
-    var fittings by rememberSaveable { mutableStateOf(OffsetFittings.WELDED_3D) }
+    var fittings by rememberSaveable { mutableStateOf<OffsetFittings?>(null) }
     var dn by rememberSaveable { mutableStateOf(50) }
-    var takeout by rememberSaveable { mutableStateOf("40") }
-    var gap by rememberSaveable { mutableStateOf(OFFSET_WELD_GAP_MM) }
-    val form = OffsetForm(mode, offset, second, advance, angle, fittings, dn, takeout, gap)
-    val outcome = remember(form) { form.calculate() }
-    val invalid = (outcome as? OffsetOutcome.Invalid)?.field
+    var takeout by rememberSaveable { mutableStateOf("") }
+    var takeoutAngleDeg by rememberSaveable { mutableStateOf<Double?>(null) }
+    var gap by rememberSaveable { mutableStateOf("0") }
+    var panel by rememberSaveable { mutableStateOf<OffsetPanel?>(null) }
+    val form = OffsetForm(mode, offset, second, advance, angle, fittings, dn, takeout, gap, takeoutAngleDeg)
+    val requested = remember(form) { form.calculate() }
+    val invalid = (requested as? OffsetOutcome.Invalid)?.field
+    // Keep the sketch and centreline live while waiting for a valid allowance for this elbow.
+    val invalidFitting = invalid == OffsetField.TAKEOUT || invalid == OffsetField.GAP
+    val geometryOnly = fittings == null || invalidFitting
+    val outcome = remember(form) { if (invalidFitting) form.copy(fittings = null).calculate() else requested }
+    val result = (outcome as? OffsetOutcome.Ready)?.result
+    val manualTakeout = result?.let { form.manualTakeoutAt(it.angleDeg) }.orEmpty()
+    val fittingLabel = when (fittings) {
+        null -> text.chooseElbows
+        OffsetFittings.WELDED_3D -> "${text.fittings(OffsetFittings.WELDED_3D)} · DN $dn"
+        OffsetFittings.CUSTOM -> if (result != null && invalid == OffsetField.TAKEOUT) {
+            "A (Z) · ${degrees(result.angleDeg)}° = ?"
+        } else "A = ${manualTakeout.ifEmpty { "—" }} mm"
+    }
 
-    LazyColumn(
-        Modifier.fillMaxSize().testTag(PipeCalculatorTags.OffsetPage),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(OffsetMode.entries) { candidate ->
-                    FilterChip(
-                        selected = mode == candidate,
-                        onClick = { mode = candidate },
-                        label = { Text(text.mode(candidate)) },
-                        modifier = Modifier.testTag(PipeCalculatorTags.offsetMode(candidate.name)),
-                    )
-                }
+    fun open(next: OffsetPanel) {
+        focus.clearFocus()
+        panel = next
+    }
+
+    val diagram: @Composable (Modifier) -> Unit = { area ->
+        if (result != null) {
+            OffsetSketch(
+                result, PIPE_INSTALLATION_SERIES.firstOrNull { it.dn == dn }
+                    ?.outsideDiameterMm?.takeIf { fittings == OffsetFittings.WELDED_3D },
+                text, area, showCut = !geometryOnly && result.hasDisplayableCut, rolling = mode == OffsetMode.ROLLING,
+            )
+        } else {
+            Box(area, contentAlignment = Alignment.Center) {
+                Text(text.modeHint(mode), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
             }
         }
-        item {
-            Text(text.modeHint(mode), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    val settings: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton({ open(OffsetPanel.MODE) }, Modifier.weight(1f).testTag(PipeCalculatorTags.OffsetModePicker),
+                contentPadding = PaddingValues(horizontal = 3.dp)) {
+                Text(text.mode(mode) + " ▾", maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+            }
+            OutlinedButton({ open(OffsetPanel.ELBOWS) }, Modifier.weight(1.3f).testTag(PipeCalculatorTags.OffsetElbows),
+                contentPadding = PaddingValues(horizontal = 6.dp), shape = MaterialTheme.shapes.medium) {
+                Text(fittingLabel + " ▾", maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+            }
         }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OffsetNumberField(
-                    value = offset,
-                    onValue = { offset = it },
-                    label = if (mode == OffsetMode.ROLLING) text.rise else text.offset,
-                    error = invalid == OffsetField.OFFSET,
-                    tag = PipeCalculatorTags.OffsetHeight,
-                    modifier = Modifier.weight(1f),
-                )
-                when (mode) {
-                    OffsetMode.ROLLING -> OffsetNumberField(
-                        value = second,
-                        onValue = { second = it },
-                        label = text.side,
-                        error = invalid == OffsetField.SECOND,
-                        tag = PipeCalculatorTags.OffsetSecond,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OffsetMode.BY_ADVANCE -> OffsetNumberField(
-                        value = advance,
-                        onValue = { advance = it },
-                        label = text.availableAdvance,
-                        error = invalid == OffsetField.ADVANCE,
-                        tag = PipeCalculatorTags.OffsetAdvance,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OffsetMode.PLAIN -> Unit
-                }
+    }
+    val measures: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OffsetNumberField(offset, { offset = it }, if (mode == OffsetMode.ROLLING) text.rise else text.offset,
+                invalid == OffsetField.OFFSET, PipeCalculatorTags.OffsetHeight, Modifier.weight(1f))
+            when (mode) {
+                OffsetMode.ROLLING -> OffsetNumberField(second, { second = it }, text.side,
+                    invalid == OffsetField.SECOND, PipeCalculatorTags.OffsetSecond, Modifier.weight(1f))
+                OffsetMode.BY_ADVANCE -> OffsetNumberField(advance, { advance = it }, "X, mm",
+                    invalid == OffsetField.ADVANCE, PipeCalculatorTags.OffsetAdvance, Modifier.weight(1f))
+                OffsetMode.PLAIN -> Unit
             }
         }
         if (mode != OffsetMode.BY_ADVANCE) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(text.elbowAngle, style = MaterialTheme.typography.labelLarge)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        items(STANDARD_OFFSET_ANGLES) { value ->
-                            val label = angleText(value)
-                            FilterChip(
-                                selected = !customAngle && angle == label,
-                                onClick = { customAngle = false; angle = label },
-                                label = { Text("$label°") },
-                                modifier = Modifier.testTag(PipeCalculatorTags.offsetAngle(label)),
-                            )
-                        }
-                        item {
-                            FilterChip(
-                                selected = customAngle,
-                                onClick = { customAngle = true },
-                                label = { Text(text.customAngle) },
-                            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("45", "90").forEach { value ->
+                    FilterChip(angle == value, { focus.clearFocus(); angle = value },
+                        label = { Text("$value°", fontWeight = FontWeight.SemiBold) },
+                        modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.offsetAngle(value)))
+                }
+                val other = angle != "45" && angle != "90"
+                FilterChip(other, { open(OffsetPanel.ANGLE) },
+                    label = { Text(if (other) "$angle° ▾" else text.customAngle + " ▾",
+                        style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.weight(1.65f).testTag("pipe_offset_other_angle"))
+            }
+        }
+    }
+    val summary: @Composable () -> Unit = {
+        QuickOffsetResult(outcome, mode, text, geometryOnly, onDetails = { open(OffsetPanel.DETAILS) })
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding().padding(horizontal = 12.dp)
+        .testTag(PipeCalculatorTags.OffsetPage)) {
+        val wide = maxWidth >= 480.dp && maxWidth > maxHeight
+        val showSettings = maxHeight >= 300.dp
+        val showDiagram = maxHeight >= 260.dp
+        if (wide) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                diagram(Modifier.weight(1f).fillMaxHeight().padding(vertical = 4.dp))
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        measures()
+                        settings()
+                    }
+                    summary()
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                if (showSettings) settings()
+                if (showDiagram) diagram(Modifier.weight(1f).fillMaxWidth().padding(vertical = 4.dp))
+                Column(Modifier.fillMaxWidth().then(if (!showDiagram) Modifier.weight(1f) else Modifier)
+                    .verticalScroll(rememberScrollState())) {
+                    measures()
+                    if (!showSettings) settings()
+                }
+                summary()
+            }
+        }
+    }
+
+    panel?.let { current ->
+        ModalBottomSheet(onDismissRequest = { panel = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                when (current) {
+                    OffsetPanel.MODE -> OffsetMode.entries.forEach { candidate ->
+                        OutlinedCard(onClick = { mode = candidate; panel = null },
+                            modifier = Modifier.fillMaxWidth().testTag(PipeCalculatorTags.offsetMode(candidate.name))) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text((if (mode == candidate) "✓ " else "") + text.mode(candidate),
+                                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+                                Text(text.modeHint(candidate), style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
-                    if (customAngle) {
-                        OffsetNumberField(
-                            value = angle,
-                            onValue = { angle = it },
-                            label = text.angleDegrees,
-                            error = invalid == OffsetField.ANGLE,
-                            tag = PipeCalculatorTags.OffsetCustomAngle,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    OffsetPanel.ANGLE -> {
+                        Text(text.elbowAngle, style = MaterialTheme.typography.titleLarge)
+                        STANDARD_OFFSET_ANGLES.chunked(3).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { value ->
+                                    val label = angleText(value)
+                                    FilterChip(angle == label, { angle = label; panel = null },
+                                        label = { Text("$label°") }, modifier = Modifier.weight(1f).testTag("pipe_offset_preset_$label"))
+                                }
+                            }
+                        }
+                        OffsetNumberField(angle, { angle = it }, text.angleDegrees, invalid == OffsetField.ANGLE,
+                            PipeCalculatorTags.OffsetCustomAngle, Modifier.fillMaxWidth())
+                        if (invalid == OffsetField.ANGLE) Text(text.invalid(invalid), color = MaterialTheme.colorScheme.error)
                     }
+                    OffsetPanel.ELBOWS -> {
+                        Text(text.fittings, style = MaterialTheme.typography.titleLarge)
+                        listOf(null, OffsetFittings.WELDED_3D, OffsetFittings.CUSTOM).forEach { kind ->
+                            val tag = when (kind) {
+                                null -> PipeCalculatorTags.OffsetGeometry
+                                OffsetFittings.WELDED_3D -> PipeCalculatorTags.OffsetWelded
+                                OffsetFittings.CUSTOM -> PipeCalculatorTags.OffsetManual
+                            }
+                            FilterChip(fittings == kind, {
+                                if (kind != fittings) {
+                                    fittings = kind
+                                    gap = if (kind == OffsetFittings.WELDED_3D) OFFSET_WELD_GAP_MM else "0"
+                                }
+                            }, label = { Text(kind?.let(text::fittings) ?: text.geometryOnly) },
+                                modifier = Modifier.fillMaxWidth().testTag(tag))
+                        }
+                        if (fittings == OffsetFittings.WELDED_3D) {
+                            Text("DN $dn" + ((outcome as? OffsetOutcome.Ready)?.radiusMm?.let { " · R ${mm(it)} mm" } ?: ""),
+                                style = MaterialTheme.typography.titleMedium)
+                            OFFSET_DIAMETERS.chunked(4).forEach { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    row.forEach { size ->
+                                        FilterChip(dn == size, { dn = size }, label = { Text(size.toString()) },
+                                            modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.offsetDn(size)))
+                                    }
+                                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                        } else if (fittings == OffsetFittings.CUSTOM && result != null) {
+                            OffsetNumberField(manualTakeout, {
+                                takeout = it
+                                takeoutAngleDeg = result.angleDeg
+                            }, "${text.takeout} · ${degrees(result.angleDeg)}°", invalid == OffsetField.TAKEOUT,
+                                PipeCalculatorTags.OffsetTakeout, Modifier.fillMaxWidth())
+                        }
+                        if (fittings != null) {
+                            OffsetNumberField(gap, { gap = it }, text.gap, invalid == OffsetField.GAP,
+                                PipeCalculatorTags.OffsetGap, Modifier.fillMaxWidth())
+                            if (invalid != null) {
+                                val limit = if (invalid == OffsetField.TAKEOUT) " A (Z) > 0 mm" else ""
+                                Text(text.invalid(invalid) + limit, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                    OffsetPanel.DETAILS -> {
+                        Text(text.mode(mode), style = MaterialTheme.typography.titleLarge)
+                        remember(form) { form.drawingRequest() }?.let { request ->
+                            Button(
+                                onClick = { panel = null; onDrawOffset(request) },
+                                modifier = Modifier.fillMaxWidth().testTag(PipeCalculatorTags.OffsetToDrawing),
+                            ) { Text(text.newDrawing) }
+                        }
+                        Text(text.modeHint(mode), style = MaterialTheme.typography.bodyMedium)
+                        if (outcome is OffsetOutcome.Ready) {
+                            OffsetResultCard(outcome, mode, text, geometryOnly, onUseStockAngle = { stock ->
+                                mode = OffsetMode.PLAIN
+                                angle = angleText(stock)
+                                panel = null
+                            })
+                            Text(text.formula, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                if (current != OffsetPanel.MODE) {
+                    Button({ panel = null }, Modifier.fillMaxWidth().testTag(PipeCalculatorTags.OffsetConfirm),
+                        enabled = when (current) {
+                            OffsetPanel.ANGLE -> invalid != OffsetField.ANGLE
+                            OffsetPanel.ELBOWS -> invalid != OffsetField.TAKEOUT && invalid != OffsetField.GAP
+                            else -> true
+                        }) { Text(text.done) }
                 }
             }
         }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(text.fittings, style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OffsetFittings.entries.forEach { kind ->
-                        FilterChip(
-                            selected = fittings == kind,
-                            onClick = {
-                                val next = form.withFittings(kind)
-                                fittings = next.fittings
-                                gap = next.gap
-                            },
-                            label = { Text(text.fittings(kind)) },
-                        )
+    }
+}
+
+@Composable
+private fun QuickOffsetResult(
+    outcome: OffsetOutcome,
+    mode: OffsetMode,
+    text: OffsetText,
+    geometryOnly: Boolean,
+    onDetails: () -> Unit,
+) {
+    val result = (outcome as? OffsetOutcome.Ready)?.result
+    val error = when {
+        outcome is OffsetOutcome.Invalid -> text.invalid(outcome.field)
+        !geometryOnly && result != null && !result.hasDisplayableCut -> text.tooSmall(mm(result.minimumOffsetMm))
+        else -> null
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag(PipeCalculatorTags.OffsetResult),
+        color = if (error != null) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+            if (error != null) {
+                Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+            } else if (result != null) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (geometryOnly) text.travel else text.cutPiece, style = MaterialTheme.typography.labelMedium)
+                        Text("${mm(if (geometryOnly) result.travelMm else result.cutLengthMm)} mm",
+                            modifier = Modifier.testTag(if (geometryOnly) PipeCalculatorTags.OffsetTravel else PipeCalculatorTags.OffsetCutLength),
+                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     }
+                    TextButton(onDetails, modifier = Modifier.testTag(PipeCalculatorTags.OffsetDetails)) { Text(text.details + " ›") }
                 }
-                if (fittings == OffsetFittings.WELDED_3D) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        items(OFFSET_DIAMETERS) { value ->
-                            FilterChip(
-                                selected = dn == value,
-                                onClick = { dn = value },
-                                label = { Text("DN $value") },
-                                modifier = Modifier.testTag(PipeCalculatorTags.offsetDn(value)),
-                            )
-                        }
-                    }
+                val extra = when (mode) {
+                    OffsetMode.PLAIN -> ""
+                    OffsetMode.BY_ADVANCE -> " · α ${degrees(result.angleDeg)}°"
+                    OffsetMode.ROLLING -> " · T ${mm(result.offsetMm)} · β ${degrees(result.rollDeg)}°"
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (fittings == OffsetFittings.CUSTOM) {
-                        OffsetNumberField(
-                            value = takeout,
-                            onValue = { takeout = it },
-                            label = text.takeout,
-                            error = invalid == OffsetField.TAKEOUT,
-                            tag = PipeCalculatorTags.OffsetTakeout,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    OffsetNumberField(
-                        value = gap,
-                        onValue = { gap = it },
-                        label = text.gap,
-                        error = invalid == OffsetField.GAP,
-                        tag = PipeCalculatorTags.OffsetGap,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-        }
-        when (outcome) {
-            is OffsetOutcome.Invalid -> item {
-                OutlinedCard(Modifier.fillMaxWidth()) {
-                    Text(text.invalid(outcome.field), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.error)
-                }
-            }
-            is OffsetOutcome.Ready -> {
-                item {
-                    OffsetResultCard(
-                        outcome = outcome,
-                        mode = mode,
-                        text = text,
-                        onUseStockAngle = { stock ->
-                            mode = OffsetMode.PLAIN
-                            customAngle = false
-                            angle = angleText(stock)
-                        },
-                    )
-                }
-                item {
-                    OffsetSketch(
-                        result = outcome.result,
-                        pipeOutsideDiameterMm = PIPE_INSTALLATION_SERIES.firstOrNull { it.dn == dn }
-                            ?.outsideDiameterMm
-                            ?.takeIf { fittings == OffsetFittings.WELDED_3D },
-                        text = text,
-                    )
-                }
-            }
-        }
-        item {
-            OutlinedCard(Modifier.fillMaxWidth()) {
-                Text(text.formula, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
+                Text((if (geometryOnly) "" else "L ${mm(result.travelMm)} · ") + "X ${mm(result.advanceMm)} mm" + extra,
+                    style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -260,16 +334,7 @@ private fun OffsetNumberField(
     tag: String,
     modifier: Modifier,
 ) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { next -> onValue(next.filter { it.isDigit() || it == '.' || it == ',' }.take(9)) },
-        label = { Text(label) },
-        isError = error,
-        singleLine = true,
-        shape = RoundedCornerShape(16.dp),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier.testTag(tag),
-    )
+    MeasurementNumberField(value, onValue, label, modifier.testTag(tag), invalid = error)
 }
 
 @Composable
@@ -277,24 +342,26 @@ private fun OffsetResultCard(
     outcome: OffsetOutcome.Ready,
     mode: OffsetMode,
     text: OffsetText,
+    geometryOnly: Boolean,
     onUseStockAngle: (Double) -> Unit,
 ) {
     val result = outcome.result
     ElevatedCard(
-        Modifier.fillMaxWidth().testTag(PipeCalculatorTags.OffsetResult),
+        Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.elevatedCardColors(
-            containerColor = if (result.fits) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+            containerColor = if (geometryOnly || result.hasDisplayableCut) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
         ),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (result.fits) {
+            if (geometryOnly) {
+                Text(text.geometryOnly, style = MaterialTheme.typography.titleMedium)
+            } else if (result.hasDisplayableCut) {
                 Text(text.cutPiece, style = MaterialTheme.typography.labelLarge)
                 Text(
                     "${mm(result.cutLengthMm)} mm",
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Black,
-                    modifier = Modifier.testTag(PipeCalculatorTags.OffsetCutLength),
                 )
             } else {
                 Text(
@@ -313,13 +380,15 @@ private fun OffsetResultCard(
             }
             OffsetMetric(text.travel, "${mm(result.travelMm)} mm")
             OffsetMetric(text.advance, "${mm(result.advanceMm)} mm")
-            OffsetMetric(text.faceToFace, "${mm(result.faceToFaceMm)} mm")
-            OffsetMetric(
-                text.takeoutEach,
-                "${mm(result.takeoutMm)} mm" + (outcome.radiusMm?.let { " (R ${mm(it)})" } ?: ""),
-            )
-            OffsetMetric(text.gapEach, "${mm(result.jointGapMm)} mm")
-            OffsetMetric(text.minimum, "${mm(result.minimumOffsetMm)} mm")
+            if (!geometryOnly) {
+                OffsetMetric(text.faceToFace, "${mm(result.faceToFaceMm)} mm")
+                OffsetMetric(
+                    text.takeoutEach,
+                    "${mm(result.takeoutMm)} mm" + (outcome.radiusMm?.let { " (R ${mm(it)})" } ?: ""),
+                )
+                OffsetMetric(text.gapEach, "${mm(result.jointGapMm)} mm")
+                OffsetMetric(text.minimum, "${mm(result.minimumOffsetMm)} mm")
+            }
             outcome.nearestStockAngle?.let { stock ->
                 if (abs(stock - result.angleDeg) > 0.05) {
                     TextButton(onClick = { onUseStockAngle(stock) }) {
@@ -340,22 +409,24 @@ private fun OffsetMetric(label: String, value: String) {
 }
 
 @Composable
-private fun OffsetSketch(result: PipeOffsetResult, pipeOutsideDiameterMm: Double?, text: OffsetText) {
-    val pipeColor = MaterialTheme.colorScheme.outline
+private fun OffsetSketch(result: PipeOffsetResult, pipeOutsideDiameterMm: Double?, text: OffsetText,
+    modifier: Modifier, showCut: Boolean, rolling: Boolean) {
+    val pipeColor = Color(0xFF77BEF3)
     val cutColor = MaterialTheme.colorScheme.primary
-    val dimensionColor = MaterialTheme.colorScheme.tertiary
+    val dimensionColor = MaterialTheme.colorScheme.onSurfaceVariant
     val labelColor = MaterialTheme.colorScheme.onSurface
     val labelBackdrop = MaterialTheme.colorScheme.surface
     OutlinedCard(
-        Modifier
-            .fillMaxWidth()
-            .testTag(PipeCalculatorTags.OffsetSketch)
-            .semantics { contentDescription = text.sketchDescription },
+        modifier.testTag(PipeCalculatorTags.OffsetSketch)
+            .semantics { contentDescription = if (showCut) text.sketchDescription else text.travel + " " + mm(result.travelMm) + " mm" },
+        colors = CardDefaults.outlinedCardColors(containerColor = labelBackdrop),
     ) {
-        Canvas(Modifier.fillMaxWidth().height(260.dp).padding(8.dp)) {
+        Canvas(Modifier.fillMaxSize().padding(6.dp)) {
+            if (size.height <= 0f || size.width <= 0f) return@Canvas
+            val diagramFont = minOf(13.sp.toPx(), size.width / 24f, size.height / 11f)
             val paint = Paint().apply {
                 isAntiAlias = true
-                textSize = 13.sp.toPx()
+                textSize = diagramFont
                 color = labelColor.toArgb()
             }
             val labelHeight = paint.fontMetrics.let { it.descent - it.ascent }
@@ -367,9 +438,10 @@ private fun OffsetSketch(result: PipeOffsetResult, pipeOutsideDiameterMm: Double
                 unitPx = 1.dp.toPx(),
                 labelHeightPx = labelHeight,
                 textWidth = paint::measureText,
+                showCut = showCut,
                 texts = OffsetDiagramTexts(
                     cut = "C = ${mm(result.cutLengthMm)}",
-                    offset = "H = ${mm(result.offsetMm)}",
+                    offset = (if (rolling) "T" else "H") + " = ${mm(result.offsetMm)}",
                     travel = "L = ${mm(result.travelMm)}",
                     advance = "X = ${mm(result.advanceMm)}",
                     angle = "${degrees(result.angleDeg)}°",
@@ -389,19 +461,19 @@ private fun DrawScope.drawOffsetDiagram(
     labelBackdrop: Color,
 ) {
     fun DiagramPoint.offset() = Offset(x, y)
-    val pipe = diagram.pipeWidthPx
-    listOf(diagram.runIn, diagram.sloped, diagram.runOut).forEach { segment ->
-        drawLine(pipeColor.copy(alpha = 0.35f), segment.a.offset(), segment.b.offset(), strokeWidth = pipe, cap = StrokeCap.Round)
-        drawLine(
-            pipeColor,
-            segment.a.offset(),
-            segment.b.offset(),
-            strokeWidth = 1.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f)),
-        )
+    val pipe = diagram.pipeWidthPx.coerceAtLeast(minOf(8.dp.toPx(), size.height * .18f))
+    val runs = listOf(diagram.runIn, diagram.sloped, diagram.runOut)
+    val body = Path().apply {
+        moveTo(diagram.runIn.a.x, diagram.runIn.a.y)
+        runs.forEach { lineTo(it.b.x, it.b.y) }
     }
+    val start = diagram.runIn.a.offset()
+    val end = diagram.runOut.b.offset()
+    drawPipeContour(body, pipe, pipeColor, start, end)
+    drawPipeMouth(start, Offset(-1f, 0f), pipe, pipeColor)
+    drawPipeMouth(end, Offset(1f, 0f), pipe, pipeColor)
     diagram.cut?.let { piece ->
-        drawLine(cutColor, piece.a.offset(), piece.b.offset(), strokeWidth = pipe * 0.8f, cap = StrokeCap.Butt)
+        drawLine(cutColor.copy(alpha = .45f), piece.a.offset(), piece.b.offset(), strokeWidth = pipe * .75f, cap = StrokeCap.Butt)
         val dx = piece.b.x - piece.a.x
         val dy = piece.b.y - piece.a.y
         val length = hypot(dx, dy).coerceAtLeast(1f)
@@ -411,7 +483,7 @@ private fun DrawScope.drawOffsetDiagram(
         }
     }
     val sweep = -diagram.angleDeg
-    drawArc(
+    if (diagram.angleRadiusPx > 0f) drawArc(
         dimensionColor,
         startAngle = 0f,
         sweepAngle = sweep,
@@ -470,7 +542,14 @@ private class OffsetText(private val language: AppLanguage) {
     private fun t(russian: String, english: String) = localizedUi(language, russian, english)
 
     fun mode(mode: OffsetMode) = when (mode) {
-        OffsetMode.PLAIN -> t("Этаж", "Offset")
+        OffsetMode.PLAIN -> when (language) {
+            AppLanguage.RUSSIAN -> "В одной плоскости"
+            AppLanguage.ENGLISH -> "Single plane"
+            AppLanguage.GERMAN -> "Eine Ebene"
+            AppLanguage.POLISH -> "Jedna płaszczyzna"
+            AppLanguage.FRENCH -> "Un seul plan"
+            AppLanguage.ITALIAN -> "Un piano"
+        }
         OffsetMode.ROLLING -> t("В двух плоскостях", "Rolling offset")
         OffsetMode.BY_ADVANCE -> t("Угол по месту", "Angle from the run")
     }
@@ -490,6 +569,39 @@ private class OffsetText(private val language: AppLanguage) {
         )
     }
 
+    val chooseElbows get() = when (language) {
+        AppLanguage.RUSSIAN -> "Отводы и рез"
+        AppLanguage.ENGLISH -> "Elbows & cut"
+        AppLanguage.GERMAN -> "Bögen & Zuschnitt"
+        AppLanguage.POLISH -> "Kolana i cięcie"
+        AppLanguage.FRENCH -> "Coudes et coupe"
+        AppLanguage.ITALIAN -> "Curve e taglio"
+    }
+    val done get() = t("Готово", "Done")
+    val newDrawing get() = when (language) {
+        AppLanguage.RUSSIAN -> "Новый чертёж в изометрии"
+        AppLanguage.ENGLISH -> "New isometric drawing"
+        AppLanguage.GERMAN -> "Neue Isometrie"
+        AppLanguage.POLISH -> "Nowy rysunek izometryczny"
+        AppLanguage.FRENCH -> "Nouveau dessin isométrique"
+        AppLanguage.ITALIAN -> "Nuovo disegno isometrico"
+    }
+    val details get() = when (language) {
+        AppLanguage.RUSSIAN -> "Подробно"
+        AppLanguage.ENGLISH -> "Details"
+        AppLanguage.GERMAN -> "Details"
+        AppLanguage.POLISH -> "Szczegóły"
+        AppLanguage.FRENCH -> "Détails"
+        AppLanguage.ITALIAN -> "Dettagli"
+    }
+    val geometryOnly get() = when (language) {
+        AppLanguage.RUSSIAN -> "Только по осям"
+        AppLanguage.ENGLISH -> "Centreline only"
+        AppLanguage.GERMAN -> "Nur Achsmaße"
+        AppLanguage.POLISH -> "Tylko wymiary w osi"
+        AppLanguage.FRENCH -> "Cotes d’axe uniquement"
+        AppLanguage.ITALIAN -> "Solo quote in asse"
+    }
     val offset get() = t("Смещение H, мм", "Offset H, mm")
     val rise get() = t("Вверх / вниз, мм", "Up / down, mm")
     val side get() = t("В сторону, мм", "Sideways, mm")

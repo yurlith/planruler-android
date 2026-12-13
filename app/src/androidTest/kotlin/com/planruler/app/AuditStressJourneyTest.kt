@@ -148,7 +148,10 @@ class AuditStressJourneyTest {
         val density = context.resources.displayMetrics.density
         val field = compose.onNodeWithTag("isometric-canvas").fetchSemanticsNode().boundsInRoot
         assertTrue("Drawing canvas is too short: ${field.height / density}dp", field.height / density >= 120)
-        compose.onNodeWithTag("iso-run-length").performClick().performTextReplacement("0")
+        compose.onNodeWithTag("iso-run-length").performClick().performTextInput("-125")
+        compose.onNodeWithTag("iso-run-length").assertTextContains("-125")
+        compose.onNodeWithTag("iso-add-run").assertIsNotEnabled()
+        compose.onNodeWithTag("iso-run-length").performTextReplacement("0")
         compose.onNodeWithTag("iso-add-run").assertIsNotEnabled()
         compose.onNodeWithTag("iso-run-length").performTextReplacement("1250")
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("iso-new-run").fetchSemanticsNodes().isEmpty() }

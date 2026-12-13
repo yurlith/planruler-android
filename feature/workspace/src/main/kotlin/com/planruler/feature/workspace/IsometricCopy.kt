@@ -90,6 +90,10 @@ class IsometricLabeler(private val language: AppLanguage) : IsoLabeler {
 
     override fun length(mm: Double): String = mm.roundToInt().toString()
 
+    /** Editing and preview must preserve fractional input even on whole-mm drawings. */
+    fun editableLength(mm: Double): String = String.format(Locale.US, "%.3f", mm)
+        .trimEnd('0').trimEnd('.').let { if (comma) it.replace('.', ',') else it }
+
     override fun elevation(mm: Double): String {
         val metres = String.format(Locale.US, "%.3f", abs(mm) / 1_000.0).let { if (comma) it.replace('.', ',') else it }
         // GOST 21.101: zero level is written ±0,000.

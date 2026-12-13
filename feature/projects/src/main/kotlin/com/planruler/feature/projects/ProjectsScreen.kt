@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -50,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,7 +113,7 @@ fun ProjectsScreen(
 ) {
     val text = remember(settings.language) { Pt(settings.language) }
     val layout = rememberPlanRulerLayout(settings, focusMode = false)
-    var tab by remember(initialTab) { mutableStateOf(if (initialTab == ProjectsTab.CRM) ProjectsTab.PROJECTS else initialTab) }
+    var tab by rememberSaveable(initialTab) { mutableStateOf(if (initialTab == ProjectsTab.CRM) ProjectsTab.PROJECTS else initialTab) }
     var projectFilter by remember { mutableStateOf(ProjectFilter.ACTIVE) }
     var menuSettingsOpen by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -148,9 +150,10 @@ fun ProjectsScreen(
             }
     }
 
+    val compactCalculator = tab == ProjectsTab.WORKSHOP && LocalConfiguration.current.screenHeightDp < 650
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
+            if (!compactCalculator) CenterAlignedTopAppBar(
                 title = {
                     if (searching && projectTab) {
                         OutlinedTextField(
@@ -279,6 +282,7 @@ fun ProjectsScreen(
                         onImport = onImport,
                         onNewDrawing = onNewDrawing,
                         onNewIsometric = onNewIsometric,
+                        onOffset = { tab = ProjectsTab.WORKSHOP },
                         onOpen = onOpen,
                     )
                     tab == ProjectsTab.MENU && menuSettingsOpen -> Box(
@@ -391,6 +395,7 @@ private fun HomeDashboard(
     onImport: () -> Unit,
     onNewDrawing: () -> Unit,
     onNewIsometric: () -> Unit,
+    onOffset: () -> Unit,
     onOpen: (PlanProject) -> Unit,
 ) {
     val recent = remember(projects) { projects.sortedByDescending(PlanProject::modifiedAtEpochMs).take(3) }
@@ -427,6 +432,16 @@ private fun HomeDashboard(
                 modifier = Modifier.testTag("new-isometric"),
                 preview = { PipeIllustration(Modifier.fillMaxSize(), glyph = PipeGlyph.TEE) },
                 accent = MaterialTheme.colorScheme.primary,
+            )
+        }
+        item {
+            PlanRulerToolTile(
+                icon = PlanRulerIcons.Angle,
+                title = uiText(language, UiTextKey.TOOL_OFFSET),
+                body = uiText(language, UiTextKey.TOOL_OFFSET_BODY),
+                onClick = onOffset,
+                modifier = Modifier.testTag("quick-pipe-offset"),
+                preview = { PipeIllustration(Modifier.fillMaxSize(), glyph = PipeGlyph.ELBOW45) },
             )
         }
         item {

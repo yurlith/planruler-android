@@ -23,11 +23,92 @@ class OffsetCalculatorFormTest {
 
     @Test
     fun `decimal comma and spaces are accepted`() {
-        val outcome = ready(OffsetForm(offset = "1 000,5", angle = "22,5", fittings = OffsetFittings.CUSTOM, takeout = "12,5", gap = "0"))
+        val outcome = ready(OffsetForm(offset = "1 000,5", angle = "22,5", fittings = OffsetFittings.CUSTOM,
+            takeout = "12,5", gap = "0", takeoutAngleDeg = 22.5))
         assertEquals(1000.5, outcome.result.offsetMm, 1e-9)
         assertEquals(22.5, outcome.result.angleDeg, 1e-9)
         assertEquals(12.5, outcome.result.takeoutMm, 1e-9)
         assertNull(outcome.radiusMm)
+    }
+
+    @Test
+    fun `manual Z follows the actual elbow angle including angle from run`() {
+        val manual = OffsetForm(fittings = OffsetFittings.CUSTOM, takeout = "40", takeoutAngleDeg = 45.0, gap = "0")
+        val missing = OffsetOutcome.Invalid(OffsetField.TAKEOUT)
+        assertEquals(627.107, ready(manual).result.cutLengthMm, 0.001)
+        assertEquals(40.0, ready(manual.copy(offset = "700")).result.takeoutMm, 0.0)
+        assertEquals(missing, manual.copy(angle = "90").calculate())
+        val byRun = manual.copy(mode = OffsetMode.BY_ADVANCE, advance = "500")
+        assertEquals(40.0, ready(byRun).result.takeoutMm, 0.0)
+        assertEquals(missing, byRun.copy(advance = "800").calculate())
+        assertEquals(missing, byRun.copy(offset = "501").calculate())
+        assertEquals(missing, byRun.copy(advance = "500.01").calculate())
+        assertEquals(420.0, ready(byRun.copy(advance = "0", takeoutAngleDeg = 90.0)).result.cutLengthMm, 0.001)
+    }
+
+    @Test
+    fun `zero manual takeout is invalid but centreline and zero gap stay available`() {
+        val manual = OffsetForm(fittings = OffsetFittings.CUSTOM, takeout = "0", takeoutAngleDeg = 45.0, gap = "0")
+        assertEquals(OffsetOutcome.Invalid(OffsetField.TAKEOUT), manual.calculate())
+        assertEquals(OffsetOutcome.Invalid(OffsetField.TAKEOUT), manual.copy(takeout = "25", takeoutAngleDeg = null).calculate())
+        val geometry = ready(manual.copy(fittings = null, gap = "bad"))
+        assertNull(geometry.radiusMm)
+        assertEquals(707.107, geometry.result.travelMm, 0.001)
+        assertEquals(0.0, geometry.result.jointGapMm, 0.0)
+        assertFalse(ready(OffsetForm(offset = "156", angle = "90")).result.hasDisplayableCut)
+        assertTrue(ready(OffsetForm(offset = "156.1", angle = "90")).result.hasDisplayableCut)
+    }
+
+    @Test
+    fun `drawing keeps original height and roll and never assumes fittings`() {
+        val rolling = OffsetForm(mode = OffsetMode.ROLLING, offset = "300,125", second = "400.075",
+            angle = "22,5", fittings = null, gap = "12")
+        val request = requireNotNull(rolling.drawingRequest())
+        assertEquals(300.125, request.heightMm, 0.0)
+        assertEquals(400.075, request.rollMm, 0.0)
+        assertEquals(22.5, request.angleDeg, 0.0)
+        assertNull(request.weldedDn)
+        assertNull(request.radiusMm)
+        assertNull(request.takeoutMm)
+        assertEquals(0.0, request.gapMm, 0.0)
+        val sideways = requireNotNull(rolling.copy(offset = "0").drawingRequest())
+        assertEquals(0.0, sideways.heightMm, 0.0)
+        assertEquals(400.075, sideways.rollMm, 0.0)
+    }
+
+    @Test
+    fun `drawing keeps exact angle by run and only the chosen elbow data`() {
+        val byRun = OffsetForm(mode = OffsetMode.BY_ADVANCE, offset = "500", advance = "800", angle = "90")
+        val welded = requireNotNull(byRun.drawingRequest())
+        assertEquals(Math.toDegrees(kotlin.math.atan2(500.0, 800.0)), welded.angleDeg, 1e-10)
+        assertEquals(0.0, welded.rollMm, 0.0)
+        assertEquals(50, welded.weldedDn!!)
+        assertEquals(76.0, welded.radiusMm!!, 0.0)
+        assertNull(welded.takeoutMm)
+        assertEquals(2.0, welded.gapMm, 0.0)
+        val manual = byRun.copy(fittings = OffsetFittings.CUSTOM, takeout = "33,75",
+            takeoutAngleDeg = welded.angleDeg, gap = "0.85")
+        val measured = requireNotNull(manual.drawingRequest())
+        assertNull(measured.weldedDn)
+        assertNull(measured.radiusMm)
+        assertEquals(33.75, measured.takeoutMm!!, 0.0)
+        assertEquals(0.85, measured.gapMm, 0.0)
+        assertNull(manual.copy(advance = "500").drawingRequest())
+        assertNull(manual.copy(gap = "").drawingRequest())
+    }
+
+    @Test
+    fun `drawing excludes out of range geometry and impossible cuts`() {
+        val roll = OffsetForm(mode = OffsetMode.ROLLING, offset = "0.6", second = "0.8", fittings = null)
+        assertEquals(0.6, requireNotNull(roll.drawingRequest()).heightMm, 0.0)
+        assertNull(roll.copy(second = "0.7").drawingRequest())
+        assertNull(roll.copy(offset = "500000.1").drawingRequest())
+        assertNull(roll.copy(second = "500001").drawingRequest())
+        assertNull(roll.copy(angle = "91").drawingRequest())
+        assertNull(roll.copy(offset = "").drawingRequest())
+        assertNull(OffsetForm(offset = "156.5", angle = "90").drawingRequest())
+        assertNull(OffsetForm(offset = "10", angle = "90").drawingRequest())
+        assertNull(OffsetForm(offset = "500000", angle = "1", gap = "500000").drawingRequest())
     }
 
     @Test
@@ -60,6 +141,9 @@ class OffsetCalculatorFormTest {
     fun `half typed or impossible input points at the field`() {
         assertEquals(OffsetOutcome.Invalid(OffsetField.OFFSET), OffsetForm(offset = "").calculate())
         assertEquals(OffsetOutcome.Invalid(OffsetField.OFFSET), OffsetForm(offset = "0").calculate())
+        assertEquals(OffsetOutcome.Invalid(OffsetField.OFFSET), OffsetForm(offset = "-500").calculate())
+        assertEquals(OffsetOutcome.Invalid(OffsetField.OFFSET), OffsetForm(offset = "1e307").calculate())
+        assertEquals(OffsetOutcome.Invalid(OffsetField.OFFSET), OffsetForm(offset = "1000mm").calculate())
         assertEquals(OffsetOutcome.Invalid(OffsetField.ANGLE), OffsetForm(angle = "0").calculate())
         assertEquals(OffsetOutcome.Invalid(OffsetField.ANGLE), OffsetForm(angle = "95").calculate())
         assertEquals(OffsetOutcome.Invalid(OffsetField.SECOND), OffsetForm(mode = OffsetMode.ROLLING, second = "").calculate())

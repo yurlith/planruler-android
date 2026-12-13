@@ -60,6 +60,7 @@ import com.planruler.export.api.ExportFormat
 import com.planruler.export.api.ExportPageSelection
 import com.planruler.document.api.DocumentKind
 import com.planruler.model.AppSettings
+import com.planruler.model.IsoOffsetRequest
 import com.planruler.model.Calibration
 import com.planruler.model.DocPoint
 import com.planruler.model.LengthUnit
@@ -94,6 +95,8 @@ fun WorkspaceScreen(
     onCalculateAssembly: () -> Unit,
     onExportIsometric: (IsometricExportFormat) -> Unit = {},
     openIsometricInitially: Boolean = false,
+    initialOffset: IsoOffsetRequest? = null,
+    onOffsetHandled: () -> Unit = {},
     onInitialIsometricOpened: () -> Unit = {},
     onIsometricVisibilityChanged: (Boolean) -> Unit = {},
 ) {
@@ -346,6 +349,8 @@ fun WorkspaceScreen(
         // The plan stays loaded underneath; leaving the editor returns to the same view.
         IsometricEditorScreen(
             viewModel = viewModel,
+            initialOffset = initialOffset,
+            onOffsetHandled = onOffsetHandled,
             settings = settings,
             snackbar = snackbar,
             onClose = { isometricOpen = false },

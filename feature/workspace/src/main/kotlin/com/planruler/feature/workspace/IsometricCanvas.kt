@@ -49,6 +49,7 @@ import com.planruler.isometric.RunPlan
 import com.planruler.isometric.Vec3
 import com.planruler.model.DocPoint
 import com.planruler.model.IsoGridStyle
+import com.planruler.model.IsoPipeId
 import com.planruler.model.IsometricSheet
 import com.planruler.model.ScreenPoint
 import com.planruler.model.ViewportState
@@ -78,6 +79,24 @@ internal fun ViewportTransform.toDrawing(offset: Offset): P2 =
 internal fun ViewportTransform.toScreen(point: P2): Offset =
     documentToScreen(DocPoint(point.x, -point.y)).let { Offset(it.x.toFloat(), it.y.toFloat()) }
 
+/** Keep the chosen origin and pending tip visible, leaving room for the editable measurement. */
+internal fun isoRevealRun(plan: RunPlan, projection: IsoProjection, size: IntSize, view: ViewportState): ViewportState {
+    val a = projection.project(plan.start)
+    val b = projection.project(plan.end)
+    val width = size.width.coerceAtLeast(1).toDouble()
+    val height = size.height.coerceAtLeast(1).toDouble()
+    val zoom = minOf(view.zoom, width * .72 / max(1.0, kotlin.math.abs(b.x - a.x)),
+        height * .60 / max(1.0, kotlin.math.abs(b.y - a.y))).coerceIn(ISO_MIN_ZOOM, ISO_MAX_ZOOM)
+    fun reveal(center: Double, first: Double, second: Double, span: Double): Double {
+        val margin = span / (2 * zoom)
+        val low = maxOf(first, second) - margin
+        val high = minOf(first, second) + margin
+        return if (low <= high) center.coerceIn(low, high) else (first + second) / 2.0
+    }
+    return ViewportState(zoom, reveal(view.centerX, a.x, b.x, width * .76),
+        reveal(view.centerY, -a.y, -b.y, height * .64))
+}
+
 /** Fits the drawn network into the view, or shows a 3.2 m field around the origin when empty. */
 internal fun isoFitViewport(sheet: IsometricSheet, size: IntSize): ViewportState {
     val width = size.width.coerceAtLeast(1).toDouble()
@@ -102,6 +121,9 @@ internal fun IsometricCanvas(
     selection: IsoSelection,
     preview: RunPlan?,
     chainStart: Vec3?,
+    selectedStart: Boolean?,
+    branchPosition: Vec3?,
+    onDimension: ((IsoPipeId) -> Unit)?,
     labeler: IsoLabeler,
     description: String,
     onSize: (IntSize) -> Unit,
@@ -122,6 +144,7 @@ internal fun IsometricCanvas(
     val gestureViewport = remember(sheet.id) { mutableStateOf(viewport) }
     SideEffect { gestureViewport.value = viewport }
     val tap by rememberUpdatedState(onTap)
+    val editDimension by rememberUpdatedState(onDimension)
     val longPress by rememberUpdatedState(onLongPress)
     val dragStart by rememberUpdatedState(onDragStart)
     val drag by rememberUpdatedState(onDrag)
@@ -163,7 +186,21 @@ internal fun IsometricCanvas(
                 dragSlopPx = with(density) { dimens.dragSlop.toPx() },
                 longPressMs = 480L,
                 doubleTapMs = dimens.doubleTapWindowMs,
-                onTap = { offset, double -> tap(live().toDrawing(offset), double) },
+                onTap = { offset, double ->
+                    val point = live().toDrawing(offset)
+                    val edit = editDimension
+                    val target = if (edit == null) null else scene?.texts?.asSequence()
+                        ?.filter { it.role == IsoRole.DIMENSION && it.pipeId != null }
+                        ?.filter { dimension ->
+                            val angle = Math.toRadians(dimension.angleDeg)
+                            val along = P2(kotlin.math.cos(angle), kotlin.math.sin(angle))
+                            val delta = point - dimension.anchor
+                            val halfWidth = dimension.heightMm * maxOf(1.1, dimension.text.length * .46)
+                            kotlin.math.abs(delta.dot(along)) <= halfWidth &&
+                                kotlin.math.abs(delta.dot(along.perpendicular())) <= dimension.heightMm * .88
+                        }?.minByOrNull { it.anchor.distanceTo(point) }?.pipeId
+                    if (target != null && edit != null) edit(target) else tap(point, double)
+                },
                 onLongPress = { offset -> longPress(live().toDrawing(offset)) },
                 onDragStart = { offset -> dragStart(live().toDrawing(offset)) },
                 onDrag = { offset -> drag(live().toDrawing(offset)) },
@@ -191,6 +228,17 @@ internal fun IsometricCanvas(
         val transform = isoTransform(this.size.width.toDouble(), this.size.height.toDouble(), viewport)
         drawGrid(sheet, transform, zoom)
         drawPipeBodies(movingSheet ?: sheet, transform, selection, zoom)
+        preview?.let { plan ->
+            val projection = IsoProjection.of(sheet.projection)
+            val a = transform.toScreen(projection.project(plan.start))
+            val b = transform.toScreen(projection.project(plan.end))
+            val joined = plan.joinNodeId != null || plan.joinPipeId != null
+            val ink = if (joined) Color(0xFF008457) else Color(0xFF007F9A)
+            drawLine(ink.copy(alpha = .78f), a, b, 13.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(Color(0xFFD2F6FA), a, b, 10.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(ink, 8.dp.toPx(), b, style = Stroke(2.dp.toPx()))
+            if (joined) drawCircle(ink.copy(alpha = .22f), 16.dp.toPx(), b)
+        }
         listOfNotNull(movingScene ?: scene, rubberBand).forEach { layer ->
             layer.strokes.filter { it.role != IsoRole.PIPE && it.role != IsoRole.FITTING }.forEach { stroke -> drawIsoStroke(stroke, transform) }
             layer.dots.filter { it.role != IsoRole.FITTING }.forEach { dot ->
@@ -206,6 +254,33 @@ internal fun IsometricCanvas(
             drawIsoTexts(layer.texts, transform, zoom)
         }
         val projection = IsoProjection.of(sheet.projection)
+        if (selectedStart != null) {
+            val pipe = sheet.pipes.firstOrNull { it.id in selection.pipeIds }
+            pipe?.let {
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    textSize = 12.dp.toPx()
+                    textAlign = Paint.Align.CENTER
+                    isFakeBoldText = true
+                }
+                listOf(it.from, it.to).forEachIndexed { index, id ->
+                    val node = sheet.nodes.firstOrNull { n -> n.id == id } ?: return@forEachIndexed
+                    val p = transform.toScreen(projection.project(node.position))
+                    val active = (index == 0) == selectedStart
+                    val ink = Color(0xFF0057D9)
+                    drawCircle(if (active) ink else Color.White, 12.dp.toPx(), p)
+                    drawCircle(ink, 12.dp.toPx(), p, style = Stroke(1.5.dp.toPx()))
+                    paint.color = if (active) android.graphics.Color.WHITE else 0xFF0057D9.toInt()
+                    drawIntoCanvas { canvas ->
+                        canvas.nativeCanvas.drawText(if (index == 0) "A" else "B", p.x, p.y - (paint.ascent() + paint.descent()) / 2, paint)
+                    }
+                }
+            }
+            branchPosition?.let { anchor ->
+                val p = transform.toScreen(projection.project(anchor))
+                drawCircle(Color.White, 6.dp.toPx(), p)
+                drawCircle(Color(0xFF007D60), 5.dp.toPx(), p, style = Stroke(2.dp.toPx()))
+            }
+        }
         (movingSheet ?: sheet).nodes.filter { it.id in selection.nodeIds }.forEach { node ->
             val point = transform.toScreen(projection.project(node.position))
             drawCircle(PAPER, 4.dp.toPx(), point)
@@ -221,8 +296,10 @@ internal fun IsometricCanvas(
         }
         chainStart?.let { start ->
             val point = transform.toScreen(IsoProjection.of(sheet.projection).project(start))
-            drawCircle(Color(style.previewArgb), 7.dp.toPx(), point, style = Stroke(2.dp.toPx()))
-            drawCircle(Color(style.previewArgb), 2.5.dp.toPx(), point)
+            drawCircle(Color(0x33008A60), 15.dp.toPx(), point)
+            drawCircle(Color.White, 8.dp.toPx(), point)
+            drawCircle(Color(0xFF007D60), 8.dp.toPx(), point, style = Stroke(2.5.dp.toPx()))
+            drawCircle(Color(0xFF007D60), 3.dp.toPx(), point)
         }
     }
 }

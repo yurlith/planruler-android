@@ -108,7 +108,7 @@ private val releaseUiText: Map<UiTextKey, ReleaseTranslations> = mapOf(
     UiTextKey.APP_NAME to tr("PlanRuler", "PlanRuler", "PlanRuler", "PlanRuler", "PlanRuler", "PlanRuler"),
     UiTextKey.NAV_HOME to tr("Start", "Home", "Start", "Accueil", "Home", "Главная"),
     UiTextKey.NAV_PROJECTS to tr("Projekty", "Projects", "Projekte", "Projets", "Progetti", "Проекты"),
-    UiTextKey.NAV_WORKSHOP to tr("Rury 3D", "3D pipes", "3D-Rohre", "Tuyaux 3D", "Tubi 3D", "Трубы 3D"),
+    UiTextKey.NAV_WORKSHOP to tr("Rury", "Pipes", "Rohre", "Tuyaux", "Tubi", "Трубы"),
     UiTextKey.NAV_CRM to tr("CRM", "CRM", "CRM", "CRM", "CRM", "CRM"),
     UiTextKey.NAV_MENU to tr("Ustawienia", "Settings", "Einstellungen", "Réglages", "Impostazioni", "Настройки"),
     UiTextKey.HOME_TITLE to tr("Centrum pracy", "Work centre", "Arbeitszentrale", "Espace de travail", "Centro di lavoro", "Рабочий центр"),
@@ -144,7 +144,7 @@ private val releaseUiText: Map<UiTextKey, ReleaseTranslations> = mapOf(
     UiTextKey.FILTER_ACTIVE to tr("Aktywne", "Active", "Aktiv", "Actifs", "Attivi", "Активные"),
     UiTextKey.FILTER_RECENT to tr("Ostatnie", "Recent", "Zuletzt", "Récents", "Recenti", "Недавние"),
     UiTextKey.FILTER_TRASH to tr("Kosz", "Trash", "Papierkorb", "Corbeille", "Cestino", "Корзина"),
-    UiTextKey.WORKSHOP_TITLE to tr("Modelowanie rur 3D", "3D pipe modeling", "3D-Rohrmodellierung", "Modélisation de tuyaux 3D", "Modellazione tubi 3D", "Моделирование труб 3D"),
+    UiTextKey.WORKSHOP_TITLE to tr("Obliczenia rur", "Pipe calculator", "Rohrrechner", "Calcul de tuyauterie", "Calcolo tubi", "Расчёт труб"),
     UiTextKey.WORKSHOP_SUBTITLE to tr(
         "Rurociągi, wymiary i elementy montażowe",
         "Pipelines, dimensions and fittings",

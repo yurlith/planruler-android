@@ -75,12 +75,12 @@ class LocalizationTest {
 
     @Test
     fun `typed shell selects every requested release language`() {
-        assertEquals("Rury 3D", uiText(AppLanguage.POLISH, UiTextKey.NAV_WORKSHOP))
-        assertEquals("3D pipes", uiText(AppLanguage.ENGLISH, UiTextKey.NAV_WORKSHOP))
-        assertEquals("3D-Rohre", uiText(AppLanguage.GERMAN, UiTextKey.NAV_WORKSHOP))
-        assertEquals("Tuyaux 3D", uiText(AppLanguage.FRENCH, UiTextKey.NAV_WORKSHOP))
-        assertEquals("Tubi 3D", uiText(AppLanguage.ITALIAN, UiTextKey.NAV_WORKSHOP))
-        assertEquals("Трубы 3D", uiText(AppLanguage.RUSSIAN, UiTextKey.NAV_WORKSHOP))
+        assertEquals("Rury", uiText(AppLanguage.POLISH, UiTextKey.NAV_WORKSHOP))
+        assertEquals("Pipes", uiText(AppLanguage.ENGLISH, UiTextKey.NAV_WORKSHOP))
+        assertEquals("Rohre", uiText(AppLanguage.GERMAN, UiTextKey.NAV_WORKSHOP))
+        assertEquals("Tuyaux", uiText(AppLanguage.FRENCH, UiTextKey.NAV_WORKSHOP))
+        assertEquals("Tubi", uiText(AppLanguage.ITALIAN, UiTextKey.NAV_WORKSHOP))
+        assertEquals("Трубы", uiText(AppLanguage.RUSSIAN, UiTextKey.NAV_WORKSHOP))
     }
 
     @Test

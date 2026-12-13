@@ -47,7 +47,11 @@ class IsometricWorkbenchJourneyTest {
         assertTrue(sheet()!!.nodes.any { it.position == IsoPoint(1000.0, 0.0, 700.0) })
         compose.onNodeWithTag("iso-direction-EAST").performClick()
         compose.onNodeWithText("Offset", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("iso-offset-travel").assertTextContains("707.1", substring = true)
+        compose.onNodeWithTag("iso-offset-cuts").performClick()
+        compose.onNodeWithTag("iso-offset-add").assertIsNotEnabled()
         compose.onNodeWithTag("iso-offset-radius").performScrollTo().performTextReplacement("76")
+        compose.onNodeWithTag("iso-offset-gap").performScrollTo().performTextReplacement("2")
         device.pressBack()
         compose.onNodeWithTag("iso-offset-cut").assertTextContains("640.1", substring = true)
         shot("workbench-offset.png")
@@ -75,6 +79,34 @@ class IsometricWorkbenchJourneyTest {
         compose.onNodeWithTag("iso-add-run").performClick()
         compose.waitUntil(10_000) { sheet()?.pipes?.size == 6 }
         assertTrue(sheet()!!.nodes.any { kotlin.math.abs(it.position.x - 2500.0) < 1e-6 && it.position.z == 1200.0 })
+    }
+
+    @Test fun offsetOnFlowFitNeedsNoAssumedFittingForGeometry() {
+        compose.onNodeWithTag("iso-pipe-settings").performClick()
+        compose.onNodeWithTag("library-family-flowfit").performClick()
+        compose.onNodeWithTag("library-size-32-2.8").performClick()
+        compose.onNodeWithTag("library-use").performClick()
+        compose.onNodeWithText("Offset", useUnmergedTree = true).performClick()
+        compose.onNodeWithTag("iso-offset-travel").assertIsDisplayed().assertTextContains("707.1", substring = true)
+        compose.onNodeWithTag("iso-offset-add").assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag("iso-offset-cut").assertDoesNotExist()
+        shot("offset-flowfit-geometry.png")
+        compose.onNodeWithTag("iso-offset-cuts").performClick()
+        compose.onNodeWithTag("iso-offset-steel").assertDoesNotExist()
+        compose.onNodeWithTag("iso-offset-add").assertIsNotEnabled()
+        compose.onNodeWithTag("iso-offset-z").performScrollTo().performTextReplacement("25,5")
+        compose.onNodeWithTag("iso-offset-cut").assertTextContains("656.1", substring = true)
+        device.pressBack()
+        compose.onNodeWithTag("iso-offset-angle-90").performScrollTo().performClick()
+        // Z is angle-specific. A 45-degree value cannot be reused for a 90-degree fitting.
+        compose.onNodeWithTag("iso-offset-add").assertIsNotEnabled()
+        compose.onNodeWithTag("iso-offset-geometry").performScrollTo().performClick()
+        compose.onNodeWithTag("iso-offset-travel").assertTextContains("500 mm")
+        compose.onNodeWithTag("iso-offset-add").performClick()
+        compose.waitUntil(10_000) { sheet()?.pipes?.size == 3 }
+        val inserted = requireNotNull(sheet())
+        assertTrue(inserted.pipes.all { it.spec.libraryFamilyId == "flowfit" && it.spec.nominalDiameter == null })
+        assertTrue(inserted.nodes.any { it.position == IsoPoint(600.0, 0.0, 500.0) })
     }
 
     @Test fun fingerRunWorksAlongTheVisibleAxes() {
