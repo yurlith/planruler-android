@@ -199,7 +199,9 @@ class CalculatorQuickOffsetJourneyTest {
         compose.onNodeWithTag(Tags.OffsetHeight).performTextReplacement("300")
         compose.onNodeWithTag(Tags.OffsetSecond).performTextReplacement("400")
         compose.onNodeWithTag(Tags.OffsetSecond).performImeAction()
-        compose.onNodeWithTag(Tags.OffsetElbows).performClick()
+        // The IME changes the position of the entire settings row while the window resizes.
+        device.waitForIdle()
+        compose.onNodeWithTag(Tags.OffsetElbows).assertIsDisplayed().performClick()
         compose.onNodeWithTag(Tags.OffsetWelded).performClick()
         compose.onNodeWithTag(Tags.offsetDn(50)).performScrollTo().performClick()
         compose.onNodeWithTag(Tags.OffsetConfirm).performScrollTo().performClick()

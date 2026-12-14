@@ -316,6 +316,7 @@ class PlanRulerUiTest {
             .performScrollToNode(androidx.compose.ui.test.hasText(flangeLabel))
         compose.onNodeWithText(flangeLabel).assertIsDisplayed().performClick()
         compose.onNodeWithText(flangeLabel).assertIsSelected()
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).waitForIdle()
         val flangeRow = "DN 50 · PN 16 · L " + when (language) {
             "ru" -> "45,0 мм · Тип 11"
             "pl" -> "45,0 mm · Typ 11"

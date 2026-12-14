@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -35,9 +36,11 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.planruler.designsystem.localization.localizedUi
@@ -642,6 +645,7 @@ private fun InstallationPage(text: CalculatorText) {
 @Composable
 private fun CatalogPage(text: CalculatorText) {
     val unit = text.sizes.mm
+    val focus = LocalFocusManager.current
     var query by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableStateOf(CatalogSection.PIPES) }
     var selectedPn by rememberSaveable { mutableStateOf(16) }
@@ -660,6 +664,8 @@ private fun CatalogPage(text: CalculatorText) {
         item { Text(text.catalogTitle, style = MaterialTheme.typography.titleMedium) }
         item {
             OutlinedTextField(query, { query = it.take(80) }, label = { Text(text.catalogSearch) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 modifier = Modifier.fillMaxWidth().testTag("catalog-search"))
         }
         item {
@@ -670,7 +676,7 @@ private fun CatalogPage(text: CalculatorText) {
                 items(CatalogSection.entries) { item ->
                     FilterChip(
                         selected = section == item,
-                        onClick = { section = item },
+                        onClick = { focus.clearFocus(); section = item },
                         label = { Text(text.catalogSection(item)) },
                     )
                 }
