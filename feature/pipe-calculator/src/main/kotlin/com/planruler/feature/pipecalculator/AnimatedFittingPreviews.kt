@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.planruler.pipecalculator.ElbowCatalogEntry
@@ -47,7 +49,7 @@ import kotlin.math.sin
 import kotlin.math.tan
 
 @Composable
-internal fun AnimatedElbowPreview(elbow: ElbowCatalogEntry, description: String) {
+internal fun AnimatedElbowPreview(elbow: ElbowCatalogEntry, description: String, unit: String) {
     val transition = rememberInfiniteTransition(label = "elbow-centerline")
     val dashPhase by transition.animateFloat(
         initialValue = 0f,
@@ -62,10 +64,10 @@ internal fun AnimatedElbowPreview(elbow: ElbowCatalogEntry, description: String)
     val labelColor = MaterialTheme.colorScheme.onSurface.toArgb()
 
     PreviewCard(
-        title = "DN ${elbow.dn} · ${zeroDecimal(elbow.angleDeg)}° · R ${oneDecimal(elbow.centerlineRadiusMm)} mm",
+        title = "DN ${elbow.dn} · ${zeroDecimal(elbow.angleDeg)}° · R ${oneDecimal(elbow.centerlineRadiusMm)} $unit",
         description = description,
-        details = "ØD ${oneDecimal(elbow.outsideDiameterMm)} × s ${oneDecimal(elbow.wallThicknessMm)} mm · " +
-            "R ± ${oneDecimal(elbow.radiusToleranceMm)} mm · A ${oneDecimal(elbow.centerToEndMm)} mm",
+        details = "ØD ${oneDecimal(elbow.outsideDiameterMm)} × s ${oneDecimal(elbow.wallThicknessMm)} $unit · " +
+            "R ± ${oneDecimal(elbow.radiusToleranceMm)} $unit · A ${oneDecimal(elbow.centerToEndMm)} $unit",
         testTag = PipeCalculatorTags.ElbowAnimation,
     ) {
         Canvas(Modifier.fillMaxWidth().height(250.dp)) {
@@ -195,6 +197,7 @@ internal fun AnimatedFlangePreview(
     description: String,
     frontViewLabel: String,
     profileLabel: String,
+    unit: String,
 ) {
     val transition = rememberInfiniteTransition(label = "flange-inspection")
     val rotation by transition.animateFloat(
@@ -222,15 +225,15 @@ internal fun AnimatedFlangePreview(
     PreviewCard(
         title = "DN ${flange.dn} · PN ${flange.pn}",
         description = description,
-        details = "D ${zeroDecimal(flange.outsideDiameterMm)} · k ${zeroDecimal(flange.boltCircleDiameterMm)} mm · " +
-            "${flange.boltHoleCount} × Ød₂ ${zeroDecimal(flange.boltHoleDiameterMm)} mm",
+        details = "D ${zeroDecimal(flange.outsideDiameterMm)} · k ${zeroDecimal(flange.boltCircleDiameterMm)} $unit · " +
+            "${flange.boltHoleCount} × Ød₂ ${zeroDecimal(flange.boltHoleDiameterMm)} $unit",
         testTag = PipeCalculatorTags.FlangeAnimation,
     ) {
-        Canvas(Modifier.fillMaxWidth().height(300.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(228.dp)) {
             val w = size.width
             val h = size.height
-            val center = Offset(w * 0.34f, h * 0.47f)
-            val outerRadius = min(w * 0.26f, h * 0.31f)
+            val center = Offset(w * 0.34f, h * 0.50f)
+            val outerRadius = min(w * 0.26f, h * 0.30f)
             val boltRadius = outerRadius *
                 (flange.boltCircleDiameterMm / flange.outsideDiameterMm).toFloat()
             val holeRadius = outerRadius *
@@ -271,7 +274,7 @@ internal fun AnimatedFlangePreview(
                 )
             }
 
-            val dY = center.y + outerRadius + 30f
+            val dY = center.y + outerRadius + 10.dp.toPx()
             technicalDimension(
                 Offset(center.x - outerRadius, dY),
                 Offset(center.x + outerRadius, dY),
@@ -321,32 +324,37 @@ internal fun AnimatedFlangePreview(
             drawLine(outline, Offset(sideX - plateHalfThickness, center.y), Offset(w * 0.96f, center.y), 2f,
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f)))
 
-            val firstHole = Offset(center.x, center.y - boltRadius)
-            drawLine(dimension, firstHole + Offset(holeRadius, 0f), Offset(center.x + outerRadius * 0.82f, center.y - outerRadius * 0.92f), 2f)
-
             val paint = technicalPaint(labelColor, 11.sp.toPx())
+            val firstHole = Offset(center.x, center.y - boltRadius)
+            val holeLabelX = center.x + outerRadius * .90f
+            val holeLabelY = center.y - outerRadius - paint.textSize - 8.dp.toPx()
+            val leaderBend = Offset(holeLabelX, kY - 6.dp.toPx())
+            drawLine(dimension, firstHole + Offset(holeRadius, 0f), leaderBend, 2f)
+            drawLine(dimension, leaderBend, Offset(holeLabelX, holeLabelY + 3.dp.toPx()), 2f)
             drawIntoCanvas { canvas ->
                 canvas.nativeCanvas.drawText(
-                    "D ${zeroDecimal(flange.outsideDiameterMm)} mm",
+                    "D ${zeroDecimal(flange.outsideDiameterMm)} $unit",
                     center.x,
-                    dY + 27f,
+                    dY + paint.textSize + 2.dp.toPx(),
                     paint,
                 )
                 canvas.nativeCanvas.drawText(
-                    "k ${zeroDecimal(flange.boltCircleDiameterMm)} mm",
+                    "k ${zeroDecimal(flange.boltCircleDiameterMm)} $unit",
                     center.x,
-                    kY - 14f,
+                    kY - 5.dp.toPx(),
                     paint,
                 )
                 canvas.nativeCanvas.drawText(
                     "${flange.boltHoleCount} × Ød₂ ${zeroDecimal(flange.boltHoleDiameterMm)}",
-                    center.x + outerRadius * 0.83f,
-                    center.y - outerRadius * 0.98f,
+                    holeLabelX,
+                    holeLabelY,
                     paint,
                 )
-                canvas.nativeCanvas.drawText(frontViewLabel, center.x, h * 0.97f, paint)
-                canvas.nativeCanvas.drawText(profileLabel, sideX + w * 0.07f, center.y + sideOuter + 28f, paint)
             }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Text(frontViewLabel, Modifier.weight(.62f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
+            Text(profileLabel, Modifier.weight(.38f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -390,5 +398,5 @@ private fun technicalPaint(color: Int, sizePx: Float) = Paint(Paint.ANTI_ALIAS_F
 }
 
 private operator fun Offset.times(scale: Float) = Offset(x * scale, y * scale)
-private fun oneDecimal(value: Double): String = String.format(Locale.US, "%.1f", value)
+private fun oneDecimal(value: Double): String = String.format(Locale.getDefault(), "%.1f", value)
 private fun zeroDecimal(value: Double): String = String.format(Locale.US, "%.0f", value)

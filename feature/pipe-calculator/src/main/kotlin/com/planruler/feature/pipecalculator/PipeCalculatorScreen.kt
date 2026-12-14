@@ -734,7 +734,7 @@ private fun CatalogPage(text: CalculatorText) {
             CatalogSection.ELBOWS -> {
                 selectedElbow?.let { selected ->
                     item { ElbowSizingCard(selected, text) }
-                    item { AnimatedElbowPreview(selected, text.elbowAnimationDescription) }
+                    item { AnimatedElbowPreview(selected, text.elbowAnimationDescription, unit) }
                 }
                 items(visibleElbows, key = { it.id }) { elbow ->
                     CatalogRow(
@@ -774,6 +774,7 @@ private fun CatalogPage(text: CalculatorText) {
                         text.flangeAnimationDescription,
                         text.frontView,
                         text.profileByType,
+                        unit,
                     )
                 }
                 items(

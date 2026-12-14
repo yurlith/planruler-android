@@ -9,8 +9,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
@@ -311,9 +313,12 @@ class PlanRulerUiTest {
         compose.onNodeWithText(if (language == "ru") "Каталог" else "Katalog").performClick()
         compose.onNodeWithTag("library-standard-dimensions").performClick()
         compose.onNodeWithTag("catalog-search").performTextReplacement("DN 50")
+        compose.onNodeWithTag("catalog-search").performImeAction()
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).waitForIdle()
+        compose.onNodeWithTag(tags.CatalogList)
+            .performScrollToNode(androidx.compose.ui.test.hasTestTag(tags.CatalogSections))
         compose.onNodeWithTag(tags.CatalogSections).performScrollTo()
-        compose.onNodeWithTag(tags.CatalogSections)
-            .performScrollToNode(androidx.compose.ui.test.hasText(flangeLabel))
+        compose.onNodeWithTag(tags.CatalogSections).performScrollToIndex(4)
         compose.onNodeWithText(flangeLabel).assertIsDisplayed().performClick()
         compose.onNodeWithText(flangeLabel).assertIsSelected()
         UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).waitForIdle()
@@ -324,7 +329,7 @@ class PlanRulerUiTest {
         }
         compose.onNodeWithTag(tags.CatalogList)
             .performScrollToNode(androidx.compose.ui.test.hasText(flangeRow))
-        compose.onNodeWithText(flangeRow).assertIsDisplayed()
+        compose.onNodeWithText(flangeRow).performScrollTo().assertIsDisplayed()
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val device = UiDevice.getInstance(instrumentation)
