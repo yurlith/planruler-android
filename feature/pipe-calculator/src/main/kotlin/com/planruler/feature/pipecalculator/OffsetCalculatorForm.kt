@@ -1,6 +1,8 @@
 package com.planruler.feature.pipecalculator
 
 import com.planruler.model.IsoOffsetRequest
+import com.planruler.model.ElbowCatalog
+import com.planruler.model.SwissPipeLibrary
 import com.planruler.pipecalculator.CalculationException
 import com.planruler.pipecalculator.ELBOW_45_3D_CATALOG
 import com.planruler.pipecalculator.PipeOffsetInput
@@ -15,7 +17,7 @@ import kotlin.math.abs
 internal enum class OffsetMode { PLAIN, ROLLING, BY_ADVANCE }
 
 /** Welded long-radius elbows take their take-out from the DN; anything else is typed in. */
-internal enum class OffsetFittings { WELDED_3D, CUSTOM }
+internal enum class OffsetFittings { WELDED_3D, CUSTOM, CATALOGUE }
 
 internal enum class OffsetField { OFFSET, SECOND, ADVANCE, ANGLE, TAKEOUT, GAP }
 
@@ -38,6 +40,7 @@ internal data class OffsetForm(
     val takeout: String = "",
     val gap: String = OFFSET_WELD_GAP_MM,
     val takeoutAngleDeg: Double? = null,
+    val pipeKey: String? = null,
 ) {
     /** Switching the fitting kind also switches the usual joint allowance. */
     fun withFittings(kind: OffsetFittings): OffsetForm =
@@ -64,8 +67,10 @@ internal data class OffsetForm(
             angleDeg = result.angleDeg,
             weldedDn = dn.takeIf { fittings == OffsetFittings.WELDED_3D },
             radiusMm = solved.radiusMm,
-            takeoutMm = result.takeoutMm.takeIf { fittings == OffsetFittings.CUSTOM },
+            takeoutMm = result.takeoutMm.takeIf { fittings == OffsetFittings.CUSTOM || fittings == OffsetFittings.CATALOGUE },
             gapMm = result.jointGapMm,
+            pipeKey = pipeKey,
+            useCatalogueZ = fittings == OffsetFittings.CATALOGUE,
         )
     }
 
@@ -89,7 +94,11 @@ internal data class OffsetForm(
             else -> number(angle)?.takeIf { it in 1.0..90.0 } ?: return OffsetOutcome.Invalid(OffsetField.ANGLE)
         }
         if (angleDeg < 1.0) return OffsetOutcome.Invalid(OffsetField.ADVANCE)
+        val pipe = SwissPipeLibrary.entry(pipeKey)
         val radius = if (fittings == OffsetFittings.WELDED_3D) {
+            if (pipeKey != null && (pipe?.familyId != "steel" || pipe.dn != dn)) {
+                return OffsetOutcome.Invalid(OffsetField.TAKEOUT)
+            }
             ELBOW_45_3D_CATALOG.firstOrNull { it.dn == dn }?.centerlineRadiusMm
                 ?: return OffsetOutcome.Invalid(OffsetField.TAKEOUT)
         } else {
@@ -98,6 +107,8 @@ internal data class OffsetForm(
         val takeoutMm = when {
             fittings == null -> 0.0
             radius != null -> bendTakeoutMm(radius, angleDeg)
+            fittings == OffsetFittings.CATALOGUE -> ElbowCatalog.find(pipe, angleDeg)?.zMm
+                ?: return OffsetOutcome.Invalid(OffsetField.TAKEOUT)
             else -> number(manualTakeoutAt(angleDeg))?.takeIf { it > 0.0 }
                 ?: return OffsetOutcome.Invalid(OffsetField.TAKEOUT)
         }

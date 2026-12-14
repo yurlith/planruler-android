@@ -113,6 +113,30 @@ class Assembly3DEditorJourneyTest {
         compose.waitForIdle()
     }
 
+    @Test
+    fun changeNominalDiameterAboveTheModelAndKeepItAfterReopening() {
+        compose.onNodeWithTag(PlanRulerTestTags.navigation("WORKSHOP")).performClick()
+        compose.onNodeWithTag(PipeCalculatorTags.WorkshopTab).performClick()
+        awaitTag("workshop-pipe-size", "DN 50")
+        compose.onNodeWithTag("workshop-pipe-plus").assertIsDisplayed().performClick()
+        awaitTag("workshop-pipe-size", "DN 65")
+        compose.onNodeWithTag("workshop-pipe-minus").performClick()
+        awaitTag("workshop-pipe-size", "DN 50")
+        compose.onNodeWithTag("workshop-pipe-size").performClick()
+        compose.onNodeWithTag("workshop-pipe-choose-88.9-3.2").performClick()
+        awaitTag("workshop-pipe-size", "DN 80")
+        val context = instrumentation.targetContext
+        val repository = FileProjectRepository(context.filesDir.resolve("projects"))
+        compose.waitUntil(ENGINE_TIMEOUT_MS) {
+            runBlocking {
+                val saved = repository.load(ProjectId("instrumentation-project-$fixtureId")) as? ProjectResult.Ok
+                saved?.value?.installationJobs?.singleOrNull()?.input?.nominalDiameter == 80
+            }
+        }
+        compose.activityRule.scenario.recreate()
+        awaitTag("workshop-pipe-size", "DN 80")
+    }
+
     private fun openInstallationWorkshop() {
         compose.onNodeWithTag(PlanRulerTestTags.navigation("WORKSHOP")).performClick()
         compose.waitForIdle()

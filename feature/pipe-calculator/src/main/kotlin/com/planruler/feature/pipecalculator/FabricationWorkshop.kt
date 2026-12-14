@@ -1,6 +1,9 @@
 ﻿package com.planruler.feature.pipecalculator
 
 import android.graphics.Paint
+import com.planruler.designsystem.component.OffsetPipeBar
+import com.planruler.designsystem.component.PipeSizeCopy
+import com.planruler.model.SwissPipeLibrary
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -299,6 +302,14 @@ private fun FabricationWorkshopEditor(
             }
         }
         if (showManager) item { managerContent() }
+        if (!isPipeScene) item {
+            val sizes = PIPE_INSTALLATION_SERIES.map { it.dn }
+                .filter { draft.taskType != InstallationTaskType.REDUCER || it > 15 }.toSet()
+            val current = SwissPipeLibrary.catalog.firstOrNull { it.familyId == "steel" && it.dn == draft.nominalDiameter }
+            OffsetPipeBar(language, current, "workshop-pipe", nominalSizes = sizes) { selected ->
+                draft = draft.copy(nominalDiameter = requireNotNull(selected.dn))
+            }
+        }
         if (!isPipeScene && showInputPanel) item { InstallerInputWizard(language = language, draft = draft, onDraft = { draft = it }) }
         item {
             LazyRow(
@@ -354,8 +365,6 @@ private fun FabricationWorkshopEditor(
                         item {
                             WorkshopControls(
                                 text = text,
-                                dn = draft.nominalDiameter,
-                                onDn = { draft = draft.copy(nominalDiameter = it) },
                                 pn = draft.pressureClass,
                                 onPn = { draft = draft.copy(pressureClass = it) },
                                 angle = draft.angle,
@@ -650,8 +659,6 @@ private fun WorkshopPill(value: String) {
 @Composable
 private fun WorkshopControls(
     text: WorkshopText,
-    dn: Int,
-    onDn: (Int) -> Unit,
     pn: Int,
     onPn: (Int) -> Unit,
     angle: String,
@@ -673,12 +680,6 @@ private fun WorkshopControls(
     ElevatedCard(shape = RoundedCornerShape(8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(text.inputGeometry, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(text.diameter, style = MaterialTheme.typography.labelLarge)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(PIPE_INSTALLATION_SERIES, key = { it.dn }) { pipe ->
-                    FilterChip(selected = dn == pipe.dn, onClick = { onDn(pipe.dn) }, label = { Text("DN ${pipe.dn}") })
-                }
-            }
             Text(text.pressureClass, style = MaterialTheme.typography.labelLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(listOf(6, 10, 16, 25, 40)) { value ->
@@ -1205,7 +1206,7 @@ private fun AssemblyMetrics(result: FlangedOffsetAssemblyResult, text: WorkshopT
             WorkshopMetric(text.betweenWeldFaces, "F = ${technical(result.diagonalFaceToFaceMm)} mm")
             WorkshopMetric(text.pipeSpecification, "DN ${result.pipe.dn} · Ø ${technical(result.pipe.outsideDiameterMm)} × ${technical(result.pipe.wallThicknessMm)} mm")
             WorkshopMetric(text.fittings, "2 × ${technical(result.input.angleDeg)}° · R ${technical(result.elbow.centerlineRadiusMm)} mm")
-            WorkshopMetric(text.flanges, "2 × DN ${result.flange.dn} PN ${result.flange.pn} · Type 11")
+            WorkshopMetric(text.flanges, "2 × DN ${result.flange.dn} PN ${result.flange.pn} · ${text.sizes.type11}")
             WorkshopMetric(text.welds, result.weldCount.toString())
             WorkshopMetric(text.bolts, result.flangeBoltCount.toString())
             WorkshopMetric(text.pipeMass, "${technical(result.totalPipeMassKg, 3)} kg")
@@ -1278,6 +1279,7 @@ private fun workshopWholeNumber(value: String): Int {
 private fun technical(value: Double, decimals: Int = 1): String = String.format(Locale.US, "%.${decimals}f", value)
 
 private class WorkshopText(private val language: AppLanguage) {
+    val sizes = PipeSizeCopy(language)
     private fun t(russian: String, english: String) = localizedUi(language, russian, english)
     val title get() = t("Монтажная мастерская", "Fabrication workshop")
     val subtitle get() = t(

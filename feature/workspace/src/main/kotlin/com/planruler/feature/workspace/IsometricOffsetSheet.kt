@@ -28,6 +28,9 @@ import com.planruler.model.AppLanguage
 import com.planruler.model.IsoOffsetRequest
 import com.planruler.model.IsoPipeSpec
 import com.planruler.model.SwissPipeLibrary
+import com.planruler.model.ElbowCatalog
+import com.planruler.designsystem.component.OffsetPipeBar
+import com.planruler.designsystem.component.PipeSizeCopy
 import com.planruler.pipecalculator.STANDARD_OFFSET_ANGLES
 import kotlin.math.min
 
@@ -38,14 +41,19 @@ internal fun IsoOffsetSheet(
     language: AppLanguage,
     spec: IsoPipeSpec,
     initialAxis: IsoAxis,
-    onAdd: (IsometricOffsetPlan) -> Boolean,
+    onAdd: (IsometricOffsetPlan, IsoPipeSpec) -> Boolean,
     onDismiss: () -> Unit,
     initial: IsoOffsetRequest? = null,
 ) {
     val text = IsoWorkbenchText(language)
     val copy = OffsetSheetText(language)
-    val family = SwissPipeLibrary.family(spec.libraryFamilyId)
-    val steelRadius = offsetSteelReference(spec)
+    val sizes = PipeSizeCopy(language)
+    fun displayLength(value: Double) = isoWorkbenchNumber(value).let { if (language == AppLanguage.RUSSIAN || language == AppLanguage.POLISH) it.replace('.', ',') else it }
+    var pipeKey by rememberSaveable { mutableStateOf(SwissPipeLibrary.entryFor(spec)?.key) }
+    val entry = SwissPipeLibrary.entry(pipeKey)
+    val chosenSpec = if (entry != null && entry != SwissPipeLibrary.entryFor(spec)) SwissPipeLibrary.spec(entry, spec.system) else spec
+    val family = SwissPipeLibrary.family(chosenSpec.libraryFamilyId)
+    val steelRadius = offsetSteelReference(chosenSpec)
     val focus = LocalFocusManager.current
     val start = remember(initial, initialAxis) { IsometricOffsetDraft.fromRequest(initial, initialAxis) }
     var height by rememberSaveable { mutableStateOf(start.height) }
@@ -57,6 +65,9 @@ internal fun IsoOffsetSheet(
     var angle by rememberSaveable { mutableStateOf(start.angle) }
     var radius by rememberSaveable { mutableStateOf(start.radius) }
     var takeout by rememberSaveable { mutableStateOf(start.takeout.orEmpty()) }
+    var autoZ by rememberSaveable { mutableStateOf(start.takeout == null || initial?.useCatalogueZ == true) }
+    val elbow = ElbowCatalog.find(entry, angle)
+    val actualZ = if (autoZ) elbow?.zMm?.let(sizes::number).orEmpty() else takeout
     var gap by rememberSaveable { mutableStateOf(start.gap) }
     var withCuts by rememberSaveable { mutableStateOf(start.takeout != null || start.radius.isNotEmpty()) }
     var useZ by rememberSaveable { mutableStateOf(start.takeout != null ||
@@ -65,13 +76,27 @@ internal fun IsoOffsetSheet(
     var forward by rememberSaveable { mutableStateOf(start.forward) }
     var towards by rememberSaveable { mutableStateOf(start.towards) }
     val draft = IsometricOffsetDraft(height, angle, radius, gap, lead, tail, forward, towards,
-        takeout = takeout.takeIf { useZ }, roll = roll, reverseRoll = reverseRoll)
+        takeout = actualZ.takeIf { useZ }, roll = roll, reverseRoll = reverseRoll)
     val geometry = draft.calculate(withCuts = false)
     val result = if (withCuts) draft.calculate(withCuts = true) else geometry
     val plan = result.plan
-    val size = spec.outsideDiameterMm?.let { "Ø " + isoWorkbenchNumber(it) }
+    val size = spec.outsideDiameterMm?.let { "Ø " + sizes.number(it) }
         ?: spec.nominalDiameter?.let { "DN $it" }.orEmpty()
-    val pipe = listOfNotNull(family?.name, size.takeIf { it.isNotEmpty() }).joinToString(" · ")
+    val changeSize: @Composable () -> Unit = {
+        OffsetPipeBar(language, entry, "iso-offset-pipe", size) { next ->
+            val sameSeries = entry?.familyId == next.familyId && entry.variant == next.variant
+            val keepSteelReference = sameSeries && !useZ && steelRadius != null && isoDecimal(radius) == steelRadius
+            pipeKey = next.key
+            takeout = ""
+            autoZ = true
+            val reference = offsetSteelReference(SwissPipeLibrary.spec(next, spec.system))
+            radius = if (keepSteelReference && reference != null) sizes.number(reference) else ""
+            if (!sameSeries) {
+                gap = "0"
+                useZ = reference == null
+            }
+        }
+    }
     val formScroll = rememberScrollState()
     val mode: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,17 +116,27 @@ internal fun IsoOffsetSheet(
                         Modifier.weight(1f).testTag("iso-offset-use-radius"))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (useZ) IsoNumberField(takeout, { takeout = it }, "Z, mm", "iso-offset-z", Modifier.weight(1f))
-                    else IsoNumberField(radius, { radius = it }, "R, mm", "iso-offset-radius", Modifier.weight(1f))
+                    if (useZ) IsoNumberField(actualZ, { autoZ = false; takeout = it }, "Z, ${sizes.mm}", "iso-offset-z", Modifier.weight(1f))
+                    else IsoNumberField(radius, { radius = it }, "R, ${sizes.mm}", "iso-offset-radius", Modifier.weight(1f))
                     IsoNumberField(gap, { gap = it }, copy.gap, "iso-offset-gap", Modifier.weight(1f))
                 }
                 if (!useZ && steelRadius != null) {
                     TextButton({ radius = isoWorkbenchNumber(steelRadius) }, Modifier.testTag("iso-offset-steel")) {
-                        Text("3D · DN ${spec.nominalDiameter} · R = ${isoWorkbenchNumber(steelRadius)} mm")
+                        Text("3D · DN ${chosenSpec.nominalDiameter} · R = ${sizes.number(steelRadius)} ${sizes.mm}")
                     }
                 }
-                Text(if (useZ) copy.zHint else copy.rHint, style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (useZ && elbow != null) {
+                    TextButton({ autoZ = true; takeout = "" }, Modifier.testTag("iso-offset-catalogue-z"),
+                        contentPadding = PaddingValues(horizontal = 2.dp)) {
+                        Text((if (autoZ) "✓ " else "") + sizes.catalogue + " · " + sizes.fitting(elbow))
+                    }
+                } else {
+                    Text(when {
+                        !useZ -> copy.rHint
+                        entry != null && actualZ.isEmpty() -> sizes.missing
+                        else -> copy.zHint
+                    }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OffsetAxisChoice(text.forward, forward, IsoAxis.entries, text, Modifier.weight(1f)) { candidate ->
@@ -112,7 +147,7 @@ internal fun IsoOffsetSheet(
                     text, Modifier.weight(1f)) { towards = it }
             }
             TextButton({ expanded = !expanded }, Modifier.fillMaxWidth().testTag("iso-offset-legs")) {
-                Text("${copy.straights} · A $lead / B $tail mm " + if (expanded) "⌃" else "⌄",
+                Text("${copy.straights} · A $lead / B $tail ${sizes.mm} " + if (expanded) "⌃" else "⌄",
                     style = MaterialTheme.typography.labelMedium)
             }
             if (expanded) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -123,17 +158,18 @@ internal fun IsoOffsetSheet(
     }
     val inputs: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IsoNumberField(height, { height = it }, "H, mm", "iso-offset-height", Modifier.weight(1f))
+            IsoNumberField(height, { height = it }, "H, ${sizes.mm}", "iso-offset-height", Modifier.weight(1f))
             OffsetAngles(angle) { next ->
                 if (next != angle) {
                     takeout = ""
+                    autoZ = true
                     angle = next
                 }
             }
         }
         if (rolling) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            IsoNumberField(roll, { roll = it }, copy.side + ", mm", "iso-offset-roll", Modifier.weight(1f))
+            IsoNumberField(roll, { roll = it }, copy.side + ", ${sizes.mm}", "iso-offset-roll", Modifier.weight(1f))
             OffsetAxisChoice(copy.side, draft.sideAxis, listOf(draft.sideAxis, draft.sideAxis.opposite), text,
                 Modifier.weight(1f).testTag("iso-offset-side-direction")) { chosen ->
                 if (chosen != draft.sideAxis) reverseRoll = !reverseRoll
@@ -151,19 +187,19 @@ internal fun IsoOffsetSheet(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(if (withCuts) text.cut else copy.centres, Modifier.weight(1f),
                                 style = MaterialTheme.typography.labelLarge)
-                            Text(isoWorkbenchNumber(if (withCuts) plan.cuts[1] else plan.geometry.travelMm) + " mm",
+                            Text(displayLength(if (withCuts) plan.cuts[1] else plan.geometry.travelMm) + " ${sizes.mm}",
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.testTag(if (withCuts) "iso-offset-cut" else "iso-offset-travel"))
                         }
-                        if (withCuts) Text("A = ${isoWorkbenchNumber(plan.cuts[0])} mm · B = ${isoWorkbenchNumber(plan.cuts[2])} mm",
+                        if (withCuts) Text("A = ${displayLength(plan.cuts[0])} ${sizes.mm} · B = ${displayLength(plan.cuts[2])} ${sizes.mm}",
                             style = MaterialTheme.typography.bodySmall)
                         val distanceLabel = if (plan.geometry.rollDeg > 0.0) "T" else "H"
-                        Text("$distanceLabel = ${isoWorkbenchNumber(plan.geometry.offsetMm)} mm · X = ${isoWorkbenchNumber(plan.geometry.advanceMm)} mm",
+                        Text("$distanceLabel = ${displayLength(plan.geometry.offsetMm)} ${sizes.mm} · X = ${displayLength(plan.geometry.advanceMm)} ${sizes.mm}",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-            Button({ plan?.let { if (onAdd(it)) onDismiss() } }, enabled = plan != null,
+            Button({ plan?.let { if (onAdd(it, chosenSpec)) onDismiss() } }, enabled = plan != null,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("iso-offset-add"),
                 shape = MaterialTheme.shapes.medium) { Text(text.addOffset) }
         }
@@ -176,9 +212,7 @@ internal fun IsoOffsetSheet(
             val wide = maxWidth >= 480.dp && maxWidth > availableHeight
             val header: @Composable () -> Unit = {
                 Row(Modifier.fillMaxWidth().heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text.offset, style = MaterialTheme.typography.titleLarge)
-                    Text(pipe, Modifier.weight(1f).padding(horizontal = 10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(text.offset, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     TextButton(onDismiss, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(copy.close) }
                 }
             }
@@ -186,6 +220,7 @@ internal fun IsoOffsetSheet(
                 Row(Modifier.fillMaxWidth().heightIn(max = maxHeight), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Column(Modifier.weight(1f).verticalScroll(formScroll), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         header()
+                        changeSize()
                         inputs()
                         details()
                     }
@@ -196,11 +231,12 @@ internal fun IsoOffsetSheet(
                     }
                 }
             } else {
-                val showSketch = maxHeight >= 450.dp && (!withCuts || maxHeight >= 615.dp)
+                val showSketch = maxHeight >= 495.dp && (!withCuts || maxHeight >= 675.dp)
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Column(Modifier.weight(1f, fill = false).verticalScroll(formScroll),
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         header()
+                        changeSize()
                         mode()
                         if (showSketch) OffsetSketch(geometry.plan, towards, Modifier.height(if (availableHeight < 580.dp) 104.dp else 138.dp))
                         inputs()

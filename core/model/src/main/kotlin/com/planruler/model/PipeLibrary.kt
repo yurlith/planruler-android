@@ -21,7 +21,10 @@ data class PipeCatalogSize(
     val dn: Int?,
     val article: String?,
     val source: String,
-)
+) {
+    /** A diameter alone cannot distinguish wall thickness, pipe series or manufacturer. */
+    val key: String get() = "$familyId|${variant}|${size.outsideMm}|${size.wallMm}"
+}
 
 data class PipeLibrarySize(val outsideMm: Double, val wallMm: Double, val sdr: Int? = null) {
     init {
@@ -73,6 +76,13 @@ object SwissPipeLibrary {
     ).map { family -> family.copy(variants = catalog.filter { it.familyId == family.id }.map { it.variant }.distinct()) }
 
     fun family(id: String?) = families.firstOrNull { it.id == id }
+
+    fun entry(key: String?): PipeCatalogSize? = if (key == null) null else catalog.firstOrNull { it.key == key }
+
+    fun entryFor(spec: IsoPipeSpec): PipeCatalogSize? = catalog.singleOrNull {
+        spec.libraryFamilyId == it.familyId && spec.libraryVariant == it.variant &&
+            spec.outsideDiameterMm == it.size.outsideMm && spec.wallThicknessMm == it.size.wallMm
+    }
 
     fun sizes(familyId: String, variant: String) = catalog.filter { it.familyId == familyId && it.variant == variant }
 

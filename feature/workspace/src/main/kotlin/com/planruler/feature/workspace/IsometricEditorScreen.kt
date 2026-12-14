@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import com.planruler.designsystem.component.PipeLibraryScreen
+import com.planruler.designsystem.component.PipeSizeCopy
 import com.planruler.model.SwissPipeLibrary
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -199,6 +200,7 @@ fun IsometricEditorScreen(
 ) {
     val text = remember(settings.language) { Wt(settings.language) }
     val words = remember(settings.language) { IsoWorkbenchText(settings.language) }
+    val sizeText = remember(settings.language) { PipeSizeCopy(settings.language) }
     val labeler = remember(settings.language) { IsometricLabeler(settings.language) }
     val state by viewModel.isometric.state.collectAsState()
     val sheets by viewModel.isometric.sheets.collectAsState()
@@ -211,7 +213,8 @@ fun IsometricEditorScreen(
 
     var tool by rememberSaveable(sheet.id.value) { mutableStateOf(if (sheet.pipes.isEmpty()) IsoTool.PIPE else IsoTool.SELECT) }
     var spec by rememberSaveable(sheet.id.value, stateSaver = PipeSpecSaver) {
-        val requested = initialOffset?.let { request ->
+        val requested = SwissPipeLibrary.entry(initialOffset?.pipeKey)?.let { SwissPipeLibrary.spec(it, IsoPipeSystem.OTHER) }
+            ?: initialOffset?.let { request ->
             val elbow = ELBOW_45_3D_CATALOG.firstOrNull { it.dn == request.weldedDn }
             IsoPipeSpec(nominalDiameter = request.weldedDn, libraryFamilyId = elbow?.let { "steel" },
                 outsideDiameterMm = elbow?.outsideDiameterMm)
@@ -518,8 +521,8 @@ fun IsometricEditorScreen(
             if (!keyboardVisible) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ showLibrary = true }, Modifier.weight(1f).testTag("iso-pipe-settings")) {
                     val family = SwissPipeLibrary.family(spec.libraryFamilyId)
-                    val sizeLabel = spec.outsideDiameterMm?.let { "Ø${isoWorkbenchNumber(it)}" } ?: "DN ${spec.nominalDiameter ?: "—"}"
-                    Text(family?.name ?: text.isoSystemName(spec.system), Modifier.weight(1f, fill = false),
+                    val sizeLabel = spec.outsideDiameterMm?.let { "Ø${sizeText.number(it)}" } ?: "DN ${spec.nominalDiameter ?: "—"}"
+                    Text(family?.let { sizeText.family(it.id) } ?: text.isoSystemName(spec.system), Modifier.weight(1f, fill = false),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(" · $sizeLabel ⌄", maxLines = 1)
                 }
@@ -648,7 +651,7 @@ fun IsometricEditorScreen(
                         val pending = preview ?: typedPreview
                         val hint = when {
                             panOnly -> words.pan
-                            pending != null -> "${if (pending.joinNodeId != null || pending.joinPipeId != null) "✓ " else ""}${labeler.editableLength(pending.lengthMm)} mm"
+                            pending != null -> "${if (pending.joinNodeId != null || pending.joinPipeId != null) "✓ " else ""}${labeler.editableLength(pending.lengthMm)} ${sizeText.mm}"
                             placingNewRun -> words.startHint
                             head != null && sheet.pipes.size <= 1 && canvasSize.height >= with(density) { 300.dp.toPx() } -> words.continueHint
                             sheet.pipes.isEmpty() && tool == IsoTool.PIPE -> words.drawHint
@@ -700,7 +703,7 @@ fun IsometricEditorScreen(
                                     if (selectedPipe != null) {
                                         TextButton({ lengthEdit = selectedPipe.id.value }, Modifier.weight(1f).testTag("iso-edit-length"),
                                             contentPadding = PaddingValues(horizontal = 4.dp)) {
-                                            Text("✎  ${labeler.editableLength(network.length(selectedPipe))} mm", maxLines = 1)
+                                            Text("✎  ${labeler.editableLength(network.length(selectedPipe))} ${sizeText.mm}", maxLines = 1)
                                         }
                                         branchAnchor?.takeIf { (it.start as? RunStart.OnPipe)?.pipeId == selectedPipe.id }?.let { anchor ->
                                             TextButton({ branchFrom(selectedPipe, anchor) }, Modifier.testTag("iso-branch-direct"),
@@ -900,8 +903,7 @@ fun IsometricEditorScreen(
         )
     }
     if (showOffset && canStart) IsoOffsetSheet(settings.language, selected?.spec ?: spec,
-        selected?.let { outward(it, selectedStart) } ?: typedAxis, onAdd = { plan ->
-        val actualSpec = selected?.spec ?: spec
+        selected?.let { outward(it, selectedStart) } ?: typedAxis, onAdd = { plan, actualSpec ->
         val added = viewModel.isoEdit { addPath(currentOrigin().start, plan.deltas, actualSpec, connectExisting) }
         if (added != null) {
             val last = added.last()
@@ -926,7 +928,7 @@ fun IsometricEditorScreen(
                     FilterChip(sheet.gridStyle == style, { viewModel.isoChange { setGridStyle(style) } }, { Text(words.grid(style)) }, Modifier.testTag("iso-grid-${style.name}"))
                 }
             }
-            Text("${words.snap}, mm", style = MaterialTheme.typography.labelLarge)
+            Text("${words.snap}, ${sizeText.mm}", style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(10.0, 50.0, 100.0, 250.0, 500.0).forEach { step ->
                     FilterChip(sheet.gridStepMm == step, { viewModel.isoEdit { setGridStep(step) } }, { Text(isoWorkbenchNumber(step)) })
@@ -956,7 +958,7 @@ fun IsometricEditorScreen(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(words.pipeSettings, style = MaterialTheme.typography.titleLarge)
             PipeCatalogButton(text) { entry ->
-                spec = IsoPipeSpec(system = spec.system, nominalDiameter = entry.dn, material = "${entry.material} · Ø${entry.outsideDiameterMm} × ${entry.wallThicknessMm} mm", outsideDiameterMm = entry.outsideDiameterMm, wallThicknessMm = entry.wallThicknessMm)
+                spec = IsoPipeSpec(system = spec.system, nominalDiameter = entry.dn, material = "${entry.material} · Ø${entry.outsideDiameterMm} × ${entry.wallThicknessMm} ${sizeText.mm}", outsideDiameterMm = entry.outsideDiameterMm, wallThicknessMm = entry.wallThicknessMm)
                 showSpec = false
             }
             IsoPipeSystem.entries.chunked(2).forEach { systems ->
@@ -995,7 +997,7 @@ fun IsometricEditorScreen(
             when (val current = pick) {
                 is IsoPick.Pipe -> network.pipesById[current.id]?.let { pipe ->
                     Text(pipe.spec.material ?: text.isoSystemName(pipe.spec.system), style = MaterialTheme.typography.bodySmall)
-                    TextButton({ showSelection = false; lengthEdit = pipe.id.value }) { Text("L ${labeler.editableLength(network.length(pipe))} mm") }
+                    TextButton({ showSelection = false; lengthEdit = pipe.id.value }) { Text("L ${labeler.editableLength(network.length(pipe))} ${sizeText.mm}") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(pipe.from to words.fromStart, pipe.to to words.fromEnd).forEach { (id, label) ->
                             OutlinedButton({

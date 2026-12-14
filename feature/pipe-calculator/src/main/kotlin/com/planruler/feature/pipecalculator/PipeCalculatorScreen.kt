@@ -641,6 +641,7 @@ private fun InstallationPage(text: CalculatorText) {
 
 @Composable
 private fun CatalogPage(text: CalculatorText) {
+    val unit = text.sizes.mm
     var query by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableStateOf(CatalogSection.PIPES) }
     var selectedPn by rememberSaveable { mutableStateOf(16) }
@@ -656,7 +657,7 @@ private fun CatalogPage(text: CalculatorText) {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { PageHeading(text.catalogTitle, text.catalogBody) }
+        item { Text(text.catalogTitle, style = MaterialTheme.typography.titleMedium) }
         item {
             OutlinedTextField(query, { query = it.take(80) }, label = { Text(text.catalogSearch) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("catalog-search"))
@@ -718,8 +719,8 @@ private fun CatalogPage(text: CalculatorText) {
                     catalogMatches(query, "DN${it.dn}", it.outsideDiameterMm.toString(), it.wallThicknessMm.toString(), it.material)
                 }, key = { it.id }) { pipe ->
                     CatalogRow(
-                        "DN ${pipe.dn} · Ø ${format(pipe.outsideDiameterMm, 1)} × ${format(pipe.wallThicknessMm, 1)} mm",
-                        "ID ${format(pipe.innerDiameterMm, 1)} mm · ${format(pipe.theoreticalMassKgM, 3)} kg/m",
+                        "DN ${pipe.dn} · Ø ${format(pipe.outsideDiameterMm, 1)} × ${format(pipe.wallThicknessMm, 1)} $unit",
+                        "Øi ${format(pipe.innerDiameterMm, 1)} $unit · ${format(pipe.theoreticalMassKgM, 3)} ${text.sizes.massPerMetre}",
                     )
                 }
                 item { CatalogSource(text, PIPE_INSTALLATION_SERIES.first().source.organisation, PIPE_INSTALLATION_SERIES.first().source.document) }
@@ -731,8 +732,8 @@ private fun CatalogPage(text: CalculatorText) {
                 }
                 items(visibleElbows, key = { it.id }) { elbow ->
                     CatalogRow(
-                        "DN ${elbow.dn} · Ø ${format(elbow.outsideDiameterMm, 1)} × ${format(elbow.wallThicknessMm, 1)} mm",
-                        "45° · R ${format(elbow.centerlineRadiusMm, 1)} ± ${format(elbow.radiusToleranceMm, 1)} mm · A ${format(elbow.centerToEndMm, 1)} mm",
+                        "DN ${elbow.dn} · Ø ${format(elbow.outsideDiameterMm, 1)} × ${format(elbow.wallThicknessMm, 1)} $unit",
+                        "45° · R ${format(elbow.centerlineRadiusMm, 1)} ± ${format(elbow.radiusToleranceMm, 1)} $unit · A ${format(elbow.centerToEndMm, 1)} $unit",
                     )
                 }
                 item { CatalogSource(text, ELBOW_45_3D_CATALOG.first().source.organisation, ELBOW_45_3D_CATALOG.first().source.document) }
@@ -742,8 +743,8 @@ private fun CatalogPage(text: CalculatorText) {
                     catalogMatches(query, "DN${it.dn}", it.outsideDiameterMm.toString(), it.material)
                 }, key = { it.id }) { tee ->
                     CatalogRow(
-                        "DN ${tee.dn} · Ø ${format(tee.outsideDiameterMm, 1)} × ${format(tee.wallThicknessMm, 1)} mm",
-                        "L ${format(tee.overallRunMm, 0)} mm · A ${format(tee.centerToEndMm, 0)} mm",
+                        "DN ${tee.dn} · Ø ${format(tee.outsideDiameterMm, 1)} × ${format(tee.wallThicknessMm, 1)} $unit",
+                        "L ${format(tee.overallRunMm, 0)} $unit · A ${format(tee.centerToEndMm, 0)} $unit",
                     )
                 }
                 item { CatalogSource(text, EQUAL_TEE_CATALOG.first().source.organisation, EQUAL_TEE_CATALOG.first().source.document) }
@@ -754,7 +755,7 @@ private fun CatalogPage(text: CalculatorText) {
                 }, key = { it.id }) { reducer ->
                     CatalogRow(
                         "DN ${reducer.largeDn} → DN ${reducer.smallDn}",
-                        "Ø ${format(reducer.largeOutsideDiameterMm, 1)} → ${format(reducer.smallOutsideDiameterMm, 1)} mm · L ${format(reducer.lengthMm, 0)} mm",
+                        "Ø ${format(reducer.largeOutsideDiameterMm, 1)} → ${format(reducer.smallOutsideDiameterMm, 1)} $unit · L ${format(reducer.lengthMm, 0)} $unit",
                     )
                 }
                 item { CatalogSource(text, ECCENTRIC_REDUCER_CATALOG.first().source.organisation, ECCENTRIC_REDUCER_CATALOG.first().source.document) }
@@ -775,13 +776,14 @@ private fun CatalogPage(text: CalculatorText) {
                 ) { flange ->
                     val axial = WELD_NECK_FLANGE_TYPE11_CATALOG.firstOrNull { it.dn == flange.dn && it.pn == flange.pn }
                     CatalogRow(
-                        "DN ${flange.dn} · PN ${flange.pn} · L ${axial?.faceToWeldMm?.let { format(it, 1) } ?: "—"} mm · Type 11",
-                        "D ${format(flange.outsideDiameterMm, 0)} · k ${format(flange.boltCircleDiameterMm, 0)} mm · ${flange.boltHoleCount} × Ø ${format(flange.boltHoleDiameterMm, 0)} mm",
+                        "DN ${flange.dn} · PN ${flange.pn} · L ${axial?.faceToWeldMm?.let { format(it, 1) } ?: "—"} ${text.sizes.mm} · ${text.sizes.type11}",
+                        "D ${format(flange.outsideDiameterMm, 0)} · k ${format(flange.boltCircleDiameterMm, 0)} $unit · ${flange.boltHoleCount} × Ø ${format(flange.boltHoleDiameterMm, 0)} $unit",
                     )
                 }
                 item { CatalogSource(text, FLANGE_CONNECTING_DIMENSIONS.first().source.organisation, FLANGE_CONNECTING_DIMENSIONS.first().source.document) }
             }
         }
+        item { Text(text.catalogBody, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -996,6 +998,7 @@ private fun format(value: Double, decimals: Int): String =
     String.format(Locale.getDefault(), "%.${decimals}f", value)
 
 private class CalculatorText(private val language: AppLanguage) {
+    val sizes = com.planruler.designsystem.component.PipeSizeCopy(language)
     val catalogSearch get() = t("Поиск DN, диаметра, материала", "Search DN, diameter, material")
     val elbowDimensions get() = t("Размеры отвода по радиусу и углу", "Elbow dimensions by radius and angle")
     val elbowRadius get() = t("Радиус по оси R, мм", "Centerline radius R, mm")

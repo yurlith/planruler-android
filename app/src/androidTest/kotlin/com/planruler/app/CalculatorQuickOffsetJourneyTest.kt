@@ -113,6 +113,86 @@ class CalculatorQuickOffsetJourneyTest {
         compose.onNodeWithTag(Tags.OffsetTravel).assertTextEquals("707.1 mm")
     }
 
+    @Test fun selectDiameterWithoutLeavingTheFormAndCarryItIntoTheDrawing() {
+        context.getSharedPreferences("planruler-settings", 0).edit().putString("language", "RUSSIAN").commit()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithTag("quick-pipe-system").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("quick-pipe-series-flowfit-0").performClick()
+        compose.onNodeWithTag("quick-pipe-choose-32.0-2.8").performClick()
+        compose.onNodeWithTag(Tags.OffsetCutLength).assertTextEquals("661,1 мм")
+        compose.onNodeWithTag("quick-pipe-plus").assertIsDisplayed().performClick()
+        compose.onNodeWithTag(Tags.OffsetCutLength).assertTextEquals("657,1 мм")
+        shot("diameter-40.png")
+        compose.onNodeWithTag(Tags.offsetAngle("90")).performClick()
+        compose.onNodeWithTag(Tags.OffsetCutLength).assertTextEquals("422,0 мм")
+        compose.onNodeWithTag(Tags.OffsetHeight).assertTextContains("500")
+        compose.onNodeWithTag(Tags.OffsetDetails).performClick()
+        compose.onNodeWithTag(Tags.OffsetToDrawing).performScrollTo().performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("iso-offset-pipe-size").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("iso-offset-pipe-size").assertTextContains("Ø40", substring = true)
+        compose.onNodeWithTag("iso-offset-z").assertTextContains("39")
+        compose.onNodeWithTag("iso-offset-pipe-minus").performClick()
+        compose.onNodeWithTag("iso-offset-z").assertTextContains("34")
+        compose.onNodeWithTag("iso-offset-cut").assertTextContains("432", substring = true)
+        shot("diameter-iso.png")
+        compose.onNodeWithTag("iso-offset-pipe-size").performClick()
+        compose.onNodeWithTag("iso-offset-pipe-choose-40.0-3.0").performClick()
+        compose.onNodeWithTag("iso-offset-z").assertTextContains("39")
+        compose.onNodeWithTag("iso-offset-add").assertIsDisplayed().performClick()
+        val repository = FileProjectRepository(context.filesDir.resolve("projects"))
+        fun saved() = runBlocking {
+            val id = context.getSharedPreferences("planruler-ui-state", 0).getString("project_id", null) ?: return@runBlocking null
+            (repository.load(ProjectId(id)) as? ProjectResult.Ok)?.value?.isometrics?.singleOrNull()
+        }
+        compose.waitUntil(10_000) { saved()?.pipes?.size == 3 }
+        assertTrue(saved()!!.pipes.all { it.spec.libraryFamilyId == "flowfit" &&
+            it.spec.outsideDiameterMm == 40.0 && it.spec.wallThicknessMm == 3.0 && it.spec.catalogArticle != null })
+    }
+
+    @Test fun pexHasVerifiedNinetyAndKeepsOnlyAxesAtFortyFive() {
+        compose.onNodeWithTag("quick-pipe-system").performClick()
+        compose.onNodeWithTag("quick-pipe-series-pex-0").performScrollTo().performClick()
+        compose.onNodeWithTag("quick-pipe-choose-16.0-2.2").performClick()
+        compose.onNodeWithTag(Tags.OffsetCutLength).assertDoesNotExist()
+        compose.onNodeWithTag(Tags.offsetAngle("90")).performClick()
+        compose.onNodeWithTag(Tags.OffsetCutLength).assertTextEquals("464.0 mm")
+        compose.onNodeWithTag(Tags.offsetAngle("45")).performClick()
+        compose.onNodeWithTag(Tags.OffsetCutLength).assertDoesNotExist()
+        compose.onNodeWithTag(Tags.OffsetDetails).performClick()
+        compose.onNodeWithTag(Tags.OffsetToDrawing).performScrollTo().performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithTag("iso-offset-pipe-size").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("iso-offset-pipe-size").assertTextContains("Ø16", substring = true)
+        compose.onNodeWithTag("iso-offset-cut").assertDoesNotExist()
+        compose.onNodeWithTag("iso-offset-travel").assertTextContains("707.1", substring = true)
+        compose.onNodeWithTag("iso-offset-add").assertIsEnabled()
+    }
+
+    @Test fun threeLanguagesShowTheSameDimensionsAndLiveSizeSelector() {
+        for ((language, name, expected) in listOf(
+            Triple("RUSSIAN", "Система труб", "661,1 мм"),
+            Triple("GERMAN", "Rohrsystem", "661.1 mm"),
+            Triple("POLISH", "System rur", "661,1 mm"),
+        )) {
+            context.getSharedPreferences("planruler-settings", 0).edit().putString("language", language).commit()
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithTag(AppTags.navigation("HOME")).performClick()
+            compose.onNodeWithTag("quick-pipe-offset").performScrollTo().performClick()
+            compose.onNodeWithTag("quick-pipe-system").assertTextContains(name, substring = true).performClick()
+            if (language == "RUSSIAN") shot("diameter-systems.png")
+            compose.onNodeWithTag("quick-pipe-series-flowfit-0").performClick()
+            if (language == "RUSSIAN") shot("diameter-sizes.png")
+            compose.onNodeWithTag("quick-pipe-choose-32.0-2.8").performClick()
+            compose.onNodeWithTag(Tags.OffsetCutLength).assertIsDisplayed().assertTextEquals(expected)
+            compose.onNodeWithTag(Tags.OffsetElbows).assertTextContains("620.063.00.1", substring = true)
+            shot("diameter-$language.png")
+            compose.onNodeWithTag("quick-pipe-minus").performClick()
+            compose.onNodeWithTag("quick-pipe-plus").performClick()
+            compose.onNodeWithTag(Tags.OffsetCutLength).assertTextEquals(expected)
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithTag(Tags.OffsetCutLength).assertTextEquals(expected)
+        }
+    }
+
     @Test fun rollingCalculationOpensOneEditableOffsetAndCommitsAllThreeAxesOnce() {
         compose.onNodeWithTag(Tags.OffsetModePicker).performClick()
         compose.onNodeWithTag(Tags.offsetMode("ROLLING")).performScrollTo().performClick()

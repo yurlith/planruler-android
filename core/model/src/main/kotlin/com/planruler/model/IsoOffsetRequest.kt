@@ -12,4 +12,6 @@ data class IsoOffsetRequest(
     val radiusMm: Double? = null,
     val takeoutMm: Double? = null,
     val gapMm: Double = 0.0,
+    val pipeKey: String? = null,
+    val useCatalogueZ: Boolean = false,
 ) : java.io.Serializable

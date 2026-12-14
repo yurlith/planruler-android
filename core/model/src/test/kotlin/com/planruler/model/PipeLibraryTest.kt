@@ -7,6 +7,35 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PipeLibraryTest {
+    @Test fun dimensionsMatchActualSeriesAndEveryFittingIsReachable() {
+        val pipes = SwissPipeLibrary.catalog
+        assertEquals(pipes.size, pipes.distinctBy { it.key }.size)
+        assertEquals(182, ElbowCatalog.entries.size)
+        assertEquals(ElbowCatalog.entries.toSet(), pipes.flatMap(ElbowCatalog::available).toSet())
+        for (size in pipes) {
+            assertEquals(size, SwissPipeLibrary.entry(size.key))
+            assertEquals(size, SwissPipeLibrary.entryFor(SwissPipeLibrary.spec(size, IsoPipeSystem.OTHER)))
+            for (fitting in ElbowCatalog.available(size)) {
+                assertEquals(fitting, ElbowCatalog.find(size, fitting.angleDeg))
+                assertTrue(fitting.zMm > 0 && fitting.article.isNotBlank() && fitting.source.startsWith("https://"))
+            }
+        }
+    }
+
+    @Test fun noCrossManufacturerOrApproximateFittingMatch() {
+        fun entry(article: String) = SwissPipeLibrary.catalog.first { it.article == article }
+        val flow = SwissPipeLibrary.catalog.single { it.familyId == "flowfit" && it.size.outsideMm == 32.0 }
+        assertEquals(23.0, ElbowCatalog.find(flow, 45.0)!!.zMm, 0.0)
+        assertEquals("620.073.00.1", ElbowCatalog.find(flow, 90.0)!!.article)
+        assertNull(ElbowCatalog.find(flow, 44.999))
+        assertNull(ElbowCatalog.find(flow, 30.0))
+        assertNull(ElbowCatalog.find(flow.copy(variant = "unknown"), 45.0))
+        assertNull(ElbowCatalog.find(flow.copy(size = flow.size.copy(wallMm = 3.2)), 45.0))
+        assertEquals(18.0, ElbowCatalog.find(entry("87133.21"), 90.0)!!.zMm, 0.0)
+        assertNull(ElbowCatalog.find(entry("87133.21"), 45.0))
+        assertNull(ElbowCatalog.find(SwissPipeLibrary.catalog.first { it.familyId == "geberit-pe" }, 45.0))
+    }
+
     private val sole = SwissPipeLibrary.family("pe-sole")!!
     @Test fun catalogueExampleDoesNotConfuseOutsideDiameterWithDn() {
         val spec = SwissPipeLibrary.spec(sole, sole.variants.first(), "32", "3,0", IsoPipeSystem.OTHER)!!

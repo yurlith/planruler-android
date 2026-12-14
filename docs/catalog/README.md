@@ -29,3 +29,32 @@ approval for an application. Fitting mounting dimensions must stay tied to their
 own product series; neither a nominal diameter nor an outside diameter establishes
 cross-manufacturer fitting compatibility. Physical dimensions, the article and
 the exact source URL are retained in saved isometric pipe specifications.
+
+## Two-socket elbows
+
+The 14 December 2026 import adds 182 distinct combinations of system, series,
+outside diameter and angle from 13 Swiss product tables. Of these, 123 are
+Geberit FlowFit, Mepla, PushFit ML or Mapress and 59 are Nussbaum Optipress
+or Optiflex. Each record has an article number, a product page and the published
+Z from the intersection of the axes to the end of the inserted pipe. Geberit
+publishes these Z values in centimetres. The importer converts them to millimetres.
+The Nussbaum tables give z in millimetres. The separate angle and compatibility
+references for the three Optiflex Profix 85140 elbows are in the source list.
+
+The pipe library displays the applicable articles for the selected pipe. For a
+pair of equal elbows, the insert length is the centreline travel minus twice
+the sum of Z and the joint allowance. For example, two FlowFit 620.063.00.1
+elbows on d32 at 45° each take 23 mm. With H = 500 mm and no allowance the
+insert is 500 / sin(45°) − 46 = 661.1 mm to one decimal place.
+
+Only exact matches have automatic Z. The pipe must match a catalogue entry
+including its wall. A different angle, a custom dimension or a product without
+a verified Z (including PE drainage) still supports axis geometry. Check the
+actual fitting article before using a cut dimension. Steel 3D bend radii are
+a separate explicit calculation.
+
+* [Source list](elbow-sources.json) and [normalised measurements](imported-elbows.json)
+* `python -B scripts/import_elbows.py` fetches the public tables and refreshes both outputs.
+* `python -B scripts/import_elbows.py --offline` reads locally cached product tables.
+* `python -B scripts/import_elbows.py --from-evidence` rebuilds the bundled Kotlin
+  table from the checked-in JSON. The Android app needs no network for lookup.

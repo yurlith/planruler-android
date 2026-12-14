@@ -5,8 +5,26 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.planruler.model.SwissPipeLibrary
 
 class OffsetCalculatorFormTest {
+    @Test fun catalogueChangeRecomputesZAndNeverTreatsOutsideAsDn() {
+        val family = SwissPipeLibrary.catalog.filter { it.familyId == "flowfit" }
+        val d32 = family.single { it.size.outsideMm == 32.0 }
+        val form = OffsetForm(fittings = OffsetFittings.CATALOGUE, pipeKey = d32.key, gap = "0")
+        assertEquals(661.10678, ready(form).result.cutLengthMm, .001)
+        val switched = form.copy(pipeKey = family.single { it.size.outsideMm == 40.0 }.key, angle = "90")
+        assertEquals(422.0, ready(switched).result.cutLengthMm, .001)
+        val request = requireNotNull(switched.drawingRequest())
+        assertEquals(switched.pipeKey, request.pipeKey)
+        assertNull(request.weldedDn)
+        assertTrue(request.useCatalogueZ)
+        assertEquals(39.0, request.takeoutMm!!, 0.0)
+        assertNull(form.copy(angle = "44.99").drawingRequest())
+        assertNull(form.copy(fittings = OffsetFittings.WELDED_3D).drawingRequest())
+        assertNull(form.copy(pipeKey = null).drawingRequest())
+    }
+
     private fun ready(form: OffsetForm): OffsetOutcome.Ready {
         val outcome = form.calculate()
         assertTrue("expected a result, got $outcome", outcome is OffsetOutcome.Ready)

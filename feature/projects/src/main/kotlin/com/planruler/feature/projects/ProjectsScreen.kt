@@ -230,6 +230,7 @@ fun ProjectsScreen(
         },
         bottomBar = {
             if (layout.navigation == NavigationStyle.BOTTOM_BAR) {
+                val narrowLabels = with(LocalConfiguration.current) { screenWidthDp / fontScale < 340f }
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     listOf(ProjectsTab.HOME, ProjectsTab.PROJECTS, ProjectsTab.WORKSHOP, ProjectsTab.MENU).forEach { candidate ->
                         NavigationBarItem(
@@ -240,7 +241,16 @@ fun ProjectsScreen(
                             },
                             modifier = Modifier.testTag(PlanRulerTestTags.navigation(candidate.name)),
                             icon = { Icon(tabIcon(candidate), null) },
-                            label = { Text(text.tab(candidate)) },
+                            label = {
+                                val label = if (candidate == ProjectsTab.MENU && narrowLabels) {
+                                    when (settings.language) {
+                                        AppLanguage.RUSSIAN -> "Меню"
+                                        AppLanguage.GERMAN -> "Menü"
+                                        else -> "Menu"
+                                    }
+                                } else text.tab(candidate)
+                                Text(label)
+                            },
                         )
                     }
                 }

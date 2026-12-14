@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
@@ -113,17 +115,26 @@ class PlanRulerUiTest {
     }
 
     @Test
-    fun russianIsNotOfferedAndLegacyPreferenceFallsBack() {
+    fun russianIsAvailableAndRestoresAnExistingPreference() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.getSharedPreferences("planruler-settings", 0).edit().putString("language", "RUSSIAN").commit()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
-        compose.onNodeWithText("3D pipes").assertIsDisplayed()
+        compose.onNodeWithText("Трубы").assertIsDisplayed()
         compose.onNodeWithTag(PlanRulerTestTags.navigation("MENU")).performClick()
         compose.onNodeWithTag("settings-group-appearance").performClick()
         compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
-            .performScrollToNode(androidx.compose.ui.test.hasText("Polski"))
-        compose.onNodeWithText("Русский").assertDoesNotExist()
+            .performScrollToNode(androidx.compose.ui.test.hasText("Русский"))
+        compose.onNodeWithText("Русский").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Deutsch").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Rohre").assertIsDisplayed()
+        compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
+            .performScrollToNode(androidx.compose.ui.test.hasText("Русский"))
+        compose.onNodeWithText("Русский").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Трубы").assertIsDisplayed()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("Трубы").assertIsDisplayed()
+        checkLocalizedFlangeCatalog("Фланцы", "ru")
     }
 
     @Test
@@ -133,10 +144,10 @@ class PlanRulerUiTest {
         compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
             .performScrollToNode(androidx.compose.ui.test.hasText("Polski"))
         compose.onNodeWithText("Polski").performClick()
-        compose.onNodeWithText("Rury 3D").assertIsDisplayed()
+        compose.onNodeWithText("Rury").assertIsDisplayed()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
-        compose.onNodeWithText("Rury 3D").assertIsDisplayed()
+        compose.onNodeWithText("Rury").assertIsDisplayed()
         compose.onNodeWithTag(PlanRulerTestTags.navigation("PROJECTS")).assertIsDisplayed()
         checkLocalizedFlangeCatalog("Kołnierze", "pl")
     }
@@ -148,10 +159,10 @@ class PlanRulerUiTest {
         compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
             .performScrollToNode(androidx.compose.ui.test.hasText("Deutsch"))
         compose.onNodeWithText("Deutsch").performClick()
-        compose.onNodeWithText("3D-Rohre").assertIsDisplayed()
+        compose.onNodeWithText("Rohre").assertIsDisplayed()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
-        compose.onNodeWithText("3D-Rohre").assertIsDisplayed()
+        compose.onNodeWithText("Rohre").assertIsDisplayed()
         compose.onNodeWithTag(PlanRulerTestTags.navigation("PROJECTS")).assertIsDisplayed()
         checkLocalizedFlangeCatalog("Flansche", "de")
     }
@@ -297,12 +308,19 @@ class PlanRulerUiTest {
     private fun checkLocalizedFlangeCatalog(flangeLabel: String, language: String) {
         val tags = com.planruler.feature.pipecalculator.PipeCalculatorTags
         compose.onNodeWithTag(PlanRulerTestTags.navigation("WORKSHOP")).performClick()
-        compose.onNodeWithText("Katalog").performClick()
+        compose.onNodeWithText(if (language == "ru") "Каталог" else "Katalog").performClick()
         compose.onNodeWithTag("library-standard-dimensions").performClick()
+        compose.onNodeWithTag("catalog-search").performTextReplacement("DN 50")
+        compose.onNodeWithTag(tags.CatalogSections).performScrollTo()
         compose.onNodeWithTag(tags.CatalogSections)
             .performScrollToNode(androidx.compose.ui.test.hasText(flangeLabel))
-        compose.onNodeWithText(flangeLabel).performClick()
-        val flangeRow = "DN 50 · PN 16 · L " + (if (language == "pl") "45,0" else "45.0") + " mm · Type 11"
+        compose.onNodeWithText(flangeLabel).assertIsDisplayed().performClick()
+        compose.onNodeWithText(flangeLabel).assertIsSelected()
+        val flangeRow = "DN 50 · PN 16 · L " + when (language) {
+            "ru" -> "45,0 мм · Тип 11"
+            "pl" -> "45,0 mm · Typ 11"
+            else -> "45.0 mm · Typ 11"
+        }
         compose.onNodeWithTag(tags.CatalogList)
             .performScrollToNode(androidx.compose.ui.test.hasText(flangeRow))
         compose.onNodeWithText(flangeRow).assertIsDisplayed()

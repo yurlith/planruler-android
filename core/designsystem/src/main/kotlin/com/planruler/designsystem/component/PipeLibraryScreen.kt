@@ -52,7 +52,7 @@ fun PipeLibraryScreen(
             if (family != null || onClose != null) PlanRulerIconButton(PlanRulerIcons.Back, words.back, {
                 if (family != null) selected = null else onClose?.invoke()
             })
-            Text(family?.name ?: words.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(family?.let { words.sizes.family(it.id) } ?: words.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("CH", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
         if (family == null) {
@@ -67,7 +67,7 @@ fun PipeLibraryScreen(
             }
             val families = SwissPipeLibrary.families.filter {
                 (application == null || application in it.applications) &&
-                    (it.name + " " + words.subtitle(it) + " " + it.variants.joinToString(" ")).contains(query.trim(), true)
+                    (it.name + " " + words.sizes.family(it.id) + " " + words.subtitle(it) + " " + it.variants.joinToString(" ")).contains(query.trim(), true)
             }
             BoxWithConstraints(Modifier.weight(1f)) {
                 LazyVerticalGrid(columns = GridCells.Fixed(if (maxWidth > 600.dp) 3 else 2),
@@ -83,7 +83,7 @@ fun PipeLibraryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 PipeIllustration(Modifier.size(42.dp), Color(item.colorArgb))
                                 Column(Modifier.weight(1f)) {
-                                    Text(item.name, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(words.sizes.family(item.id), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text(words.subtitle(item), style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -122,10 +122,10 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box {
                 OutlinedButton({ menu = true }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
-                    Text(variant, Modifier.weight(1f), maxLines = 2); Text("⌄")
+                    Text(words.sizes.variant(variant), Modifier.weight(1f), maxLines = 2); Text("⌄")
                 }
                 DropdownMenu(menu, { menu = false }) { family.variants.forEach { value ->
-                    DropdownMenuItem(text = { Text(value) }, onClick = {
+                    DropdownMenuItem(text = { Text(words.sizes.variant(value)) }, onClick = {
                         val next = SwissPipeLibrary.sizes(family.id, value).let { sizes -> sizes.firstOrNull { libraryNumber(it.size.outsideMm) == outside } ?: sizes.first() }
                         variant = value; outside = libraryNumber(next.size.outsideMm); wall = libraryNumber(next.size.wallMm); custom = false; menu = false
                     })
@@ -142,8 +142,8 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
                         color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
                         Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("Ø $d", style = MaterialTheme.typography.labelLarge)
-                            Text("× $e mm" + (entry.size.sdr?.let { " · SDR$it" } ?: ""), style = MaterialTheme.typography.labelSmall)
+                            Text("Ø ${words.sizes.number(entry.size.outsideMm)}", style = MaterialTheme.typography.labelLarge)
+                            Text("× ${words.sizes.number(entry.size.wallMm)} ${words.sizes.mm}" + (entry.size.sdr?.let { " · SDR$it" } ?: ""), style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -166,7 +166,7 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
                             PipeIllustration(Modifier.weight(1.3f).fillMaxHeight(), Color(family.colorArgb),
                                 wallRatio = spec?.let { (it.wallThicknessMm!! / it.outsideDiameterMm!!).toFloat() } ?: .16f)
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("Ø ${spec?.outsideDiameterMm?.let(::libraryNumber) ?: "—"}", fontWeight = FontWeight.Bold)
+                                Text("Ø ${spec?.outsideDiameterMm?.let(words.sizes::number) ?: "—"}", fontWeight = FontWeight.Bold)
                                 Canvas(Modifier.size(64.dp).padding(4.dp)) {
                                     val radius = size.minDimension / 2
                                     val ratio = spec?.let { (it.wallThicknessMm!! / it.outsideDiameterMm!!).toFloat() } ?: .16f
@@ -175,24 +175,39 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
                                     drawCircle(Color.White, radius * (1 - ratio * 2))
                                     drawCircle(Color(0xFF0057FF), radius * (1 - ratio * 2), style = Stroke(1.dp.toPx()))
                                 }
-                                Text("Øi ${spec?.let { libraryNumber(it.outsideDiameterMm!! - 2 * it.wallThicknessMm!!) } ?: "—"}", style = MaterialTheme.typography.labelMedium)
+                                val inner = spec?.let { it.outsideDiameterMm!! - 2 * it.wallThicknessMm!! }
+                                Text("Øi ${inner?.let { words.sizes.number(kotlin.math.round(it * 100) / 100) } ?: "—"}", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("e ${spec?.wallThicknessMm?.let(::libraryNumber) ?: "—"} mm", style = MaterialTheme.typography.labelLarge)
+                        Text("e ${spec?.wallThicknessMm?.let(words.sizes::number) ?: "—"} ${words.sizes.mm}", style = MaterialTheme.typography.labelLarge)
                         Text("SDR ${spec?.sdr ?: "—"}", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
             spec?.catalogArticle?.let { Text("Art. $it", style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("library-article")) }
+            val elbows = ElbowCatalog.available(spec?.let(SwissPipeLibrary::entryFor)).sortedBy { it.angleDeg }
+            if (elbows.isNotEmpty()) {
+                Text(words.elbows, style = MaterialTheme.typography.titleSmall)
+                elbows.forEach { elbow ->
+                    OutlinedButton({ uri.openUri(elbow.source) },
+                        modifier = Modifier.fillMaxWidth().testTag("library-z-${elbow.angleDeg}"),
+                        shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        Text("${words.sizes.number(elbow.angleDeg)}°", fontWeight = FontWeight.Bold)
+                        Text(words.sizes.fitting(elbow), Modifier.weight(1f).padding(horizontal = 8.dp),
+                            style = MaterialTheme.typography.labelMedium)
+                        Text("↗")
+                    }
+                }
+            }
             TextButton({ custom = !custom }, Modifier.testTag("library-custom"), contentPadding = PaddingValues(0.dp)) { Text(words.custom) }
             if (custom) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(outside, { outside = it.take(12) }, Modifier.weight(1f).testTag("library-outside"),
-                    label = { Text(words.outside) }, suffix = { Text("mm") }, singleLine = true,
+                    label = { Text(words.outside) }, suffix = { Text(words.sizes.mm) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = outside.isNotEmpty() && spec == null)
                 OutlinedTextField(wall, { wall = it.take(12) }, Modifier.weight(1f).testTag("library-wall"),
-                    label = { Text(words.wall) }, suffix = { Text("mm") }, singleLine = true,
+                    label = { Text(words.wall) }, suffix = { Text(words.sizes.mm) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), isError = wall.isNotEmpty() && spec == null)
             }
             (spec?.catalogSource ?: initial.source).let { source -> TextButton({ uri.openUri(source) }, contentPadding = PaddingValues(0.dp)) { Text(words.source) } }
@@ -207,11 +222,13 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
 private fun libraryNumber(value: Double) = String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.')
 
 private class LibraryCopy(private val language: AppLanguage) {
+    val sizes = PipeSizeCopy(language)
     private fun t(ru: String, en: String, de: String, pl: String, fr: String, it: String) = when (language) {
         AppLanguage.RUSSIAN -> ru; AppLanguage.ENGLISH -> en; AppLanguage.GERMAN -> de
         AppLanguage.POLISH -> pl; AppLanguage.FRENCH -> fr; AppLanguage.ITALIAN -> it
     }
     val title get() = t("Библиотека труб", "Pipe library", "Rohrbibliothek", "Biblioteka rur", "Bibliothèque de tubes", "Libreria tubi")
+    val elbows get() = t("Отводы для этого размера", "Elbows for this size", "Bögen für diese Grösse", "Kolana do tego rozmiaru", "Coudes pour cette dimension", "Curve per questa misura")
     val back get() = t("Назад", "Back", "Zurück", "Wstecz", "Retour", "Indietro")
     val search get() = t("Система, материал", "System, material", "System, Werkstoff", "System, materiał", "Système, matériau", "Sistema, materiale")
     val noResults get() = t("Ничего не найдено", "No matching systems", "Keine Systeme gefunden", "Brak systemów", "Aucun système trouvé", "Nessun sistema trovato")
@@ -228,8 +245,8 @@ private class LibraryCopy(private val language: AppLanguage) {
         "steel" -> "EN 10220 · ŽP"
         "stainless" -> t("Нержавеющая сталь", "Stainless steel", "Edelstahl", "Stal nierdzewna", "Acier inoxydable", "Acciaio inox")
         "geberit-pe", "silent-db20" -> application(PipeApplication.DRAINAGE)
-        "pe-sole" -> "Sole · GEROtherm"
-        else -> f.variants.joinToString(" / ")
+        "pe-sole" -> application(PipeApplication.BRINE) + " · GEROtherm"
+        else -> f.variants.joinToString(" / ") { sizes.variant(it) }
     }
     fun application(app: PipeApplication?): String = when (app) {
         null -> t("Все", "All", "Alle", "Wszystkie", "Tous", "Tutti")

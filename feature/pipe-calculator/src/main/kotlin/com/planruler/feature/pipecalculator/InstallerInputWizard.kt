@@ -53,7 +53,6 @@ import com.planruler.model.InstallationOffsetPlacement
 import com.planruler.model.InstallationPipeMaterial
 import com.planruler.model.InstallationTaskType
 import com.planruler.model.InstallationVerticalDirection
-import com.planruler.pipecalculator.PIPE_INSTALLATION_SERIES
 
 @Composable
 internal fun InstallerInputWizard(
@@ -113,16 +112,6 @@ internal fun InstallerInputWizard(
             }
 
             Text(t("Труба", "Pipe"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(PIPE_INSTALLATION_SERIES, key = { it.dn }) { pipe ->
-                    FilterChip(
-                        selected = draft.nominalDiameter == pipe.dn,
-                        enabled = draft.taskType != InstallationTaskType.REDUCER || pipe.dn > 15,
-                        onClick = { onDraft(draft.copy(nominalDiameter = pipe.dn)) },
-                        label = { Text("DN${pipe.dn}") },
-                    )
-                }
-            }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(InstallationPipeMaterial.entries) { material ->
                     FilterChip(

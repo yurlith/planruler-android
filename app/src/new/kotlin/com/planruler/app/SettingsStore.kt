@@ -21,7 +21,7 @@ class SettingsStore(context: Context) {
     private val preferences = context.getSharedPreferences("planruler-settings", Context.MODE_PRIVATE)
 
     fun load(): AppSettings = AppSettings(
-        language = enum(KEY_LANGUAGE, AppLanguage.entries.filter { it != AppLanguage.RUSSIAN }, defaultLanguage()),
+        language = enum(KEY_LANGUAGE, AppLanguage.entries, defaultLanguage()),
         theme = enum(KEY_THEME, ThemePreference.entries, ThemePreference.LIGHT),
         dynamicColor = preferences.getBoolean(KEY_DYNAMIC, false),
         touchProfile = enum(KEY_TOUCH, TouchProfile.entries, TouchProfile.FINGER),
@@ -94,7 +94,7 @@ class SettingsStore(context: Context) {
         "de" -> AppLanguage.GERMAN
         "fr" -> AppLanguage.FRENCH
         "it" -> AppLanguage.ITALIAN
-        "ru" -> AppLanguage.ENGLISH
+        "ru" -> AppLanguage.RUSSIAN
         else -> AppLanguage.ENGLISH
     }
 
