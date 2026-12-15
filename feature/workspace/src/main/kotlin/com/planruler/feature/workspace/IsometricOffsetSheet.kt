@@ -1,7 +1,5 @@
 package com.planruler.feature.workspace
 
-import android.graphics.Paint
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,19 +8,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.planruler.designsystem.component.drawPipeContour
-import com.planruler.designsystem.component.drawPipeMouth
 import com.planruler.isometric.IsoAxis
 import com.planruler.model.AppLanguage
 import com.planruler.model.IsoOffsetRequest
@@ -30,9 +20,9 @@ import com.planruler.model.IsoPipeSpec
 import com.planruler.model.SwissPipeLibrary
 import com.planruler.model.ElbowCatalog
 import com.planruler.designsystem.component.OffsetPipeBar
+import com.planruler.designsystem.component.OffsetPipeProfile
 import com.planruler.designsystem.component.PipeSizeCopy
 import com.planruler.pipecalculator.STANDARD_OFFSET_ANGLES
-import kotlin.math.min
 
 /** Draw centreline geometry immediately. Fabrication numbers require a declared fitting. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,7 +59,7 @@ internal fun IsoOffsetSheet(
     val elbow = ElbowCatalog.find(entry, angle)
     val actualZ = if (autoZ) elbow?.zMm?.let(sizes::number).orEmpty() else takeout
     var gap by rememberSaveable { mutableStateOf(start.gap) }
-    var withCuts by rememberSaveable { mutableStateOf(start.takeout != null || start.radius.isNotEmpty()) }
+    var withCuts by rememberSaveable { mutableStateOf(start.takeout != null || start.radius.isNotEmpty() || (initial == null && elbow != null)) }
     var useZ by rememberSaveable { mutableStateOf(start.takeout != null ||
         (start.radius.isEmpty() && family != null && steelRadius == null)) }
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -91,6 +81,7 @@ internal fun IsoOffsetSheet(
             autoZ = true
             val reference = offsetSteelReference(SwissPipeLibrary.spec(next, spec.system))
             radius = if (keepSteelReference && reference != null) sizes.number(reference) else ""
+            if (ElbowCatalog.find(next, angle) != null) withCuts = true
             if (!sameSeries) {
                 gap = "0"
                 useZ = reference == null
@@ -185,7 +176,7 @@ internal fun IsoOffsetSheet(
                         Text(copy.issue(requireNotNull(result.issue), text), style = MaterialTheme.typography.bodyMedium)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (withCuts) text.cut else copy.centres, Modifier.weight(1f),
+                            Text(if (withCuts) sizes.cutLength else copy.centres, Modifier.weight(1f),
                                 style = MaterialTheme.typography.labelLarge)
                             Text(displayLength(if (withCuts) plan.cuts[1] else plan.geometry.travelMm) + " ${sizes.mm}",
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
@@ -226,7 +217,7 @@ internal fun IsoOffsetSheet(
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         mode()
-                        if (availableHeight > 340.dp) OffsetSketch(geometry.plan, towards, Modifier.height(114.dp))
+                        if (availableHeight > 340.dp) OffsetSketch(plan, towards, chosenSpec.outsideDiameterMm, sizes, ::displayLength, Modifier.height(114.dp))
                         summary()
                     }
                 }
@@ -238,7 +229,7 @@ internal fun IsoOffsetSheet(
                         header()
                         changeSize()
                         mode()
-                        if (showSketch) OffsetSketch(geometry.plan, towards, Modifier.height(if (availableHeight < 580.dp) 104.dp else 138.dp))
+                        if (showSketch) OffsetSketch(plan, towards, chosenSpec.outsideDiameterMm, sizes, ::displayLength, Modifier.height(if (availableHeight < 580.dp) 104.dp else 138.dp))
                         inputs()
                         details()
                     }
@@ -296,77 +287,18 @@ private fun OffsetAxisChoice(
 
 /** Offset plane. Its transverse dimension is the true distance T for a rolling offset. */
 @Composable
-private fun OffsetSketch(plan: IsometricOffsetPlan?, towards: IsoAxis, modifier: Modifier) {
-    val label = MaterialTheme.colorScheme.onSurface
-    val accent = MaterialTheme.colorScheme.primary
+private fun OffsetSketch(
+    plan: IsometricOffsetPlan?, towards: IsoAxis, diameter: Double?, sizes: PipeSizeCopy,
+    number: (Double) -> String, modifier: Modifier,
+) {
+    if (plan == null) return
+    val g = plan.geometry
+    val piece = plan.cuts.getOrNull(1)
+    val cut = piece?.let { number(it) + " " + sizes.mm }
     Surface(modifier.fillMaxWidth().testTag("iso-offset-sketch"), shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Canvas(Modifier.fillMaxSize()) {
-            if (plan == null) return@Canvas
-            val g = plan.geometry
-            val h = g.offsetMm
-            val run = g.advanceMm
-            val lead = plan.deltas.first().length
-            val tail = plan.deltas.last().length
-            val span = lead + run + tail
-            val caption = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                textSize = 11.sp.toPx()
-                textAlign = Paint.Align.CENTER
-                color = label.toArgb()
-                isFakeBoldText = true
-            }
-            val pad = 14.dp.toPx()
-            val dimension = caption.textSize + 13.dp.toPx()
-            val scale = min((size.width - 2 * pad - 2 * dimension) / span,
-                (size.height - 2 * dimension - pad) / h).toFloat().coerceAtLeast(0f)
-            val left = (size.width - span.toFloat() * scale) * .5f
-            val down = towards == IsoAxis.DOWN
-            val low = size.height * .5f + h.toFloat() * scale * .5f
-            val high = size.height - low
-            val firstY = if (down) high else low
-            val lastY = if (down) low else high
-            val points = listOf(Offset(left, firstY), Offset(left + lead.toFloat() * scale, firstY),
-                Offset(left + (lead + run).toFloat() * scale, lastY), Offset(size.width - left, lastY))
-            val pipe = Path().apply {
-                moveTo(points.first().x, points.first().y)
-                for (i in 1..2) {
-                    val before = points[i - 1] - points[i]
-                    val after = points[i + 1] - points[i]
-                    val trim = min(min(before.getDistance(), after.getDistance()) * .3f, 15.dp.toPx())
-                    val a = points[i] + before / before.getDistance().coerceAtLeast(1f) * trim
-                    val b = points[i] + after / after.getDistance().coerceAtLeast(1f) * trim
-                    lineTo(a.x, a.y)
-                    quadraticBezierTo(points[i].x, points[i].y, b.x, b.y)
-                }
-                lineTo(points.last().x, points.last().y)
-            }
-            val diameter = 12.dp.toPx()
-            val body = Color(0xFF9CCEFF)
-            drawPipeContour(pipe, diameter, body, points.first(), points.last())
-            drawPipeMouth(points.first(), Offset(-1f, 0f), diameter, body)
-            drawPipeMouth(points.last(), Offset(1f, 0f), diameter, body)
-            val tick = 4.dp.toPx()
-            val stroke = 1.dp.toPx()
-            fun note(value: String, x: Float, y: Float) {
-                drawContext.canvas.nativeCanvas.drawText(value, x, y - (caption.descent() + caption.ascent()) / 2, caption)
-            }
-            val right = points[3].x + pad
-            drawLine(accent, Offset(right, high), Offset(right, low), stroke)
-            listOf(high, low).forEach { y -> drawLine(accent, Offset(right - tick, y), Offset(right + tick, y), stroke) }
-            val baseline = low + 12.dp.toPx()
-            listOf(points[1].x, points[2].x).forEach { x ->
-                drawLine(accent, Offset(x, baseline - tick), Offset(x, baseline + tick), stroke)
-            }
-            drawLine(accent, Offset(points[1].x, baseline), Offset(points[2].x, baseline), stroke)
-            note(if (g.rollDeg > 0.0) "T" else "H", right + caption.textSize * .9f, size.height / 2)
-            note("X", (points[1].x + points[2].x) / 2, baseline + caption.textSize * .85f)
-            if ((points[1].x - points[0].x) > 2 * caption.textSize)
-                note("A", (points[0].x + points[1].x) / 2, firstY - 15.dp.toPx())
-            if ((points[3].x - points[2].x) > 2 * caption.textSize)
-                note("B", (points[2].x + points[3].x) / 2, lastY - 15.dp.toPx())
-            if ((points[2] - points[1]).getDistance() > 2 * caption.textSize)
-                note("L", (points[1].x + points[2].x) / 2 - 16.dp.toPx(), size.height / 2 - 6.dp.toPx())
-        }
+        color = MaterialTheme.colorScheme.surface) {
+        OffsetPipeProfile(Modifier.fillMaxSize(), g.angleDeg, diameter, piece?.div(g.travelMm), cut,
+            if (cut == null) sizes.forCut else "${sizes.cutLength} $cut", down = towards == IsoAxis.DOWN)
     }
 }
 

@@ -146,6 +146,17 @@ data class CalibrationAudit(
     val printRatio: Double? = null,
     val printSizeConfirmed: Boolean? = null,
     val verification: CalibrationVerification? = null,
+    val photoPlane: PhotoPlaneReference? = null,
+)
+
+/** Corners are clockwise in the EXIF-oriented image, in fractions of its width and height. */
+@Serializable
+data class PhotoPlaneReference(
+    val sourceProject: ProjectId,
+    val corners: List<DocPoint>,
+    val widthMm: Double,
+    val heightMm: Double,
+    val heightFromCamera: Boolean,
 )
 
 /** Independent control segment measured after the scale has been set. */

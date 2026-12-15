@@ -89,6 +89,8 @@ fun WorkspaceScreen(
     settings: AppSettings,
     onSettings: (AppSettings) -> Unit,
     onProjectResolved: (ProjectId) -> Unit,
+    onOpenCopy: (ProjectId) -> Unit,
+    verifyNewCopy: Boolean,
     onBack: () -> Unit,
     onExport: (ExportFormat, ExportPageSelection, Int, Int) -> Unit,
     onImportRevision: () -> Unit,
@@ -101,6 +103,8 @@ fun WorkspaceScreen(
     onIsometricVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val text = remember(settings.language) { Wt(settings.language) }
+    val planeWords = remember(settings.language) { PlaneWords(settings.language) }
+    var editingPlane by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val ui by viewModel.ui.collectAsState()
     val engine by viewModel.engineState.collectAsState()
     val dimens = LocalPlanRulerDimens.current
@@ -144,7 +148,14 @@ fun WorkspaceScreen(
         if (settings.haptics) view.performHapticFeedback(constant)
     }
 
-    LaunchedEffect(ui.project?.id) { ui.project?.id?.let(onProjectResolved) }
+    LaunchedEffect(ui.project?.id) {
+        val id = ui.project?.id ?: return@LaunchedEffect
+        if (verifyNewCopy) {
+            calibrationStep = CalibrationStep.VERIFY
+            overlay = WorkspaceOverlay.CALIBRATION
+        }
+        onProjectResolved(id)
+    }
     LaunchedEffect(settings) { viewModel.applySettings(settings) }
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -452,6 +463,7 @@ fun WorkspaceScreen(
                         pageLabel = "${pageIndex + 1} / ${pages.size.coerceAtLeast(1)}",
                         scaleLabel = when {
                             engine.calibration == null -> text.notCalibrated
+                            engine.calibration?.audit?.photoPlane != null && confidence == ScaleConfidence.NEEDS_CHECK -> planeWords.check
                             engine.calibration?.method == Calibration.Method.PRINT_RATIO ->
                                 engine.calibration?.description?.substringBefore(" ").orEmpty()
                             else -> text.calibrated
@@ -941,6 +953,13 @@ fun WorkspaceScreen(
         }
     }
 
+    if (editingPlane && page != null && !vectorPage) {
+        PhotoPlaneDialog(
+            page, ui.document?.captureEvidence, planeWords, text, viewModel,
+            onOpen = { id -> editingPlane = false; onOpenCopy(id) },
+            onDismiss = { editingPlane = false; overlay = WorkspaceOverlay.CALIBRATION },
+        )
+    }
     when (overlay) {
         WorkspaceOverlay.CALIBRATION -> CalibrationSheet(
             step = calibrationStep,
@@ -954,6 +973,17 @@ fun WorkspaceScreen(
             initialUnit = engine.displayUnit,
             calibration = engine.calibration,
             allowRatio = vectorPage,
+            planeTitle = planeWords.title,
+            planeHint = planeWords.hint,
+            checkTitle = planeWords.verify,
+            onPhotoPlane = if (!vectorPage && page != null) {
+                {
+                    calibrationPoints = emptyList()
+                    overlay = null
+                    coach = null
+                    editingPlane = true
+                }
+            } else null,
             text = text,
             onStep = { calibrationStep = it },
             onPickPoints = {

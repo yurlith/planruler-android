@@ -1,12 +1,17 @@
 package com.planruler.app
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Color
 import android.net.Uri
 import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.exifinterface.media.ExifInterface
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.planruler.designsystem.PlanRulerTestTags as Tags
@@ -43,6 +48,164 @@ class AuditStressJourneyTest {
             .putString("language", "ENGLISH").putString("snap_mode", "OFF").commit()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
+    }
+
+    @Test fun tiltedPhotoReadsExifAndRectifiesBothEdgesInAnIndependentProject() = checkPhoto(false)
+
+    @Test fun russianExifEstimateAndIndependentControlSurviveReopening() = checkPhoto(true)
+
+    private fun checkPhoto(estimate: Boolean) {
+        if (estimate) {
+            context.getSharedPreferences("planruler-settings", 0).edit().putString("language", "RUSSIAN").commit()
+        }
+        // Analytic pinhole projection of a 300 × 200 mm sheet tilted by 0.55 radians.
+        val f = 35.0 * 2000 / kotlin.math.hypot(36.0, 24.0)
+        fun project(u: Double, v: Double): Offset {
+            val y = (v - .5) * 200
+            val s = f / (450 - y * kotlin.math.sin(.55))
+            return Offset((800 + (u - .5) * 300 * s).toFloat(), (600 + y * kotlin.math.cos(.55) * s).toFloat())
+        }
+        val corners = listOf(project(.0, .0), project(1.0, .0), project(1.0, 1.0), project(.0, 1.0))
+        val jpg = File(context.filesDir, "audit-tilted-plane.jpg")
+        val image = Bitmap.createBitmap(1600, 1200, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(image)
+        canvas.drawColor(Color.rgb(51, 66, 85))
+        val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        canvas.drawPath(Path().apply {
+            moveTo(corners.first().x, corners.first().y)
+            corners.drop(1).forEach { lineTo(it.x, it.y) }
+            close()
+        }, ink)
+        fun line(p: Offset, q: Offset) = canvas.drawLine(p.x, p.y, q.x, q.y, ink)
+        ink.color = Color.rgb(207, 218, 230)
+        ink.strokeWidth = 2f
+        for (i in 1..19) {
+            line(project(i / 20.0, 0.0), project(i / 20.0, 1.0))
+            line(project(0.0, i / 20.0), project(1.0, i / 20.0))
+        }
+        ink.color = Color.rgb(35, 58, 86)
+        ink.strokeWidth = 9f
+        for (k in listOf(.25, .75)) {
+            line(project(.25, k), project(.75, k))
+            line(project(k, .25), project(k, .75))
+        }
+        line(project(.5, .25), project(.5, .52))
+        line(project(.5, .65), project(.5, .75))
+        ink.color = Color.RED
+        for (x in listOf(.25, .75)) for (y in listOf(.25, .75)) {
+            val point = project(x, y)
+            canvas.drawCircle(point.x, point.y, 13f, ink)
+        }
+        jpg.outputStream().use { image.compress(Bitmap.CompressFormat.JPEG, 98, it) }
+        image.recycle()
+        ExifInterface(jpg).apply {
+            setAttribute(ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM, "35")
+            setAttribute(ExifInterface.TAG_SUBJECT_DISTANCE, "20/1") // deliberately wrong, must not set scale
+            saveAttributes()
+        }
+        val original = photoProject(1).copy(
+            name = "Plane 300 × 200", documentUri = Uri.fromFile(jpg).toString(), mimeType = "image/jpeg",
+            pages = listOf(PageMetadata(0, 1600.0, 1200.0, PageMetadata.CoordinateUnit.IMAGE_PIXEL)),
+        )
+        open(original)
+        compose.onNodeWithTag(Tags.IndicatorScale).performClick()
+        compose.onNodeWithText(if (estimate) "Выровнять фото" else "Straighten photo").performClick()
+        compose.onNodeWithTag("plane-create").assertIsNotEnabled()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("plane-sheet").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("plane-full").performClick()
+        val inset = 15 * context.resources.displayMetrics.density
+        val picker = compose.onNodeWithTag("plane-corners")
+        corners.forEachIndexed { i, target ->
+            picker.performTouchInput {
+                val zoom = minOf((width - 2 * inset) / 1600f, (height - 2 * inset) / 1200f)
+                val offset = center + Offset(.5f, .5f) - Offset(800f, 600f) * zoom
+                val start = Offset(if (i == 0 || i == 3) 0f else 1600f, if (i < 2) 0f else 1200f)
+                swipe(offset + start * zoom, offset + target * zoom, durationMillis = 320)
+            }
+        }
+        compose.onNodeWithTag("plane-width").performTextReplacement("300")
+        compose.onNodeWithTag("plane-ratio").performTextReplacement("50")
+        compose.onNodeWithTag("plane-ratio").performImeAction()
+        compose.onNodeWithTag("plane-estimate").performScrollTo().performClick()
+        compose.onNodeWithTag("plane-create").assertIsEnabled().assertIsDisplayed()
+        if (!estimate) shot("plane-exif.png")
+        compose.onNodeWithTag("plane-sheet").performClick()
+        compose.onNodeWithTag("plane-create").assertIsEnabled()
+        if (estimate) {
+            shot("plane-ru.png")
+        } else {
+            compose.onNodeWithTag("plane-estimate").performClick()
+            compose.onNodeWithTag("plane-height").performTextReplacement("200")
+            compose.onNodeWithTag("plane-height").performImeAction()
+        }
+        compose.onNodeWithTag("plane-create").assertIsDisplayed().performTouchInput { click() }
+        val skip = if (estimate) "Пропустить проверку" else "Skip check"
+        compose.waitUntil(20_000) { compose.onAllNodesWithText(skip).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(skip).performScrollTo().performClick()
+        awaitCanvas()
+        val copy = runBlocking { (repository.list() as ProjectResult.Ok).value }.single {
+            it.calibration?.audit?.photoPlane?.sourceProject == original.id
+        }
+        assertTrue(copy.measurements.isEmpty())
+        assertEquals(original.measurements, stored(original.id).measurements)
+        assertEquals(original.documentUri, stored(original.id).documentUri)
+        assertEquals(original.calibration, stored(original.id).calibration)
+        val calibration = requireNotNull(copy.calibration)
+        assertEquals(estimate, calibration.audit?.photoPlane?.heightFromCamera)
+        assertEquals(200.0, requireNotNull(calibration.audit?.photoPlane).heightMm, .5)
+        val corrected = BitmapFactory.decodeFile(Uri.parse(copy.documentUri).path)
+        val n = IntArray(4)
+        val xs = DoubleArray(4)
+        val ys = DoubleArray(4)
+        val pixels = IntArray(corrected.width)
+        for (y in 0 until corrected.height) {
+            corrected.getPixels(pixels, 0, corrected.width, 0, y, corrected.width, 1)
+            for (x in pixels.indices) {
+                if (Color.red(pixels[x]) < 192 || Color.green(pixels[x]) > 80) continue
+                val quadrant = (if (x < corrected.width / 2) 0 else 1) + (if (y < corrected.height / 2) 0 else 2)
+                n[quadrant]++
+                xs[quadrant] += x + .5
+                ys[quadrant] += y + .5
+            }
+        }
+        corrected.recycle()
+        val scale = calibration.metersPerDocumentUnit
+        fun distance(i: Int, j: Int) = scale * kotlin.math.hypot(
+            xs[i] / n[i] - xs[j] / n[j], ys[i] / n[i] - ys[j] / n[j],
+        )
+        record("plane_exif=$estimate far_m=${distance(0, 1)} near_m=${distance(2, 3)} vertical_m=${distance(0, 2)}")
+        assertEquals(7.5, distance(0, 1), .04)
+        assertEquals(7.5, distance(2, 3), .04)
+        assertEquals(5.0, distance(0, 2), .03)
+        assertEquals(5.0, distance(1, 3), .03)
+        compose.activityRule.scenario.recreate()
+        awaitCanvas()
+        assertEquals(calibration, stored(copy.id).calibration)
+        val gotIt = if (estimate) "Понятно" else "Got it"
+        if (compose.onAllNodesWithText(gotIt).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithText(gotIt).performClick()
+        }
+        compose.onNodeWithTag(Tags.IndicatorScale).assertTextContains(if (estimate) "Проверить" else "Check scale", substring = true)
+        shot(if (estimate) "plane-ru-result.png" else "plane-straightened.png")
+        compose.onNodeWithTag(Tags.IndicatorScale).performClick()
+        if (estimate) {
+            compose.onNodeWithText("Проверить по другому размеру").performClick()
+            compose.onNodeWithText("Выбрать контрольный отрезок").performClick()
+            // Fit-to-screen gives a 92% page width with this landscape sheet on a portrait phone.
+            tap(.27f, .50f); tap(.73f, .50f)
+            compose.onNodeWithText("Ожидаемая длина").performTextReplacement("7,5")
+            compose.onNodeWithTag(Tags.CalibrationVerify).performScrollTo().performClick()
+            compose.waitUntil(10_000) { stored(copy.id).calibration?.audit?.verification != null }
+            val verified = requireNotNull(stored(copy.id).calibration?.audit)
+            assertTrue(verified.verification!!.relativeError < .01)
+            assertTrue(verified.photoPlane!!.heightFromCamera)
+            compose.activityRule.scenario.recreate()
+            awaitCanvas()
+            compose.onNodeWithTag(Tags.IndicatorScale).assertTextContains("Калибровано", substring = true)
+        } else {
+            compose.onNodeWithText("Check another distance").assertIsDisplayed()
+            device.pressBack()
+        }
     }
 
     @Test fun photoReferenceProducesFourMetresForHalfAnEightMetreReference() {

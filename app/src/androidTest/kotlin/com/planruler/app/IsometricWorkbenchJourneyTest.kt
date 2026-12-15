@@ -81,7 +81,7 @@ class IsometricWorkbenchJourneyTest {
         assertTrue(sheet()!!.nodes.any { kotlin.math.abs(it.position.x - 2500.0) < 1e-6 && it.position.z == 1200.0 })
     }
 
-    @Test fun offsetOnFlowFitNeedsNoAssumedFittingForGeometry() {
+    @Test fun offsetOnFlowFitShowsVerifiedCutAndCanSwitchBackToGeometry() {
         compose.onNodeWithTag("iso-pipe-settings").performClick()
         compose.onNodeWithTag("library-family-flowfit").performClick()
         compose.onNodeWithTag("library-size-32-2.8").performClick()
@@ -90,11 +90,10 @@ class IsometricWorkbenchJourneyTest {
         shot("flowfit-elbows.png")
         compose.onNodeWithTag("library-use").performClick()
         compose.onNodeWithText("Offset", useUnmergedTree = true).performClick()
-        compose.onNodeWithTag("iso-offset-travel").assertIsDisplayed().assertTextContains("707.1", substring = true)
+        compose.onNodeWithTag("iso-offset-cut").assertIsDisplayed().assertTextContains("661.1", substring = true)
         compose.onNodeWithTag("iso-offset-add").assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithTag("iso-offset-cut").assertDoesNotExist()
-        shot("offset-flowfit-geometry.png")
-        compose.onNodeWithTag("iso-offset-cuts").performClick()
+        compose.onNodeWithTag("iso-offset-travel").assertDoesNotExist()
+        shot("offset-flowfit-cut.png")
         compose.onNodeWithTag("iso-offset-steel").assertDoesNotExist()
         compose.onNodeWithTag("iso-offset-z").assertTextContains("23")
         compose.onNodeWithTag("iso-offset-cut").assertTextContains("661.1", substring = true)

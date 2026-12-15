@@ -143,6 +143,9 @@ class PipeSizeCopy(private val language: AppLanguage) {
     }
     val system get() = t("Система труб", "Rohrsystem", "System rur", "Pipe system", "Système", "Sistema")
     val mm get() = if (language == AppLanguage.RUSSIAN) "мм" else "mm"
+    val cutLength get() = t("Отрезать трубу", "Rohr ablängen", "Przytnij rurę", "Cut pipe to length", "Tube à couper", "Taglia il tubo")
+    val forCut get() = t("Указать отвод для реза", "Bogen für Zuschnitt", "Dobierz kolano", "Set elbow for cut", "Choisir le coude", "Scegli la curva")
+    val jointGap get() = t("зазор", "Spalt", "luz", "gap", "jeu", "gioco")
     val massPerMetre get() = if (language == AppLanguage.RUSSIAN) "кг/м" else "kg/m"
     val type11 get() = t("Тип 11", "Typ 11", "Typ 11", "Type 11", "Type 11", "Tipo 11")
     val diameter get() = t("Диаметр", "Durchmesser", "Średnica", "Diameter", "Diamètre", "Diametro")
