@@ -35,8 +35,8 @@ android {
         applicationId = "com.planruler.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11200
-        versionName = "1.12.0"
+        versionCode = 11201
+        versionName = "1.12.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {

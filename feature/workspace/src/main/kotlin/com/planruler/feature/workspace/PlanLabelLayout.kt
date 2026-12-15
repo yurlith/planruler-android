@@ -1,6 +1,8 @@
 package com.planruler.feature.workspace
 
 import com.planruler.model.MeasurementType
+import com.planruler.model.ScreenPoint
+import com.planruler.model.ViewportTransform
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -11,6 +13,36 @@ import kotlin.math.min
 internal data class LabelPoint(val x: Float, val y: Float)
 
 internal enum class PlanLabelKind { VALUE, SEGMENT, RISE }
+
+/** Reproject the last complete layout while the user moves a busy plan. Always start
+ * from the original boxes so rounding and clipping never accumulate between events. */
+internal class PlanLabelFrame(
+    private val source: ViewportTransform,
+    private val labels: List<PlacedPlanLabel>,
+) {
+    fun project(target: ViewportTransform): List<PlacedPlanLabel>? {
+        if (target.viewportWidth != source.viewportWidth || target.viewportHeight != source.viewportHeight) return null
+        val origin = target.documentToScreen(source.screenToDocument(ScreenPoint(0.0, 0.0)))
+        val scale = (target.documentToScreen(source.screenToDocument(ScreenPoint(1.0, 0.0))).x - origin.x).toFloat()
+        // Refresh the snapshot on large changes so newly exposed areas get their labels.
+        if (scale !in 0.67f..1.5f || abs(origin.x) > target.viewportWidth / 2 ||
+            abs(origin.y) > target.viewportHeight / 2) return null
+        fun x(value: Float) = origin.x.toFloat() + value * scale
+        fun y(value: Float) = origin.y.toFloat() + value * scale
+        return labels.mapNotNull { label ->
+            val left = x(label.left)
+            val top = y(label.top)
+            if (left < 0 || top < 0 || x(label.right) > target.viewportWidth || y(label.bottom) > target.viewportHeight) {
+                return@mapNotNull null
+            }
+            label.copy(
+                left = left, top = top, width = label.width * scale, height = label.height * scale,
+                textPx = label.textPx * scale,
+                leaderFrom = label.leaderFrom?.let { LabelPoint(x(it.x), y(it.y)) },
+            )
+        }
+    }
+}
 
 /** What one measurement wants written on the plan, already in screen space. */
 internal data class LabelGeometry(
