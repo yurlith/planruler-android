@@ -171,7 +171,7 @@ internal fun PhotoPlaneDialog(
                     )
                     Button(
                         onClick = {
-                            if (busy || !valid || plane == null || width == null || height == null || ratio == null) return@Button
+                            if (busy || !valid) return@Button
                             busy = true
                             error = false
                             scope.launch {

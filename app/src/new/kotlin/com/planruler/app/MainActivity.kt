@@ -91,8 +91,10 @@ private fun PlanRulerRoot(
     var projectId by remember { mutableStateOf(preferences.getString("project_id", null)) }
     var importUri by remember { mutableStateOf(preferences.getString("import_uri", null)) }
     var importMime by remember { mutableStateOf(preferences.getString("import_mime", null)) }
-    var workspaceKey by remember { mutableStateOf(projectId ?: importUri) }
-    var newPhotoId by remember { mutableStateOf<String?>(null) }
+    // A new drawing starts with a URI and resolves its project ID asynchronously.
+    // Retain the original composition key so recreation can restore the open offset form.
+    var workspaceKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(projectId ?: importUri) }
+    var newPhotoId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var openIsometricInitially by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(preferences.getBoolean("isometric_open", false) && (projectId != null || importUri != null))
     }
