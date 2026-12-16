@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import com.planruler.designsystem.theme.LocalPlanRulerDimens
 import com.planruler.isometric.IsoRole
 import com.planruler.isometric.IsoGrid
+import com.planruler.isometric.GridSpec
 import com.planruler.isometric.IsoLabeler
 import com.planruler.isometric.IsoProjection
 import com.planruler.isometric.IsoScene
@@ -117,6 +118,9 @@ internal fun isoFitViewport(sheet: IsometricSheet, size: IntSize): ViewportState
 @Composable
 internal fun IsometricCanvas(
     sheet: IsometricSheet,
+    grid: GridSpec,
+    panOnly: Boolean,
+    showAxes: Boolean,
     viewport: ViewportState,
     selection: IsoSelection,
     preview: RunPlan?,
@@ -128,6 +132,8 @@ internal fun IsometricCanvas(
     description: String,
     onSize: (IntSize) -> Unit,
     onViewport: (ViewportState) -> Unit,
+    onNavigationEnd: (ViewportState) -> Unit,
+    canLongPress: (P2) -> Boolean,
     onTap: (P2, Boolean) -> Unit,
     onLongPress: (P2) -> Unit,
     onDragStart: (P2) -> Boolean,
@@ -151,6 +157,7 @@ internal fun IsometricCanvas(
     val dragEnd by rememberUpdatedState(onDragEnd)
     val dragCancel by rememberUpdatedState(onDragCancel)
     val viewportChanged by rememberUpdatedState(onViewport)
+    val saveView by rememberUpdatedState(onNavigationEnd)
 
     fun live() = isoTransform(size.width.toDouble(), size.height.toDouble(), gestureViewport.value)
 
@@ -182,9 +189,11 @@ internal fun IsometricCanvas(
             .semantics { contentDescription = description }
             .onSizeChanged { size = it; onSize(it) }
             .canvasGestures(
-                key = sheet.id,
+                key = sheet.id to panOnly,
                 dragSlopPx = with(density) { dimens.dragSlop.toPx() },
                 longPressMs = 480L,
+                canLongPress = { !panOnly && canLongPress(live().toDrawing(it)) },
+                onNavigationEnd = { saveView(gestureViewport.value) },
                 doubleTapMs = dimens.doubleTapWindowMs,
                 onTap = { offset, double ->
                     val point = live().toDrawing(offset)
@@ -226,7 +235,26 @@ internal fun IsometricCanvas(
     ) {
         drawRect(PAPER)
         val transform = isoTransform(this.size.width.toDouble(), this.size.height.toDouble(), viewport)
-        drawGrid(sheet, transform, zoom)
+        val axes = IsoProjection.of(sheet.projection)
+        val anchor = chainStart ?: preview?.start
+        val floor = if (sheet.projection == com.planruler.model.IsoProjectionStyle.ISOMETRIC)
+            axes.ez * sheet.workingLevelMm else P2.ZERO
+        val shifted = anchor?.let { axes.project(it) - floor } ?: P2.ZERO
+        val phase = if (sheet.gridStyle == IsoGridStyle.ISOMETRIC)
+            floor + shifted - IsoGrid.nearestNode(axes, shifted, grid.minorStepMm) else P2.ZERO
+        drawGrid(sheet, transform, grid, phase)
+        if (showAxes && !panOnly && anchor != null) {
+            val origin = transform.toScreen(axes.project(anchor))
+            val reach = max(size.width, size.height) * 1.5f
+            val dashed = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
+            listOf(axes.ex, axes.ey, axes.ez).forEach { line ->
+                val dir = Offset(line.x.toFloat(), -line.y.toFloat())
+                val active = preview?.direction?.screen?.let { kotlin.math.abs(it.cross(line)) < 1e-6 } == true
+                val color = if (active) Color(0xC800855E) else Color(0x852161BC)
+                drawLine(color, origin - dir * reach, origin + dir * reach,
+                    if (active) 1.6.dp.toPx() else 1.dp.toPx(), pathEffect = dashed)
+            }
+        }
         drawPipeBodies(movingSheet ?: sheet, transform, selection, zoom)
         preview?.let { plan ->
             val projection = IsoProjection.of(sheet.projection)
@@ -310,7 +338,7 @@ private val PAPER = Color(0xFFFFFFFF)
 private val GRID_MINOR = Color(0xFFD9E7FF)
 private val GRID_MAJOR = Color(0xFFB5D0FF)
 
-private fun DrawScope.drawGrid(sheet: IsometricSheet, transform: ViewportTransform, zoom: Double) {
+private fun DrawScope.drawGrid(sheet: IsometricSheet, transform: ViewportTransform, spec: GridSpec, phase: P2) {
     if (sheet.gridStyle == IsoGridStyle.NONE) return
     val projection = IsoProjection.of(sheet.projection)
     val corners = listOf(
@@ -319,15 +347,14 @@ private fun DrawScope.drawGrid(sheet: IsometricSheet, transform: ViewportTransfo
         transform.toDrawing(Offset(0f, size.height)),
         transform.toDrawing(Offset(size.width, size.height)),
     )
-    val bounds = Rect2.around(corners) ?: return
-    val spec = IsoGrid.spec(sheet.gridStepMm, zoom, minSpacingPx = 10.dp.toPx().toDouble())
+    val bounds = Rect2.around(corners.map { it - phase }) ?: return
     val lines = if (sheet.gridStyle == IsoGridStyle.SQUARE) IsoGrid.squareLines(bounds, spec)
         else IsoGrid.lines(projection, bounds, spec)
     lines.forEach { line ->
         drawLine(
             if (line.major) GRID_MAJOR else GRID_MINOR,
-            transform.toScreen(line.start),
-            transform.toScreen(line.end),
+            transform.toScreen(line.start + phase),
+            transform.toScreen(line.end + phase),
             strokeWidth = if (line.major) 0.8.dp.toPx() else 0.45.dp.toPx(),
         )
     }

@@ -106,10 +106,12 @@ fun Modifier.canvasGestures(
     onDragCancel: () -> Unit,
     onTransform: (Offset, Offset, Float) -> Unit,
     onPan: (Offset) -> Unit,
+    canLongPress: (Offset) -> Boolean = { true },
     onNavigationEnd: () -> Unit = {},
 ): Modifier {
     val liveTap by rememberUpdatedState(onTap)
     val liveLongPress by rememberUpdatedState(onLongPress)
+    val acceptsHold by rememberUpdatedState(canLongPress)
     val liveDragStart by rememberUpdatedState(onDragStart)
     val liveDrag by rememberUpdatedState(onDrag)
     val liveDragEnd by rememberUpdatedState(onDragEnd)
@@ -127,7 +129,9 @@ fun Modifier.canvasGestures(
         var transformStart: PointerEvent? = null
         var slopExceeded = false
 
-        val resolved = withTimeoutOrNull(longPressMs) {
+        // A careful pen placement can stay still before a stroke. Only start the
+        // long-press timer when the contact point actually has a hold action.
+        val resolved = withTimeoutOrNull(if (acceptsHold(down.position)) longPressMs else Long.MAX_VALUE) {
             var done = false
             while (!done) {
                 val event = awaitPointerEvent()

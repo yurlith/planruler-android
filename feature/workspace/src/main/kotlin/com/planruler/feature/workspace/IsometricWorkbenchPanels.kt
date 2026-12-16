@@ -127,8 +127,15 @@ internal class IsoWorkbenchText(private val language: AppLanguage) {
     val snap get() = t("Шаг", "Snap", "Schritt", "Krok", "Pas", "Passo")
     val parts get() = t("Детали", "Parts", "Teile", "Części", "Pièces", "Pezzi")
     val pan get() = t("Переместить поле", "Pan paper", "Raster verschieben", "Przesuń siatkę", "Déplacer la grille", "Sposta la griglia")
+    val move get() = t("Сдвиг", "Pan", "Schieben", "Przesuń", "Déplacer", "Sposta")
+    val panHint get() = t("Тяните эскиз одним пальцем. Снова нажмите «Сдвиг» для выхода.",
+        "Drag anywhere to pan. Tap Pan again to exit.", "Zum Verschieben ziehen. Zum Beenden erneut Schieben antippen.",
+        "Przeciągnij szkic. Ponownie dotknij Przesuń, aby zakończyć.", "Faites glisser le dessin. Touchez Déplacer pour quitter.",
+        "Trascina lo schema. Tocca di nuovo Sposta per uscire.")
+    val newPipe get() = t("Новая труба", "New pipe", "Neues Rohr", "Nowa rura", "Nouveau tube", "Nuovo tubo")
+    val axes get() = t("По осям", "Axes", "Achsen", "Po osiach", "Axes", "Assi")
     val drawHint get() = t("Ведите пальцем — рисовать. Нажмите трубу — изменить.", "Drag to draw. Tap a pipe to edit.", "Ziehen: zeichnen. Rohr antippen: bearbeiten.", "Przeciągnij, by rysować. Dotknij rury, by edytować.", "Glissez pour tracer. Touchez un tube pour modifier.", "Trascina per disegnare. Tocca un tubo per modificarlo.")
-    val startHint get() = t("Нажмите на поле: начало новой трассы", "Tap the paper to place the new start", "Raster antippen: neue Leitung beginnen", "Dotknij siatki, by wybrać początek", "Touchez la grille pour placer le départ", "Tocca la griglia per scegliere l’inizio")
+    val startHint get() = t("Коснитесь начала или сразу проведите новую трубу", "Tap a new start or drag to draw a separate pipe", "Start antippen oder neues Rohr ziehen", "Dotknij początku lub przeciągnij nową rurę", "Touchez le départ ou tracez un nouveau tube", "Tocca il punto di partenza o traccia un nuovo tubo")
     val selectHint get() = t("Нажмите трубу: длина, продолжение, удаление", "Tap a pipe: length, continue, delete", "Rohr antippen: Länge, Fortsetzen, Löschen", "Dotknij rury: długość, kontynuuj, usuń", "Touchez un tube : longueur, continuer, supprimer", "Tocca un tubo: lunghezza, continua, elimina")
     val crossNoJoin get() = t("Пересечь без соединения", "Cross without joining", "Kreuzen ohne Verbinden", "Krzyżuj bez łączenia", "Croiser sans raccorder", "Incrocia senza collegare")
     val actions get() = t("Действия", "Actions", "Aktionen", "Działania", "Actions", "Azioni")

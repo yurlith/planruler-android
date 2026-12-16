@@ -51,6 +51,171 @@ class IsometricInteractionResearchTest {
         canvas.assertIsDisplayed()
     }
 
+    @Test fun slowStartAndTwoFingerPanKeepTheActiveEndOnTheSameGrid() {
+        context.getSharedPreferences("planruler-settings", 0).edit().putString("language", "RUSSIAN").commit()
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("iso-new-run").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("+ Новая труба").assertIsDisplayed()
+        compose.onNodeWithText("Сдвиг").assertIsDisplayed()
+        canvas.performTouchInput {
+            down(center)
+            advanceEventTime(750)
+            moveTo(center + Offset(width * .26f, -width * .15f), delayMillis = 130)
+            up()
+        }
+        val first = awaitCount(1)
+        val tip = first.nodes.single { it.id == first.pipes.single().to }.position
+        assertTrue(tip.x > 0 && tip.y == 0.0 && tip.z == 0.0)
+        val view = requireNotNull(first.viewport)
+        canvas.performTouchInput {
+            val endpoint = center + Offset(
+                ((tip.x * sqrt(3.0) / 2 - view.centerX) * view.zoom).toFloat(),
+                ((-tip.x / 2 - view.centerY) * view.zoom).toFloat(),
+            )
+            down(endpoint)
+            advanceEventTime(770)
+            moveTo(endpoint - Offset(3f, width * .17f), delayMillis = 170)
+            up()
+        }
+        val second = awaitCount(2)
+        val end = second.nodes.single { it.id == second.pipes.last().to }.position
+        assertEquals(tip.x, end.x, .00001)
+        assertEquals(tip.y, end.y, .00001)
+        assertTrue(end.z > 0)
+        shot("ru-axes.png")
+        val previous = requireNotNull(second.viewport)
+        canvas.performTouchInput {
+            val dx = Offset(-150f, 100f)
+            val a = center - Offset(width * .12f, 0f)
+            val b = center + Offset(width * .12f, 0f)
+            down(0, a); down(1, b)
+            for (i in 1..10) {
+                updatePointerTo(0, a + dx * (i / 10f))
+                updatePointerTo(1, b + dx * (i / 10f))
+                move(30)
+            }
+            up(0); up(1)
+        }
+        compose.waitUntil(10_000) { saved()?.viewport?.let { abs(previous.centerX - it.centerX) * it.zoom > 100 } == true }
+        val after = saved()!!
+        assertEquals(second.nodes, after.nodes)
+        assertEquals(second.pipes, after.pipes)
+        assertEquals(previous.zoom, after.viewport!!.zoom, .0001)
+        compose.onNodeWithTag("iso-pan").performClick()
+        shot("ru-pan.png")
+        compose.onNodeWithTag("iso-new-run").performClick()
+        compose.onNodeWithTag("iso-pan").assertIsNotSelected()
+        compose.onNodeWithTag("iso-add-run").assertIsNotEnabled()
+        shot("ru-new.png")
+        canvas.performTouchInput {
+            val start = Offset(.19f * width, .57f * height)
+            swipe(start, start + Offset(.39f * width, .225f * width), 500)
+        }
+        val third = awaitCount(3)
+        assertEquals(5, third.nodes.size)
+        assertTrue(second.nodes.none { it.id == third.pipes.last().from })
+        val p = third.nodes.single { it.id == third.pipes.last().from }.position
+        val q = third.nodes.single { it.id == third.pipes.last().to }.position
+        assertEquals(p.x, q.x, .001)
+        assertEquals(p.z, q.z, .001)
+        compose.onNodeWithTag("iso-run-length").assertTextContains(abs(q.y - p.y).toInt().toString())
+        compose.onNodeWithTag("iso-new-run").assertIsNotSelected()
+        compose.onNodeWithTag("iso-finish-run").assertIsDisplayed()
+        compose.onNodeWithTag("iso-add-run").assertIsEnabled()
+        compose.onNodeWithTag("iso-fit").performClick()
+        compose.waitUntil(10_000) { saved()?.viewport != after.viewport }
+        shot("ru-two-pipes.png")
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("isometric-canvas").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(third.nodes, saved()!!.nodes)
+        assertEquals(third.pipes, saved()!!.pipes)
+        shot("ru-reopened.png")
+    }
+
+    @Test fun nearlyHorizontalStrokeUsesAnAxisAndOffsetDirectionsRequireOptIn() {
+        compose.onNodeWithTag("iso-snap-axes").assertIsSelected()
+        compose.onNodeWithTag("iso-snap-offsets").assertIsNotSelected()
+        canvas.performTouchInput {
+            swipe(center, center + Offset(width * .26f, -width * .015f), 450)
+        }
+        val first = awaitCount(1)
+        val point = first.nodes.single { it.id == first.pipes.single().to }.position
+        assertTrue(point.x > 0 && point.y == 0.0 && point.z == 0.0)
+        shot("axes-default.png")
+        compose.onNodeWithTag("iso-new-run").performTouchInput { click() }
+        compose.onNodeWithTag("iso-snap-offsets").performTouchInput { click() }
+        compose.onNodeWithTag("iso-snap-offsets").assertIsSelected()
+        canvas.performTouchInput {
+            swipe(Offset(.16f * width, .76f * height), Offset(.59f * width, .76f * height), 450)
+        }
+        val second = awaitCount(2)
+        val a = second.nodes.single { it.id == second.pipes.last().from }.position
+        val b = second.nodes.single { it.id == second.pipes.last().to }.position
+        assertEquals(abs(b.x - a.x), abs(b.y - a.y), .01)
+        assertTrue(abs(b.y - a.y) > 100)
+        compose.onNodeWithTag("iso-snap-axes").performClick().assertIsSelected()
+    }
+
+    @Test fun startNewPipeOnThePreviousLineWithoutMakingATeeOrSelectingIt() {
+        val first = add(1)
+        compose.onNodeWithTag("iso-finish-run").performClick()
+        fitDrawing(first)
+        canvas.performTouchInput { click(center) }
+        compose.onNodeWithTag("iso-edit-length").assertIsDisplayed()
+        compose.onNodeWithTag("iso-new-run").assertIsDisplayed().performTouchInput { click() }
+        compose.onNodeWithTag("iso-add-run").assertIsNotEnabled()
+        val latest = fitDrawing(first)
+        tapModel(IsoPoint(500.0, .0, .0), latest)
+        compose.onNodeWithTag("iso-direction-UP").performClick()
+        compose.onNodeWithTag("iso-run-length").performTextReplacement("323")
+        compose.onNodeWithTag("iso-run-length").performImeAction()
+        val second = add(2)
+        assertEquals(first.pipes.single(), second.pipes.first())
+        assertEquals(4, second.nodes.size)
+        val a = second.nodes.single { it.id == second.pipes.last().from }.position
+        val b = second.nodes.single { it.id == second.pipes.last().to }.position
+        assertEquals(IsoPoint(500.0, 0.0, 0.0), a)
+        assertEquals(IsoPoint(500.0, 0.0, 323.0), b)
+        shot("axes-independent.png")
+    }
+
+    @Test fun handMovesWholeSketchEvenWhenPressedOnAnElbowAndNeverMovesTheModel() {
+        val pipe = add(1).pipes.single()
+        compose.onNodeWithTag("iso-direction-UP").performClick()
+        val before = add(2)
+        val view = fitDrawing(before)
+        val elbow = before.nodes.single { it.id == pipe.to }.position
+        compose.onNodeWithTag("iso-pan").performTouchInput { click() }
+        compose.onNodeWithTag("iso-pan").assertIsSelected()
+        compose.onNodeWithTag("iso-add-run").assertIsNotEnabled()
+        val shift = Offset(-159f, -107f)
+        canvas.performTouchInput {
+            val origin = center + Offset(
+                (((elbow.x - elbow.y) * sqrt(3.0) / 2 - view.centerX) * view.zoom).toFloat(),
+                ((-(elbow.x + elbow.y) / 2 - elbow.z - view.centerY) * view.zoom).toFloat(),
+            )
+            down(origin)
+            advanceEventTime(650)
+            for (i in 1..12) moveTo(origin + shift * (i / 12f), delayMillis = 28)
+            up()
+        }
+        compose.waitUntil(10_000) {
+            saved()?.viewport?.let { abs(it.centerX - view.centerX) * view.zoom > 80 } == true
+        }
+        val after = saved()!!
+        val moved = requireNotNull(after.viewport)
+        assertEquals(shift.x.toDouble(), (view.centerX - moved.centerX) * view.zoom, 2.0)
+        assertEquals(shift.y.toDouble(), (view.centerY - moved.centerY) * view.zoom, 2.0)
+        assertEquals(view.zoom, moved.zoom, .000001)
+        assertEquals(before.nodes, after.nodes)
+        assertEquals(before.pipes, after.pipes)
+        shot("axes-pan.png")
+        compose.onNodeWithTag("iso-pan").performClick()
+        compose.onNodeWithTag("iso-direction-NORTH").performClick()
+        val three = add(3)
+        assertEquals(before.pipes.last().to, three.pipes.last().from)
+    }
+
     @Test fun panToolPreservesTheChosenStartAndTypedPreviewCommitsOnce() {
         add(1)
         val before = add(2)

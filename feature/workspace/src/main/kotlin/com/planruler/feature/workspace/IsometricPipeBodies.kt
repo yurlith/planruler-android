@@ -40,10 +40,23 @@ internal fun DrawScope.drawPipeBodies(sheet: IsometricSheet, transform: com.plan
         if (ua.x * ub.x + ua.y * ub.y < -.98f) {
             collars += Triple(p, ub, width(incident[0])); return@forEach
         }
-        val trim = min(min(la, lb) * .28f, width(incident[0]) * 1.65f)
-        val start = p + ua * trim; val end = p + ub * trim
-        trims[incident[0].id to node.id] = start; trims[incident[1].id to node.id] = end
-        val path = Path().apply { moveTo(start.x, start.y); quadraticBezierTo(p.x, p.y, end.x, end.y) }
+        // The model angle and the angle seen on the paper differ (a right angle can
+        // project to 60° or 120°). Project a circular fillet with tangent cubic handles.
+        val first = network.directionFrom(incident[0], node.id) ?: return@forEach
+        val second = network.directionFrom(incident[1], node.id) ?: return@forEach
+        val scaleA = projection.project(first).length.toFloat().coerceAtLeast(.001f)
+        val scaleB = projection.project(second).length.toFloat().coerceAtLeast(.001f)
+        val trim = min(min(la / scaleA, lb / scaleB) * .28f, width(incident[0]) * 1.65f)
+        val start = p + ua * (trim * scaleA)
+        val end = p + ub * (trim * scaleB)
+        trims[incident[0].id to node.id] = start
+        trims[incident[1].id to node.id] = end
+        val turn = kotlin.math.acos((-first.dot(second)).coerceIn(-1.0, 1.0))
+        val fraction = if (turn < 1e-6) 2f / 3 else
+            (4.0 / 3 * kotlin.math.tan(turn / 4) / kotlin.math.tan(turn / 2)).toFloat()
+        val h1 = start + (p - start) * fraction
+        val h2 = end + (p - end) * fraction
+        val path = Path().apply { moveTo(start.x, start.y); cubicTo(h1.x, h1.y, h2.x, h2.y, end.x, end.y) }
         bodies += Body(path, start, end, width(incident[0]), color(incident[0]), incident.any { it.id in selection.pipeIds })
         collars += Triple(start, ua, width(incident[0])); collars += Triple(end, ub, width(incident[1]))
     }

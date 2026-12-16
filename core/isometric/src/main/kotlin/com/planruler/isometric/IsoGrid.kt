@@ -124,7 +124,11 @@ object IsoGrid {
             IsoPlane.HORIZONTAL -> Vec3(0.0, 0.0, levelMm)
             IsoPlane.FRONT, IsoPlane.SIDE -> Vec3.ZERO
         }
-        val free = projection.unprojectOnPlane(point, origin, plane) ?: return null
+        // A triangular lattice does not have rectangular Voronoi cells. Rounding X and
+        // Y independently can pick a different intersection than the one under the pen.
+        val projectedOrigin = projection.project(origin)
+        val nearest = projectedOrigin + nearestNode(projection, point - projectedOrigin, stepMm)
+        val free = projection.unprojectOnPlane(nearest, origin, plane) ?: return null
         if (!stepMm.isFinite() || stepMm <= 0.0) return free
         fun snap(value: Double) = round(value / stepMm) * stepMm
         return when (plane) {

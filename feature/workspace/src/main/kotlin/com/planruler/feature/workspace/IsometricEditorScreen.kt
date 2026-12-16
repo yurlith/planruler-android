@@ -41,6 +41,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -222,7 +223,7 @@ fun IsometricEditorScreen(
         mutableStateOf(sheet.pipes.lastOrNull()?.spec ?: requested ?: IsoPipeSpec(IsoPipeSystem.HEATING_SUPPLY, 20))
     }
     var componentKind by remember { mutableStateOf(IsoComponentKind.BALL_VALVE) }
-    var allowOffsets by rememberSaveable { mutableStateOf(true) }
+    var allowOffsets by rememberSaveable(sheet.id.value) { mutableStateOf(false) }
     var panOnly by rememberSaveable(sheet.id.value) { mutableStateOf(false) }
     var showNext by rememberSaveable(sheet.id.value) { mutableStateOf(false) }
     var connectExisting by rememberSaveable(sheet.id.value) { mutableStateOf(true) }
@@ -235,6 +236,7 @@ fun IsometricEditorScreen(
     var selectedStart by rememberSaveable(sheet.id.value) { mutableStateOf(false) }
     var head by rememberSaveable(sheet.id.value, stateSaver = ChainHeadSaver) { mutableStateOf<ChainHead?>(null) }
     var dragOrigin by remember(sheet.id) { mutableStateOf<ChainHead?>(null) }
+    var dragGrip by remember(sheet.id) { mutableStateOf(P2.ZERO) }
     var preview by remember(sheet.id) { mutableStateOf<RunPlan?>(null) }
     var nodeDrag by remember(sheet.id) { mutableStateOf<IsoNodeDrag?>(null) }
     var nodeTarget by remember(sheet.id) { mutableStateOf<Vec3?>(null) }
@@ -291,8 +293,9 @@ fun IsometricEditorScreen(
     }
 
     val zoom = viewport.zoom.coerceIn(ISO_MIN_ZOOM, ISO_MAX_ZOOM)
-    // Zoom changes the paper density, never the physical snap or the entered length.
-    val gridStep = sheet.gridStepMm
+    // Paint and snap to the same lattice. Numerically entered lengths keep their exact values.
+    val grid = IsoGrid.spec(sheet.gridStepMm, zoom, with(density) { 8.dp.toPx().toDouble() })
+    val gridStep = if (sheet.gridStyle == IsoGridStyle.ISOMETRIC) grid.minorStepMm else sheet.gridStepMm
     val toleranceMm = with(density) { 22.dp.toPx() } / zoom
     val network = remember(sheet) { IsoNetwork(sheet) }
     val bom = remember(sheet) { IsoTakeoff.of(sheet) }
@@ -300,7 +303,7 @@ fun IsometricEditorScreen(
     fun position(id: IsoNodeId): Vec3? = network.position(id)
 
     /** Start of a run under the finger: a joint, a point on a run, or a grid node on paper. */
-    fun startAt(point: P2, joinExisting: Boolean = connectExisting): ChainHead? {
+    fun startAt(point: P2, joinExisting: Boolean = connectExisting && !placingNewRun): ChainHead? {
         if (!joinExisting) return IsoGrid.modelPointOnBase(projection, point, gridStep, sheet.workingLevelMm)
             ?.let { ChainHead(RunStart.Point(it), it) }
         return when (val hit = IsoHitTester.hit(sheet, point, toleranceMm)) {
@@ -323,18 +326,23 @@ fun IsometricEditorScreen(
         }
     }
 
-    fun planTo(from: Vec3, point: P2): RunPlan? = IsoRunPlanner.plan(
+    fun planTo(from: Vec3, point: P2, previousAxis: IsoAxis? = null): RunPlan? = IsoRunPlanner.plan(
         sheet,
         projection,
         from,
         point,
-        RunPlanOptions(lengthStepMm = gridStep, allowOffsets = allowOffsets, joinToleranceMm = if (connectExisting) toleranceMm else 0.0),
+        RunPlanOptions(
+            lengthStepMm = gridStep, allowOffsets = allowOffsets,
+            joinToleranceMm = if (connectExisting) toleranceMm else 0.0,
+            previousAxis = previousAxis, followPaper = sheet.gridStyle == IsoGridStyle.ISOMETRIC,
+        ),
     )
 
-    fun addRun(from: ChainHead, delta: Vec3) {
-        val added = viewModel.isoEdit { addRun(from.start, delta, spec, connectExisting) } ?: return
+    fun addRun(from: ChainHead, delta: Vec3, typed: Boolean = false) {
+        val added = viewModel.isoEdit { addRun(from.start, delta, spec, connectExisting, separateStart = placingNewRun) } ?: return
         val end = viewModel.isometric.engine.sheet.nodes.firstOrNull { it.id == added.endNodeId } ?: return
         head = ChainHead(RunStart.Node(added.endNodeId), end.position.toVec())
+        if (!typed) typedLength = labeler.editableLength(from.position.distanceTo(end.position.toVec()))
         pick = null
         showNext = false
         IsoAxis.of(delta)?.let { typedAxis = it }
@@ -359,7 +367,9 @@ fun IsometricEditorScreen(
     }
 
     fun newRun() {
+        focus.clearFocus()
         panOnly = false; showNext = false; branchAnchor = null
+        dragOrigin = null; nodeDrag = null; nodeTarget = null
         head = null; pick = null; preview = null; tool = IsoTool.PIPE; placingNewRun = true
     }
 
@@ -510,6 +520,11 @@ fun IsometricEditorScreen(
                         { viewModel.isoEdit { redo() }; finishRun() },
                         enabled = state.canRedo,
                     )
+                    PlanRulerIconButton(PlanRulerIcons.Target, text.isoFit, {
+                        focus.clearFocus()
+                        showNext = false
+                        viewport = isoFitViewport(sheet, canvasSize)
+                    }, Modifier.testTag("iso-fit"))
                     Box {
                         PlanRulerIconButton(PlanRulerIcons.More, text.more, { menu = true })
 
@@ -528,14 +543,21 @@ fun IsometricEditorScreen(
                 }
                 PlanRulerIconButton(PlanRulerIcons.Grid, words.grid + " · " + words.grid(sheet.gridStyle),
                     { showGrid = true }, Modifier.testTag("iso-grid-settings"))
-                PlanRulerIconButton(PlanRulerIcons.Target, text.isoFit, { viewport = isoFitViewport(sheet, canvasSize) })
-                PlanRulerIconButton(PlanRulerIcons.Hand, words.pan, {
-                    focus.clearFocus()
-                    panOnly = !panOnly
-                }, Modifier.testTag("iso-pan").background(
-                    if (panOnly) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                    RoundedCornerShape(16.dp),
-                ), tint = if (panOnly) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                FilterChip(
+                    selected = placingNewRun && !panOnly, onClick = { newRun() },
+                    label = { Text("+ " + words.newPipe, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
+                    modifier = Modifier.testTag("iso-new-run").padding(end = 6.dp),
+                )
+                FilterChip(
+                    selected = panOnly, onClick = {
+                        focus.clearFocus()
+                        showNext = false
+                        panOnly = !panOnly
+                    },
+                    leadingIcon = { Icon(PlanRulerIcons.Hand, null, Modifier.width(18.dp)) },
+                    label = { Text(words.move, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
+                    modifier = Modifier.testTag("iso-pan").semantics { contentDescription = words.pan },
+                )
             }
             HorizontalDivider()
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -545,6 +567,9 @@ fun IsometricEditorScreen(
                     Box(area) {
                         IsometricCanvas(
                             sheet = sheet,
+                            grid = grid,
+                            panOnly = panOnly,
+                            showAxes = tool == IsoTool.PIPE && !allowOffsets,
                             viewport = viewport,
                             selection = selection,
                             preview = preview ?: typedPreview,
@@ -560,7 +585,7 @@ fun IsometricEditorScreen(
                                 }
                             } else null,
                             branchPosition = branchAnchor?.takeIf { it.start is RunStart.OnPipe && selected != null }?.position,
-                            chainStart = if (tool == IsoTool.PIPE) head?.position else null,
+                            chainStart = if (tool == IsoTool.PIPE) (dragOrigin ?: head)?.position else null,
                             labeler = labeler,
                             description = text.isometric,
                             onSize = { next ->
@@ -572,6 +597,14 @@ fun IsometricEditorScreen(
                                 canvasSize = next
                             },
                             onViewport = { viewport = it },
+                            onNavigationEnd = { view ->
+                                if (fitted && view != sheet.viewport) viewModel.updateIsometricViewport(view)
+                            },
+                            canLongPress = { point ->
+                                val green = head?.let { projection.project(it.position) }
+                                !placingNewRun && (green == null || green.distanceTo(point) > toleranceMm) &&
+                                    pickAt(point) != null
+                            },
                             onTap = { point, double ->
                                 focus.clearFocus()
                                 if (!panOnly) when (tool) {
@@ -582,8 +615,8 @@ fun IsometricEditorScreen(
                                         val touched = pickAt(point)
                                         val plan = from?.let { planTo(it.position, point) }
                                         when {
-                                            placingNewRun || (from == null && touched == null) -> {
-                                                startAt(point)?.let { head = it; placingNewRun = false; showNext = false; haptic() }
+                                            from == null && (placingNewRun || touched == null) -> {
+                                                startAt(point)?.let { head = it; showNext = false; haptic() }
                                             }
                                             double && from != null && projection.project(from.position).distanceTo(point) <= toleranceMm -> finishRun()
                                             from != null && plan != null && (plan.joinNodeId != null || plan.joinPipeId != null) ->
@@ -617,13 +650,17 @@ fun IsometricEditorScreen(
                                         else -> null // Dragging the paper must not create a disconnected run.
                                     }
                                     dragOrigin = origin
+                                    dragGrip = origin?.let { projection.project(it.position) - point } ?: P2.ZERO
+                                    if (origin != null) showNext = false
                                     preview = null
                                     origin != null
                                 }
                             },
                             onDrag = { point ->
                                 nodeDrag?.let { nodeTarget = it.target(point, projection, gridStep) }
-                                dragOrigin?.let { origin -> preview = planTo(origin.position, point) }
+                                dragOrigin?.let { origin ->
+                                    preview = planTo(origin.position, point + dragGrip, preview?.direction?.axis)
+                                }
                             },
                             onDragEnd = {
                                 val moving = nodeDrag
@@ -631,7 +668,7 @@ fun IsometricEditorScreen(
                                 nodeDrag = null
                                 nodeTarget = null
                                 if (moving != null && target != null && target != moving.origin) {
-                                    viewModel.isoEdit { moveNode(moving.nodeId, target) }
+                                    viewModel.isoEdit { stretchAtJoint(moving, target) }
                                 }
                                 val origin = dragOrigin
                                 val plan = preview
@@ -650,9 +687,9 @@ fun IsometricEditorScreen(
 
                         val pending = preview ?: typedPreview
                         val hint = when {
-                            panOnly -> words.pan
+                            panOnly -> words.panHint
                             pending != null -> "${if (pending.joinNodeId != null || pending.joinPipeId != null) "✓ " else ""}${labeler.editableLength(pending.lengthMm)} ${sizeText.mm}"
-                            placingNewRun -> words.startHint
+                            placingNewRun && head == null -> words.startHint
                             head != null && sheet.pipes.size <= 1 && canvasSize.height >= with(density) { 300.dp.toPx() } -> words.continueHint
                             sheet.pipes.isEmpty() && tool == IsoTool.PIPE -> words.drawHint
                             else -> null
@@ -674,16 +711,21 @@ fun IsometricEditorScreen(
                         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
                             if (tool == IsoTool.PIPE) {
                                 if (!keyboardVisible) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton({ newRun() }, Modifier.testTag("iso-new-run")) { Text(words.newRun) }
+                                    FilterChip(!allowOffsets, { allowOffsets = false }, {
+                                        Text(words.axes + " · " + isoWorkbenchNumber(gridStep) + " " + sizeText.mm,
+                                            maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                                    }, Modifier.testTag("iso-snap-axes"))
+                                    FilterChip(allowOffsets, { allowOffsets = !allowOffsets }, { Text("45°") },
+                                        Modifier.testTag("iso-snap-offsets").semantics { contentDescription = text.isoOffsets })
                                     FilterChip(!connectExisting, { connectExisting = !connectExisting },
-                                        { Text((if (!connectExisting) "✓ " else "") + if (density.fontScale > 1.15f || canvasSize.width < with(density) { 350.dp.toPx() }) words.crossing else words.crossNoJoin,
+                                        { Text((if (!connectExisting) "✓ " else "") + words.crossing,
                                             maxLines = 2, style = MaterialTheme.typography.labelMedium) },
                                         Modifier.weight(1f).testTag("iso-cross-no-join").semantics { contentDescription = words.crossNoJoin })
                                 }
-                                IsoDrawingDock(settings.language, projection, typedAxis, { typedAxis = it; showNext = true; panOnly = false }, typedLength,
+                                IsoDrawingDock(settings.language, projection, preview?.direction?.axis ?: typedAxis, { typedAxis = it; showNext = true; panOnly = false }, typedLength,
                                     { typedLength = it; showNext = true; panOnly = false },
                                     onAdd = {
-                                        isometricTypedLength(typedLength)?.let { addRun(currentOrigin(), typedAxis.unit * it) }
+                                        isometricTypedLength(typedLength)?.let { addRun(currentOrigin(), typedAxis.unit * it, typed = true) }
                                         head?.let { end ->
                                             val transform = isoTransform(canvasSize.width.toDouble(), canvasSize.height.toDouble(), viewport)
                                             val point = transform.toScreen(projection.project(end.position))
@@ -721,7 +763,6 @@ fun IsometricEditorScreen(
                                     } else {
                                         Text(if (tool == IsoTool.VALVE) text.isoValveHint else words.selectHint,
                                             Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodySmall)
-                                        TextButton({ newRun() }, Modifier.testTag("iso-new-run")) { Text(words.newRun) }
                                     }
                                 }
                                 if (selectedPipe != null) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp),
@@ -739,7 +780,7 @@ fun IsometricEditorScreen(
                             }
                             HorizontalDivider()
                             if (!keyboardVisible) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                ToolButton(PlanRulerIcons.Polyline, text.isoPipe, tool == IsoTool.PIPE, {
+                                ToolButton(PlanRulerIcons.Polyline, text.isoPipe, tool == IsoTool.PIPE && !panOnly, {
                                     if (selected != null) continueFrom(selected, selectedStart)
                                     else {
                                         if (head == null && sheet.pipes.isNotEmpty() && !placingNewRun) head = currentOrigin()

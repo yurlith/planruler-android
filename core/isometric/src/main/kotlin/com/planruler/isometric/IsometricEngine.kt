@@ -80,10 +80,13 @@ class IsometricEngine(
         mutableState.value = IsoEngineState(sheet)
     }
 
-    fun addRun(start: RunStart, delta: Vec3, spec: IsoPipeSpec, connectExisting: Boolean = true): IsoResult<RunAdded> {
+    fun addRun(
+        start: RunStart, delta: Vec3, spec: IsoPipeSpec, connectExisting: Boolean = true,
+        separateStart: Boolean = false,
+    ): IsoResult<RunAdded> {
         if (!delta.isFinite || delta.length < IsoNetwork.MIN_LENGTH_MM) return IsoResult.Error(IsoError.ZeroLength)
         var draft = sheet
-        val startNode = when (val resolved = resolveStart(draft, start, connectExisting)) {
+        val startNode = when (val resolved = resolveStart(draft, start, connectExisting && !separateStart)) {
             is IsoResult.Error -> return resolved
             is IsoResult.Ok -> {
                 draft = resolved.value.first
@@ -100,7 +103,7 @@ class IsometricEngine(
         if (overlaps) return IsoResult.Error(IsoError.Overlap)
         val end = origin + delta
         // Isolating joints permits crossings, never two lengths occupying the same axis.
-        if (!connectExisting && network.sheet.pipes.any { pipe ->
+        if ((!connectExisting || separateStart) && network.sheet.pipes.any { pipe ->
                 val a = network.position(pipe.from) ?: return@any false
                 val b = network.position(pipe.to) ?: return@any false
                 val va = a - origin; val vb = b - origin
@@ -200,6 +203,12 @@ class IsometricEngine(
         val side = network.sideOf(pipe, anchor) ?: return IsoResult.Error(IsoError.Loop)
         val shift = (movingPosition - anchorPosition) / current * (lengthMm - current)
         commit(translate(sheet, side, shift))
+        return IsoResult.Ok(Unit)
+    }
+
+    fun stretchAtJoint(drag: IsoNodeDrag, target: Vec3): IsoResult<Unit> {
+        val updated = drag.preview(sheet, target)
+        if (updated !== sheet) commit(updated)
         return IsoResult.Ok(Unit)
     }
 
