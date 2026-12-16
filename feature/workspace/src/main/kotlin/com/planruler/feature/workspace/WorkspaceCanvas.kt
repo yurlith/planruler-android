@@ -78,6 +78,9 @@ import kotlin.math.sqrt
 internal class PlanLabelHits {
     var labels: List<PlacedPlanLabel> = emptyList()
     var frame: PlanLabelFrame? = null
+    val values = HashMap<String, String>()
+    val segments = HashMap<String, List<String>>()
+    var distanceLines = FloatArray(0)
 }
 
 data class Hit(
@@ -324,7 +327,10 @@ fun PlanCanvas(
     // to the hit test, so grabbing its endpoint started a brand-new ruler instead of
     // stretching it. Reading through this holder gives the gesture the current list.
     val hitTestTargets by rememberUpdatedState(selectable)
-    val labelHits = remember(page.documentId, page.pageIndex, pageMeasurements, engine, selectedId, labelScale, density) {
+    // Values and segment strings depend on the engine snapshot and display preferences,
+    // never on pan or zoom. Keep draw-time caches scoped to that exact snapshot.
+    val labelHits = remember(page.documentId, page.pageIndex, pageMeasurements, engine, selectedId, labelScale,
+        density, valueOf, segmentsOf, canvasDescription, dimens.vertexHandleRadius) {
         PlanLabelHits()
     }
     val busyPlan = pageMeasurements.size >= 200
@@ -677,7 +683,39 @@ private fun DrawScope.drawPlan(
     val shown = filteredMeasurements ?: engine.measurements.filter {
         it.pageIndex == logicalPageIndex && it.id in visibleMeasurementIds && it.layerId !in hiddenLayers
     }
+    // Submit contiguous two-point rulers in batches. Flush before a different style,
+    // handles, a riser, or another shape so the original stacking order is unchanged.
+    val buffer = if (shown.size >= 200 && labelHits != null) {
+        if (labelHits.distanceLines.isEmpty()) labelHits.distanceLines = FloatArray(4096)
+        labelHits.distanceLines
+    } else null
+    val linePaint = buffer?.let { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE } }
+    var lineCount = 0
+    fun flush() {
+        if (lineCount > 0 && buffer != null && linePaint != null) {
+            drawContext.canvas.nativeCanvas.drawLines(buffer, 0, lineCount, linePaint)
+            lineCount = 0
+        }
+    }
     shown.forEach { measurement ->
+        if (buffer != null && linePaint != null && measurement.type == MeasurementType.DISTANCE &&
+            measurement.points.size == 2 && measurement.id != selectedId && measurement.route?.hasRises != true
+        ) {
+            val ink = measurement.style.colorArgb.toInt()
+            val stroke = max(3f, measurement.style.strokeWidth * 2f)
+            if (lineCount == buffer.size || linePaint.color != ink || linePaint.strokeWidth != stroke) {
+                flush()
+                linePaint.color = ink
+                linePaint.strokeWidth = stroke
+            }
+            for (point in measurement.points) {
+                val p = transform.documentToScreen(point)
+                buffer[lineCount++] = p.x.toFloat()
+                buffer[lineCount++] = p.y.toFloat()
+            }
+            return@forEach
+        }
+        flush()
         drawMeasurement(
             measurement = measurement,
             transform = transform,
@@ -689,6 +727,7 @@ private fun DrawScope.drawPlan(
             showHandles = shouldShowHandles(editable, measurement.id, selectedId),
         )
     }
+    flush()
     val draft = engine.draft?.takeIf { it.pageIndex == logicalPageIndex }
     draft?.let {
         drawMeasurement(
@@ -710,8 +749,10 @@ private fun DrawScope.drawPlan(
             isAntiAlias = true
         }
     }
-    if (navigating && labelHits != null) {
-        labelHits.frame?.project(transform)?.let { moved ->
+    if (labelHits != null) {
+        val frame = labelHits.frame
+        val cached = frame?.unchanged(transform) ?: if (navigating) frame?.project(transform) else null
+        cached?.let { moved ->
             labelHits.labels = moved
             moved.forEach { drawPlacedLabel(it, paintFor(it.textPx), page, transform, colors) }
             return
@@ -720,12 +761,13 @@ private fun DrawScope.drawPlan(
     // Values are laid out together, after every line is drawn, so none covers another.
     val geometry = (shown + listOfNotNull(draft)).map { measurement ->
         val isDraft = measurement === draft
+        val cache = labelHits.takeUnless { isDraft }
         val value = when {
             !showLabels -> ""
             measurement.type == MeasurementType.ANNOTATION ->
                 measurement.label?.takeIf { it.isNotBlank() }?.lineSequence()?.first()?.take(48).orEmpty()
             !measurement.showLabel && !isDraft -> ""
-            else -> valueOf(measurement).let { value ->
+            else -> (cache?.values?.getOrPut(measurement.id.value) { valueOf(measurement) } ?: valueOf(measurement)).let { value ->
                 if (value.isEmpty()) value else measurement.label?.takeIf { it.isNotBlank() }?.let { "$it · $value" } ?: value
             }
         }
@@ -736,7 +778,9 @@ private fun DrawScope.drawPlan(
                 transform.documentToScreen(point).let { LabelPoint(it.x.toFloat(), it.y.toFloat()) }
             },
             value = value,
-            segments = if (showLabels) segmentsOf(measurement) else emptyList(),
+            segments = if (showLabels) {
+                cache?.segments?.getOrPut(measurement.id.value) { segmentsOf(measurement) } ?: segmentsOf(measurement)
+            } else emptyList(),
             rises = measurement.route?.takeIf { it.hasRises }?.let { route ->
                 measurement.points.indices.mapNotNull { index ->
                     route.riseAt(index).takeIf { it != 0.0 }?.let { index to riseLabel(it) }
@@ -746,6 +790,8 @@ private fun DrawScope.drawPlan(
             draft = isDraft,
         )
     }
+    val lineHeights = HashMap<Float, Float>()
+    val widths = HashMap<Float, HashMap<String, Float>>()
     val labels = layoutPlanLabels(
         measurements = geometry,
         width = size.width,
@@ -754,8 +800,10 @@ private fun DrawScope.drawPlan(
             valueTextPx = labelTextPx,
             segmentTextPx = labelTextPx * 0.85f,
             riseTextPx = labelTextPx * 0.8f,
-            lineHeight = { textPx -> paintFor(textPx).fontMetrics.let { it.bottom - it.top } },
-            textWidth = { text, textPx -> paintFor(textPx).measureText(text) },
+            lineHeight = { textPx -> lineHeights.getOrPut(textPx) { paintFor(textPx).fontMetrics.let { it.bottom - it.top } } },
+            textWidth = { text, textPx ->
+                widths.getOrPut(textPx) { HashMap() }.getOrPut(text) { paintFor(textPx).measureText(text) }
+            },
             paddingPx = labelTextPx * 0.35f,
             gapPx = 3.dp.toPx(),
             handleRadiusPx = handleRadiusPx,

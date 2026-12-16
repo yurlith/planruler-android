@@ -20,6 +20,9 @@ internal class PlanLabelFrame(
     private val source: ViewportTransform,
     private val labels: List<PlacedPlanLabel>,
 ) {
+    /** Tile completion and other repaints of the same view need no placement pass. */
+    fun unchanged(target: ViewportTransform): List<PlacedPlanLabel>? = if (source == target) labels else null
+
     fun project(target: ViewportTransform): List<PlacedPlanLabel>? {
         if (target.viewportWidth != source.viewportWidth || target.viewportHeight != source.viewportHeight) return null
         val origin = target.documentToScreen(source.screenToDocument(ScreenPoint(0.0, 0.0)))

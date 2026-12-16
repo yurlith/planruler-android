@@ -19,6 +19,15 @@ class PlanLabelLayoutTest {
         100f, 200f, 60f, 30f, LabelPoint(42f, 119f))
     private val frame = PlanLabelFrame(viewport, listOf(badge))
 
+    @Test fun onlyIdenticalViewsCanReuseSettledLabels() {
+        assertEquals(listOf(badge), frame.unchanged(viewport.copy()))
+        assertNull(frame.unchanged(viewport.copy(state = viewport.panBy(1.0, 0.0))))
+        assertNull(frame.unchanged(viewport.copy(state = viewport.zoomAt(1.01, ScreenPoint(0.0, 0.0)))))
+        assertNull(frame.unchanged(viewport.copy(viewportHeight = 801.0)))
+        frame.project(viewport.copy(state = viewport.panBy(30.0, -2.0)))
+        assertEquals(listOf(badge), frame.unchanged(viewport))
+    }
+
     @Test fun panMovesLeaderAndHitBoxTogetherAndRestoresClippedLabels() {
         val shifted = frame.project(viewport.copy(state = viewport.panBy(90.0, -70.0)))!!.single()
         assertEquals(LabelPoint(132f, 49f), shifted.leaderFrom)
