@@ -63,6 +63,7 @@ fun scaleConfidence(calibration: Calibration?, vectorPage: Boolean): ScaleConfid
     return when {
         verification != null ->
             if (verification.relativeError <= 0.01) ScaleConfidence.CONFIRMED else ScaleConfidence.NEEDS_CHECK
+        audit?.photoPlane != null -> ScaleConfidence.NEEDS_CHECK
         calibration.method == Calibration.Method.REFERENCE -> ScaleConfidence.CONFIRMED
         audit?.printSizeConfirmed == false -> ScaleConfidence.NEEDS_CHECK
         vectorPage -> ScaleConfidence.LIKELY

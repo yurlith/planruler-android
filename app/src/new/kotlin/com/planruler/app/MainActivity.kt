@@ -30,6 +30,7 @@ import com.planruler.feature.workspace.IsometricExportFormat
 import com.planruler.feature.workspace.WorkspaceScreen
 import com.planruler.feature.workspace.WorkspaceViewModel
 import com.planruler.model.AppSettings
+import com.planruler.model.IsoOffsetRequest
 import com.planruler.model.PlanProject
 import com.planruler.model.ProjectId
 import com.planruler.project.api.ProjectResult
@@ -90,11 +91,28 @@ private fun PlanRulerRoot(
     var projectId by remember { mutableStateOf(preferences.getString("project_id", null)) }
     var importUri by remember { mutableStateOf(preferences.getString("import_uri", null)) }
     var importMime by remember { mutableStateOf(preferences.getString("import_mime", null)) }
-    var workspaceKey by remember { mutableStateOf(projectId ?: importUri) }
+    // A new drawing starts with a URI and resolves its project ID asynchronously.
+    // Retain the original composition key so recreation can restore the open offset form.
+    var workspaceKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(projectId ?: importUri) }
+    var newPhotoId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var openIsometricInitially by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(preferences.getBoolean("isometric_open", false) && (projectId != null || importUri != null))
+    }
     var projects by remember { mutableStateOf(emptyList<PlanProject>()) }
     var trash by remember { mutableStateOf(emptyList<TrashedProject>()) }
     var refresh by remember { mutableIntStateOf(0) }
     var projectsInitialTab by remember { mutableStateOf(ProjectsTab.HOME) }
+    var pendingOffset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<IsoOffsetRequest?>(null) }
+
+    fun openNewDrawing(offset: IsoOffsetRequest? = null) {
+        val uri = BlankDocument.uri(UUID.randomUUID().toString())
+        pendingOffset = offset
+        importUri = uri
+        importMime = BlankDocument.MIME_TYPE
+        workspaceKey = uri
+        openIsometricInitially = true
+        projectsInitialTab = ProjectsTab.PROJECTS
+    }
     var backupStatus by remember { mutableStateOf<String?>(null) }
     var pendingExportPassword by remember { mutableStateOf<CharArray?>(null) }
     var pendingImportPassword by remember { mutableStateOf<CharArray?>(null) }
@@ -220,13 +238,16 @@ private fun PlanRulerRoot(
             onSettings = onSettings,
             onImport = { importer.launch(arrayOf("application/pdf", "image/png", "image/jpeg")) },
             onNewDrawing = {
+                openIsometricInitially = false
                 val uri = BlankDocument.uri(UUID.randomUUID().toString())
                 importUri = uri
                 importMime = BlankDocument.MIME_TYPE
                 workspaceKey = uri
                 projectsInitialTab = ProjectsTab.PROJECTS
             },
+            onNewIsometric = { openNewDrawing() },
             onOpen = {
+                openIsometricInitially = BlankDocument.isBlankUri(it.documentUri) && it.isometrics.isNotEmpty()
                 projectsInitialTab = ProjectsTab.PROJECTS
                 projectId = it.id.value
                 workspaceKey = it.id.value
@@ -283,6 +304,7 @@ private fun PlanRulerRoot(
                 PipeCalculatorScreen(
                     language = settings.language,
                     fabrication3d = graph.fabrication3d,
+                    onDrawOffset = { openNewDrawing(it) },
                     modifier = modifier,
                     projectRepository = graph.projects,
                     onProjectsChanged = { refresh++ },
@@ -354,56 +376,74 @@ private fun PlanRulerRoot(
                 vm.preparePageRevision(it.toString(), thisMimeType(it.toString()))
             }
         }
-        WorkspaceScreen(
-            viewModel = vm,
-            settings = settings,
-            onSettings = onSettings,
-            onProjectResolved = { id ->
-                if (projectId == null) {
+        androidx.compose.runtime.key(key) {
+            WorkspaceScreen(
+                viewModel = vm,
+                openIsometricInitially = openIsometricInitially,
+                initialOffset = pendingOffset,
+                onOffsetHandled = { pendingOffset = null },
+                onInitialIsometricOpened = { openIsometricInitially = false },
+                onIsometricVisibilityChanged = { preferences.edit().putBoolean("isometric_open", it).apply() },
+                settings = settings,
+                onSettings = onSettings,
+                onProjectResolved = { id ->
+                    if (newPhotoId == id.value) newPhotoId = null
+                    if (projectId == null) {
+                        projectId = id.value
+                        importUri = null
+                        importMime = null
+                    }
+                },
+                verifyNewCopy = newPhotoId == key,
+                onOpenCopy = { id ->
+                    newPhotoId = id.value
                     projectId = id.value
                     importUri = null
                     importMime = null
-                }
-            },
-            onBack = {
-                vm.save()
-                projectId = null
-                importUri = null
-                importMime = null
-                workspaceKey = null
-                refresh++
-            },
-            onExport = { format, selection, first, last ->
-                pendingPageSelection = selection
-                pendingFirstPage = first
-                pendingLastPage = last
-                when (format) {
-                    ExportFormat.ANNOTATED_PDF -> pdfExporter.launch("planruler-annotated.pdf")
-                    ExportFormat.CSV -> csvExporter.launch("planruler-measurements.csv")
-                    ExportFormat.JSON -> jsonExporter.launch("planruler-project.json")
-                }
-            },
-            onImportRevision = {
-                revisionImporter.launch(arrayOf("application/pdf", "image/png", "image/jpeg"))
-            },
-            onCalculateAssembly = {
-                projectsInitialTab = ProjectsTab.WORKSHOP
-                projectId = null
-                importUri = null
-                importMime = null
-                workspaceKey = null
-                refresh++
-            },
-            onExportIsometric = { format ->
-                val name = vm.isometricExportName(format)
-                when (format) {
-                    IsometricExportFormat.PDF -> isoPdfExporter.launch(name)
-                    IsometricExportFormat.SVG -> isoSvgExporter.launch(name)
-                    IsometricExportFormat.DXF -> isoDxfExporter.launch(name)
-                    IsometricExportFormat.CSV -> isoCsvExporter.launch(name)
-                }
-            },
-        )
+                    workspaceKey = id.value
+                },
+                onBack = {
+                    openIsometricInitially = false
+                    pendingOffset = null
+                    vm.save()
+                    projectId = null
+                    importUri = null
+                    importMime = null
+                    workspaceKey = null
+                    refresh++
+                },
+                onExport = { format, selection, first, last ->
+                    pendingPageSelection = selection
+                    pendingFirstPage = first
+                    pendingLastPage = last
+                    when (format) {
+                        ExportFormat.ANNOTATED_PDF -> pdfExporter.launch("planruler-annotated.pdf")
+                        ExportFormat.CSV -> csvExporter.launch("planruler-measurements.csv")
+                        ExportFormat.JSON -> jsonExporter.launch("planruler-project.json")
+                    }
+                },
+                onImportRevision = {
+                    revisionImporter.launch(arrayOf("application/pdf", "image/png", "image/jpeg"))
+                },
+                onCalculateAssembly = {
+                    projectsInitialTab = ProjectsTab.WORKSHOP
+                    projectId = null
+                    importUri = null
+                    importMime = null
+                    workspaceKey = null
+                    refresh++
+                },
+                onExportIsometric = { format ->
+                    val name = vm.isometricExportName(format)
+                    when (format) {
+                        IsometricExportFormat.PDF -> isoPdfExporter.launch(name)
+                        IsometricExportFormat.SVG -> isoSvgExporter.launch(name)
+                        IsometricExportFormat.DXF -> isoDxfExporter.launch(name)
+                        IsometricExportFormat.CSV -> isoCsvExporter.launch(name)
+                    }
+                },
+            )
+        }
     }
 }
 

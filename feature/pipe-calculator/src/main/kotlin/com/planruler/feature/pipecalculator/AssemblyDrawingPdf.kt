@@ -152,6 +152,19 @@ internal object AssemblyDrawingPdfWriter {
             pageNumber = 2, margin = margin, height = titleBlock,
         )
         pdf.finishPage(page)
+        // Every part remains available when a scene outgrows the first drawing sheet.
+        val rowsPerPage = floor((bottom - top - 28f) / 14f).toInt().coerceAtLeast(1)
+        assembly.parts.drop(rowsPerPage).chunked(rowsPerPage).forEachIndexed { index, parts ->
+            val number = index + 3
+            val continuation = pdf.startPage(PdfDocument.PageInfo.Builder(paper.widthPoints, paper.heightPoints, number).create())
+            drawPageFrame(continuation.canvas, paper, margin)
+            drawHeader(continuation.canvas, jobName, language, margin, paper.widthPoints - margin, margin, header)
+            drawPartsTable(continuation.canvas, assembly.copy(parts = parts, connections = emptyList()),
+                RectF(margin, top, paper.widthPoints - margin, bottom), language)
+            drawTitleBlock(continuation.canvas, assembly, jobName, paper, language, checkedBy, checkedAtEpochMs,
+                pageNumber = number, margin = margin, height = titleBlock)
+            pdf.finishPage(continuation)
+        }
     }
 
     private fun drawProjectionPanel(

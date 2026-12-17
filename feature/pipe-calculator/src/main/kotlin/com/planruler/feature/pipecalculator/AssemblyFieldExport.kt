@@ -14,6 +14,7 @@ import com.planruler.fabrication3d.ParametricAssembly3D
 import com.planruler.fabrication3d.ReducerGeometry3D
 import com.planruler.fabrication3d.StraightPipeGeometry3D
 import com.planruler.fabrication3d.WeldNeckFlangeGeometry3D
+import com.planruler.designsystem.localization.localizedUi
 import com.planruler.model.AppLanguage
 import com.planruler.model.InstallationJob
 import java.io.ByteArrayOutputStream
@@ -129,6 +130,10 @@ internal object AssemblyFieldImageWriter {
             val y = area.top + 68f + index * 27f
             canvas.drawText("${part.code}  ${part.fieldDescription().take(38)}", area.left + 12f, y, body)
         }
+        if (assembly.parts.size > 20) {
+            canvas.drawText("20 / ${assembly.parts.size} · CSV / PDF: ${assembly.parts.size}",
+                area.left + 12f, area.bottom - 10f, body)
+        }
     }
 }
 
@@ -165,6 +170,7 @@ internal object AssemblyFieldCsvWriter {
             fieldText(language, "Описание", "Description"),
             fieldText(language, "Количество", "Quantity"),
             fieldText(language, "Рез, mm", "Cut, mm"),
+            fieldText(language, "Монтажная длина фланца, mm", "Flange face-to-weld, mm"),
         )
         assembly.parts.forEach { part ->
             row(
@@ -173,6 +179,7 @@ internal object AssemblyFieldCsvWriter {
                 part.fieldDescription(),
                 1,
                 (part.definition.geometry as? StraightPipeGeometry3D)?.lengthMm?.let(::fieldNumber).orEmpty(),
+                (part.definition.geometry as? WeldNeckFlangeGeometry3D)?.faceToWeldMm?.let(::fieldNumber).orEmpty(),
             )
         }
         row()
@@ -267,7 +274,7 @@ internal fun verificationLabel(language: AppLanguage, checkedBy: String?, checke
 private fun com.planruler.fabrication3d.PartInstance3D.fieldDescription(): String = when (val geometry = definition.geometry) {
     is StraightPipeGeometry3D -> "PIPE · CUT ${fieldNumber(geometry.lengthMm)} · Ø${fieldNumber(geometry.outsideDiameterMm)}×${fieldNumber(geometry.wallThicknessMm)}"
     is ElbowGeometry3D -> "ELBOW ${fieldNumber(abs(geometry.angleDeg))}° · CLR ${fieldNumber(geometry.centerlineRadiusMm)}"
-    is WeldNeckFlangeGeometry3D -> "FLANGE · Ø${fieldNumber(geometry.outsideDiameterMm)} · PCD ${fieldNumber(geometry.boltCircleDiameterMm)} · ${geometry.boltHoleCount}×Ø${fieldNumber(geometry.boltHoleDiameterMm)}"
+    is WeldNeckFlangeGeometry3D -> "FLANGE · L ${fieldNumber(geometry.faceToWeldMm)} mm · Ø${fieldNumber(geometry.outsideDiameterMm)} · PCD ${fieldNumber(geometry.boltCircleDiameterMm)} · ${geometry.boltHoleCount}×Ø${fieldNumber(geometry.boltHoleDiameterMm)}"
     is EqualTeeGeometry3D -> "TEE · RUN ${fieldNumber(geometry.overallRunMm)} · BR ${fieldNumber(geometry.branchCenterToEndMm)}"
     is ReducerGeometry3D -> "REDUCER · Ø${fieldNumber(geometry.largeOutsideDiameterMm)}/${fieldNumber(geometry.smallOutsideDiameterMm)} · L ${fieldNumber(geometry.lengthMm)}${if (geometry.eccentric) " · ECC" else ""}"
     is CapGeometry3D -> "CAP · H ${fieldNumber(geometry.heightMm)} · Ø${fieldNumber(geometry.outsideDiameterMm)}"
@@ -282,7 +289,7 @@ private fun AssemblyDrawingView.fieldLabel(language: AppLanguage): String = when
 }
 
 private fun fieldText(language: AppLanguage, russian: String, english: String): String =
-    if (language == AppLanguage.RUSSIAN) russian else english
+    localizedUi(language, russian, english)
 
 private fun fieldDate(epochMs: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(epochMs))

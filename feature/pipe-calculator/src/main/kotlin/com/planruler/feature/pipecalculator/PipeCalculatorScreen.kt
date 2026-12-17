@@ -1,6 +1,11 @@
 package com.planruler.feature.pipecalculator
 
+import com.planruler.designsystem.component.PipeLibraryScreen
+import androidx.compose.material3.TextButton
+
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -12,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -26,12 +32,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.planruler.designsystem.localization.localizedUi
 import com.planruler.designsystem.localization.UiTextKey
@@ -42,12 +52,14 @@ import com.planruler.designsystem.theme.Space
 import com.planruler.fabrication3d.Fabrication3DEngine
 import com.planruler.model.AppLanguage
 import com.planruler.model.AppSettings
+import com.planruler.model.IsoOffsetRequest
 import com.planruler.project.api.ProjectRepository
 import com.planruler.pipecalculator.ExpansionVesselInput
 import com.planruler.pipecalculator.ExpansionVesselResult
 import com.planruler.pipecalculator.ECCENTRIC_REDUCER_CATALOG
 import com.planruler.pipecalculator.ELBOW_45_3D_CATALOG
 import com.planruler.pipecalculator.EQUAL_TEE_CATALOG
+import com.planruler.pipecalculator.WELD_NECK_FLANGE_TYPE11_CATALOG
 import com.planruler.pipecalculator.FLANGE_CONNECTING_DIMENSIONS
 import com.planruler.pipecalculator.HydraulicInput
 import com.planruler.pipecalculator.HydraulicResult
@@ -71,7 +83,19 @@ import com.planruler.pipecalculator.waterAt
 import java.util.Locale
 
 object PipeCalculatorTags {
+    const val OffsetModePicker = "pipe_offset_mode_picker"
+    const val OffsetElbows = "pipe_offset_elbows"
+    const val OffsetGeometry = "pipe_offset_geometry"
+    const val OffsetWelded = "pipe_offset_welded"
+    const val OffsetManual = "pipe_offset_manual"
+    const val OffsetDetails = "pipe_offset_details"
+    const val OffsetToDrawing = "quick-offset-to-drawing"
+    const val OffsetTravel = "pipe_offset_travel"
+    const val OffsetConfirm = "pipe_offset_confirm"
     const val Root = "pipe_calculator_root"
+    const val OffsetTab = "pipe_tab_offset"
+    const val WorkshopTab = "pipe_tab_workshop"
+    const val CatalogTab = "pipe_tab_catalog"
     const val OffsetPage = "pipe_offset_page"
     const val InstallerSiteWeldHint = "installer_site_weld_hint"
     const val InstallerCutList = "installer_cut_list"
@@ -209,6 +233,7 @@ private enum class CatalogSection { PIPES, ELBOWS, TEES, REDUCERS, FLANGES }
 fun PipeCalculatorScreen(
     language: AppLanguage,
     fabrication3d: Fabrication3DEngine,
+    onDrawOffset: (IsoOffsetRequest) -> Unit,
     modifier: Modifier = Modifier,
     projectRepository: ProjectRepository? = null,
     onProjectsChanged: () -> Unit = {},
@@ -216,41 +241,43 @@ fun PipeCalculatorScreen(
     onSettings: (AppSettings) -> Unit = {},
 ) {
     val text = CalculatorText(language)
-    var selected by rememberSaveable { mutableStateOf<CalculatorTool?>(null) }
-    var sharedCircuit by remember { mutableStateOf<HydraulicInput?>(null) }
+    var tool by rememberSaveable { mutableStateOf(CalculatorTool.OFFSET) }
+    var showStandards by rememberSaveable { mutableStateOf(false) }
+    val tabState = rememberSaveableStateHolder()
     Column(modifier.fillMaxSize().testTag(PipeCalculatorTags.Root)) {
-        val active = selected
-        if (active == null) {
-            WorkshopHome(language = language, onSelect = { selected = it })
-        } else {
-            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Space.x2),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PlanRulerIconButton(
-                        icon = PlanRulerIcons.Back,
-                        description = uiText(language, UiTextKey.BACK_TO_WORKSHOP),
-                        onClick = { selected = null },
-                    )
-                    Text(text.tab(active), style = MaterialTheme.typography.titleLarge)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @Composable
+            fun tab(target: CalculatorTool, title: String, tag: String) {
+                val selected = target == tool
+                val colors = MaterialTheme.colorScheme
+                Surface(selected = selected, onClick = { tool = target },
+                    modifier = Modifier.weight(if (target == CalculatorTool.INSTALLATION) .55f else 1f)
+                        .testTag(tag),
+                    color = if (selected) colors.secondaryContainer else colors.surface,
+                    contentColor = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                    shape = MaterialTheme.shapes.small,
+                    border = if (selected) null else BorderStroke(1.dp, colors.outline)) {
+                    Box(Modifier.heightIn(min = 42.dp).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+                        Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
-            when (active) {
-                CalculatorTool.OFFSET -> OffsetCalculatorPage(language)
-                CalculatorTool.HYDRAULICS -> HydraulicsPage(text) { sharedCircuit = it }
-                CalculatorTool.HEATING -> HeatDesignPage(language, sharedCircuit)
-                CalculatorTool.INSTALLATION -> FabricationWorkshop(
-                    language = language,
-                    fabrication3d = fabrication3d,
-                    projectRepository = projectRepository,
-                    onProjectsChanged = onProjectsChanged,
-                    settings = settings,
-                    onSettings = onSettings,
-                )
-                CalculatorTool.EXPANSION -> ExpansionPage(text)
-                CalculatorTool.CATALOG -> CatalogPage(text)
-                CalculatorTool.GAS_CH -> GasGuardPage(text)
+            tab(CalculatorTool.OFFSET, localizedUi(language, "Этаж", "Offset"), PipeCalculatorTags.OffsetTab)
+            tab(CalculatorTool.INSTALLATION, "3D", PipeCalculatorTags.WorkshopTab)
+            tab(CalculatorTool.CATALOG, text.catalogShort, PipeCalculatorTags.CatalogTab)
+        }
+        tabState.SaveableStateProvider(tool.name) {
+            when (tool) {
+                CalculatorTool.OFFSET -> OffsetCalculatorPage(language, onDrawOffset)
+                CalculatorTool.CATALOG -> if (showStandards) {
+                    Column {
+                        TextButton({ showStandards = false }) { Text("‹ " + text.catalogShort) }
+                        CatalogPage(text)
+                    }
+                } else PipeLibraryScreen(language, onStandardDimensions = { showStandards = true })
+                else -> FabricationWorkshop(language, fabrication3d, projectRepository = projectRepository,
+                    onProjectsChanged = onProjectsChanged, settings = settings, onSettings = onSettings)
             }
         }
     }
@@ -617,6 +644,8 @@ private fun InstallationPage(text: CalculatorText) {
 
 @Composable
 private fun CatalogPage(text: CalculatorText) {
+    val unit = text.sizes.mm
+    val focus = LocalFocusManager.current
     var query by rememberSaveable { mutableStateOf("") }
     var section by rememberSaveable { mutableStateOf(CatalogSection.PIPES) }
     var selectedPn by rememberSaveable { mutableStateOf(16) }
@@ -632,9 +661,11 @@ private fun CatalogPage(text: CalculatorText) {
         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { PageHeading(text.catalogTitle, text.catalogBody) }
+        item { Text(text.catalogTitle, style = MaterialTheme.typography.titleMedium) }
         item {
             OutlinedTextField(query, { query = it.take(80) }, label = { Text(text.catalogSearch) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 modifier = Modifier.fillMaxWidth().testTag("catalog-search"))
         }
         item {
@@ -645,7 +676,7 @@ private fun CatalogPage(text: CalculatorText) {
                 items(CatalogSection.entries) { item ->
                     FilterChip(
                         selected = section == item,
-                        onClick = { section = item },
+                        onClick = { focus.clearFocus(); section = item },
                         label = { Text(text.catalogSection(item)) },
                     )
                 }
@@ -694,8 +725,8 @@ private fun CatalogPage(text: CalculatorText) {
                     catalogMatches(query, "DN${it.dn}", it.outsideDiameterMm.toString(), it.wallThicknessMm.toString(), it.material)
                 }, key = { it.id }) { pipe ->
                     CatalogRow(
-                        "DN ${pipe.dn} · Ø ${format(pipe.outsideDiameterMm, 1)} × ${format(pipe.wallThicknessMm, 1)} mm",
-                        "ID ${format(pipe.innerDiameterMm, 1)} mm · ${format(pipe.theoreticalMassKgM, 3)} kg/m",
+                        "DN ${pipe.dn} · Ø ${format(pipe.outsideDiameterMm, 1)} × ${format(pipe.wallThicknessMm, 1)} $unit",
+                        "Øi ${format(pipe.innerDiameterMm, 1)} $unit · ${format(pipe.theoreticalMassKgM, 3)} ${text.sizes.massPerMetre}",
                     )
                 }
                 item { CatalogSource(text, PIPE_INSTALLATION_SERIES.first().source.organisation, PIPE_INSTALLATION_SERIES.first().source.document) }
@@ -703,12 +734,12 @@ private fun CatalogPage(text: CalculatorText) {
             CatalogSection.ELBOWS -> {
                 selectedElbow?.let { selected ->
                     item { ElbowSizingCard(selected, text) }
-                    item { AnimatedElbowPreview(selected, text.elbowAnimationDescription) }
+                    item { AnimatedElbowPreview(selected, text.elbowAnimationDescription, unit) }
                 }
                 items(visibleElbows, key = { it.id }) { elbow ->
                     CatalogRow(
-                        "DN ${elbow.dn} · Ø ${format(elbow.outsideDiameterMm, 1)} × ${format(elbow.wallThicknessMm, 1)} mm",
-                        "45° · R ${format(elbow.centerlineRadiusMm, 1)} ± ${format(elbow.radiusToleranceMm, 1)} mm · A ${format(elbow.centerToEndMm, 1)} mm",
+                        "DN ${elbow.dn} · Ø ${format(elbow.outsideDiameterMm, 1)} × ${format(elbow.wallThicknessMm, 1)} $unit",
+                        "45° · R ${format(elbow.centerlineRadiusMm, 1)} ± ${format(elbow.radiusToleranceMm, 1)} $unit · A ${format(elbow.centerToEndMm, 1)} $unit",
                     )
                 }
                 item { CatalogSource(text, ELBOW_45_3D_CATALOG.first().source.organisation, ELBOW_45_3D_CATALOG.first().source.document) }
@@ -718,8 +749,8 @@ private fun CatalogPage(text: CalculatorText) {
                     catalogMatches(query, "DN${it.dn}", it.outsideDiameterMm.toString(), it.material)
                 }, key = { it.id }) { tee ->
                     CatalogRow(
-                        "DN ${tee.dn} · Ø ${format(tee.outsideDiameterMm, 1)} × ${format(tee.wallThicknessMm, 1)} mm",
-                        "L ${format(tee.overallRunMm, 0)} mm · A ${format(tee.centerToEndMm, 0)} mm",
+                        "DN ${tee.dn} · Ø ${format(tee.outsideDiameterMm, 1)} × ${format(tee.wallThicknessMm, 1)} $unit",
+                        "L ${format(tee.overallRunMm, 0)} $unit · A ${format(tee.centerToEndMm, 0)} $unit",
                     )
                 }
                 item { CatalogSource(text, EQUAL_TEE_CATALOG.first().source.organisation, EQUAL_TEE_CATALOG.first().source.document) }
@@ -730,32 +761,36 @@ private fun CatalogPage(text: CalculatorText) {
                 }, key = { it.id }) { reducer ->
                     CatalogRow(
                         "DN ${reducer.largeDn} → DN ${reducer.smallDn}",
-                        "Ø ${format(reducer.largeOutsideDiameterMm, 1)} → ${format(reducer.smallOutsideDiameterMm, 1)} mm · L ${format(reducer.lengthMm, 0)} mm",
+                        "Ø ${format(reducer.largeOutsideDiameterMm, 1)} → ${format(reducer.smallOutsideDiameterMm, 1)} $unit · L ${format(reducer.lengthMm, 0)} $unit",
                     )
                 }
                 item { CatalogSource(text, ECCENTRIC_REDUCER_CATALOG.first().source.organisation, ECCENTRIC_REDUCER_CATALOG.first().source.document) }
             }
             CatalogSection.FLANGES -> {
+                item { Text(text.flangeLengthHint, style = MaterialTheme.typography.bodyMedium) }
                 item {
                     AnimatedFlangePreview(
                         FLANGE_CONNECTING_DIMENSIONS.single { it.pn == selectedPn && it.dn == selectedFlangeDn },
                         text.flangeAnimationDescription,
                         text.frontView,
                         text.profileByType,
+                        unit,
                     )
                 }
                 items(
                     FLANGE_CONNECTING_DIMENSIONS.filter { it.pn == selectedPn && catalogMatches(query, "DN${it.dn}", "PN${it.pn}", it.outsideDiameterMm.toString()) },
                     key = { it.id },
                 ) { flange ->
+                    val axial = WELD_NECK_FLANGE_TYPE11_CATALOG.firstOrNull { it.dn == flange.dn && it.pn == flange.pn }
                     CatalogRow(
-                        "DN ${flange.dn} · PN ${flange.pn}",
-                        "D ${format(flange.outsideDiameterMm, 0)} · k ${format(flange.boltCircleDiameterMm, 0)} mm · ${flange.boltHoleCount} × Ø ${format(flange.boltHoleDiameterMm, 0)} mm",
+                        "DN ${flange.dn} · PN ${flange.pn} · L ${axial?.faceToWeldMm?.let { format(it, 1) } ?: "—"} ${text.sizes.mm} · ${text.sizes.type11}",
+                        "D ${format(flange.outsideDiameterMm, 0)} · k ${format(flange.boltCircleDiameterMm, 0)} $unit · ${flange.boltHoleCount} × Ø ${format(flange.boltHoleDiameterMm, 0)} $unit",
                     )
                 }
                 item { CatalogSource(text, FLANGE_CONNECTING_DIMENSIONS.first().source.organisation, FLANGE_CONNECTING_DIMENSIONS.first().source.document) }
             }
         }
+        item { Text(text.catalogBody, style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -970,6 +1005,7 @@ private fun format(value: Double, decimals: Int): String =
     String.format(Locale.getDefault(), "%.${decimals}f", value)
 
 private class CalculatorText(private val language: AppLanguage) {
+    val sizes = com.planruler.designsystem.component.PipeSizeCopy(language)
     val catalogSearch get() = t("Поиск DN, диаметра, материала", "Search DN, diameter, material")
     val elbowDimensions get() = t("Размеры отвода по радиусу и углу", "Elbow dimensions by radius and angle")
     val elbowRadius get() = t("Радиус по оси R, мм", "Centerline radius R, mm")
@@ -1083,6 +1119,8 @@ private class CalculatorText(private val language: AppLanguage) {
     val calculateMass get() = t("Рассчитать массу", "Calculate mass")
     val theoreticalMass get() = t("Теоретическая масса", "Theoretical mass")
     val takeoutWarning get() = t("Монтажные размеры берите из лицензированного стандарта или каталога фактического изделия.", "Take-outs must come from a licensed standard or the datasheet of the actual fitting.")
+    val catalogShort get() = t("Каталог", "Catalog")
+    val flangeLengthHint get() = t("L — полный осевой размер фланца типа 11: от уплотнительной поверхности до конца приварной шейки. Прочерк — размер отсутствует в каталоге.", "L is the full axial length of a type 11 flange, from the sealing face to the weld end. A dash means no catalog dimension is available.")
     val catalogTitle get() = t("Таблицы сварных трубных элементов", "Welded pipe-element tables")
     val catalogBody get() = t(
         "Выборочные открытые ряды DN для труб и EN 10253-4/A, а также присоединительные размеры фланцев PN 6–40 по DIN EN 1092-1.",

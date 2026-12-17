@@ -69,7 +69,7 @@ data class PlanRulerDimens(
             TouchProfile.FINGER -> PlanRulerDimens(
                 profile = profile,
                 minTouchTarget = 48.dp,
-                toolButtonHeight = 56.dp,
+                toolButtonHeight = 48.dp,
                 vertexHandleRadius = 7.dp,
                 vertexHitRadius = 24.dp,
                 segmentHitTolerance = 16.dp,

@@ -1,0 +1,213 @@
+package com.planruler.feature.workspace
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.planruler.document.api.CaptureEvidence
+import com.planruler.document.api.RenderedPage
+import com.planruler.model.DocPoint
+import com.planruler.model.ProjectId
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+private fun frame(margin: Double): DoubleArray {
+    val end = 1 - margin
+    return doubleArrayOf(margin, margin, end, margin, end, end, margin, end)
+}
+
+private fun String.mmNumber() = replace(',', '.').toDoubleOrNull()?.takeIf { it in .01..1e7 }
+
+@Composable
+internal fun PhotoPlaneDialog(
+    page: RenderedPage,
+    evidence: CaptureEvidence?,
+    words: PlaneWords,
+    text: Wt,
+    viewModel: WorkspaceViewModel,
+    onOpen: (ProjectId) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val directory = LocalContext.current.filesDir
+    val scope = rememberCoroutineScope()
+    var xy by rememberSaveable { mutableStateOf(frame(0.0)) }
+    var edited by rememberSaveable { mutableStateOf(false) }
+    var edges by remember(page) { mutableStateOf<DoubleArray?>(null) }
+    LaunchedEffect(page) {
+        val detected = withContext(Dispatchers.Default) { PhotoSheetEdges.detect(page) }
+        if (detected != null) {
+            val coordinates = detected.flatMap { listOf(it.x, it.y) }.toDoubleArray()
+            edges = coordinates
+            if (!edited) xy = coordinates
+        }
+    }
+    var w by rememberSaveable { mutableStateOf("") }
+    var h by rememberSaveable { mutableStateOf("") }
+    var ratioText by rememberSaveable { mutableStateOf("1") }
+    var autoHeight by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    val points = List(4) { i -> DocPoint(xy[i * 2], xy[i * 2 + 1]) }
+    val plane = PhotoPlane.from(points)
+    val aspect = if (evidence != null) plane?.aspectFromCamera(evidence) else null
+    val width = w.mmNumber()
+    val estimate = if (aspect != null && width != null) width / aspect else null
+    val height = if (autoHeight) estimate else h.mmNumber()
+    val ratio = ratioText.mmNumber()?.takeIf { it in 1.0..1e6 }
+    val valid = plane != null && width != null && height != null && ratio != null &&
+        plane.output(width, height, ratio, page.pixelWidth, page.pixelHeight) != null
+    val presets = listOf(210 to 297, 297 to 420, 420 to 594, 594 to 841, 841 to 1189)
+    fun edge(i: Int, j: Int) = kotlin.math.hypot(
+        (points[i].x - points[j].x) * page.pixelWidth, (points[i].y - points[j].y) * page.pixelHeight,
+    )
+    val landscape = aspect?.let { it > 1 } ?: (edge(0, 1) + edge(2, 3) > edge(0, 3) + edge(1, 2))
+
+    Dialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.safeDrawingPadding().imePadding().fillMaxSize().padding(horizontal = 14.dp)) {
+                val focus = LocalFocusManager.current
+                val fittedHeight = (maxWidth - 30.dp) * (page.pixelHeight.toFloat() / page.pixelWidth) + 30.dp
+                val preview = minOf(maxHeight - 497.dp, fittedHeight).coerceIn(176.dp, 620.dp)
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(words.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                        TextButton(onDismiss, enabled = !busy) { Text(text.cancel) }
+                    }
+                    Text(words.drag, style = MaterialTheme.typography.bodyMedium)
+                    PhotoPlanePicker(
+                        page, points, plane,
+                        { next -> edited = true; xy = next.flatMap { listOf(it.x, it.y) }.toDoubleArray() }, !busy,
+                        Modifier.fillMaxWidth().height(preview),
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        edges?.let { detected ->
+                            FilterChip(
+                                selected = xy.contentEquals(detected),
+                                onClick = { edited = true; xy = detected; focus.clearFocus() }, enabled = !busy,
+                                label = { Text(words.sheet) }, modifier = Modifier.testTag("plane-sheet"),
+                            )
+                        }
+                        OutlinedButton(
+                            { edited = true; xy = frame(0.0); focus.clearFocus() }, Modifier.testTag("plane-full"), enabled = !busy,
+                            contentPadding = PaddingValues(horizontal = 10.dp),
+                        ) { Text(words.full) }
+                        presets.forEachIndexed { i, (short, long) ->
+                            val label = "A${4 - i}"
+                            val x = if (landscape) long else short
+                            val y = if (landscape) short else long
+                            FilterChip(
+                                selected = !autoHeight && w == x.toString() && h == y.toString(),
+                                onClick = { focus.clearFocus(); autoHeight = false; w = x.toString(); h = y.toString() },
+                                label = { Text(label) }, enabled = !busy, modifier = Modifier.testTag("plane-$label"),
+                            )
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        PlaneInput(w, { w = it }, "${words.width}, ${words.mm}", !busy, Modifier.weight(1f).testTag("plane-width"))
+                        TextButton(
+                            { val before = w; w = h; h = before }, Modifier.width(46.dp).testTag("plane-swap").semantics { contentDescription = words.swap },
+                            enabled = !busy && !autoHeight, contentPadding = PaddingValues(0.dp),
+                        ) { Text("⇄", style = MaterialTheme.typography.titleLarge) }
+                        val display = if (autoHeight) estimate?.let { "≈ %.2f".format(Locale.getDefault(), it) }.orEmpty() else h
+                        PlaneInput(display, { h = it }, "${words.height}, ${words.mm}", !busy, Modifier.weight(1f).testTag("plane-height"), readOnly = autoHeight)
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        PlaneInput(ratioText, { ratioText = it }, words.scale, !busy, Modifier.width(126.dp).testTag("plane-ratio"), true)
+                        Text(words.format, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    }
+                    if (aspect != null || autoHeight) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(
+                                selected = autoHeight,
+                                onClick = { focus.clearFocus(); autoHeight = !autoHeight },
+                                enabled = !busy && (autoHeight || estimate != null),
+                                label = { Text(if (autoHeight) words.manual else words.estimate) },
+                                modifier = Modifier.testTag("plane-estimate"),
+                            )
+                            val focal = evidence?.metadata?.focalLength35Mm
+                            Text(
+                                if (autoHeight) words.approximate else if (focal != null) "EXIF · ${focal.toInt()} ${words.mm} (35 mm)" else "EXIF",
+                                style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    val status = when {
+                        error -> words.failed
+                        plane == null -> words.invalid
+                        aspect == null -> words.needBoth
+                        else -> null
+                    }
+                    if (status != null) Text(
+                        status, style = MaterialTheme.typography.bodySmall,
+                        color = if (plane == null || error || autoHeight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = {
+                            if (busy || !valid) return@Button
+                            busy = true
+                            error = false
+                            scope.launch {
+                                val id = viewModel.rectifyPhoto(directory, plane, width, height, ratio, autoHeight, words.copy)
+                                busy = false
+                                if (id == null) error = true else onOpen(id)
+                            }
+                        },
+                        enabled = valid && !busy,
+                        modifier = Modifier.padding(vertical = 8.dp).fillMaxWidth().heightIn(min = 48.dp).testTag("plane-create"),
+                    ) {
+                        if (busy) CircularProgressIndicator(Modifier.size(23.dp), strokeWidth = 2.dp)
+                        else Text(words.create)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaneInput(
+    value: String,
+    update: (String) -> Unit,
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier,
+    ratio: Boolean = false,
+    readOnly: Boolean = false,
+) {
+    val focus = LocalFocusManager.current
+    OutlinedTextField(
+        value, { raw -> update(raw.filter { it.isDigit() || it == '.' || it == ',' }.take(11)) },
+        label = { Text(label, maxLines = 1) }, singleLine = true, modifier = modifier, enabled = enabled, readOnly = readOnly,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        prefix = if (ratio) ({ Text("1 : ") }) else null,
+    )
+}

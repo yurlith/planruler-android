@@ -19,11 +19,12 @@ class OffsetDiagramLayoutTest {
         Screen(1700f, 700f, 2.0f), // tablet landscape
     )
 
-    private fun layout(result: PipeOffsetResult, screen: Screen, od: Double? = 60.3): OffsetDiagram {
+    private fun layout(result: PipeOffsetResult, screen: Screen, od: Double? = 60.3, showCut: Boolean = true): OffsetDiagram {
         val labelHeight = 13f * screen.unit * 1.17f
         fun mm(value: Double) = String.format(Locale.GERMANY, "%.1f", value)
         return layoutOffsetDiagram(
             result = result,
+            showCut = showCut,
             pipeOutsideDiameterMm = od,
             widthPx = screen.width,
             heightPx = screen.height,
@@ -97,6 +98,35 @@ class OffsetDiagramLayoutTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    fun `centreline only sketch never marks an unverified cut`() {
+        val result = pipeOffset(PipeOffsetInput(500.0, 0.0, 45.0, 0.0, 0.0))
+        val diagram = layout(result, screens.first(), od = null, showCut = false)
+        assertEquals(null, diagram.cut)
+        assertFalse(diagram.labels.any { it.kind == DiagramLabelKind.CUT })
+        assertTrue(diagram.labels.any { it.kind == DiagramLabelKind.TRAVEL })
+        assertTrue(diagram.labels.any { it.kind == DiagramLabelKind.OFFSET })
+    }
+
+    @Test
+    fun `large fonts on a short screen still leave a visible scaled pipe`() {
+        val screen = Screen(639f, 93f, 2.25f) // 320 dp screen, large text, after surrounding padding
+        for (angle in listOf(15.0, 45.0, 90.0)) {
+            val result = pipeOffset(PipeOffsetInput(500.0, angleDeg = angle, takeoutMm = 40.0))
+            val sketch = layout(result, screen)
+            assertTrue(sketch.labels.isEmpty())
+            assertTrue(sketch.dimensions.isEmpty())
+            assertNotNull(sketch.cut)
+            assertTrue(sketch.runIn.a.x > 0 && sketch.runOut.b.x < screen.width)
+            assertTrue(sketch.runIn.a.y < screen.height && sketch.runOut.b.y > 0)
+            val rise = sketch.sloped.a.y - sketch.sloped.b.y
+            assertTrue(rise > 50f)
+            assertEquals(result.advanceMm / result.offsetMm,
+                ((sketch.sloped.b.x - sketch.sloped.a.x) / rise).toDouble(), 1e-3)
+            assertEquals(null, layout(result, screen, showCut = false).cut)
         }
     }
 

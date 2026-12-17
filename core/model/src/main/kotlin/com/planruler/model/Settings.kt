@@ -19,7 +19,7 @@ enum class ProjectSort { MODIFIED, CREATED, NAME, MEASUREMENTS }
 
 data class AppSettings(
     val language: AppLanguage = AppLanguage.ENGLISH,
-    val theme: ThemePreference = ThemePreference.SYSTEM,
+    val theme: ThemePreference = ThemePreference.LIGHT,
     val dynamicColor: Boolean = false,
     val touchProfile: TouchProfile = TouchProfile.FINGER,
     val handedness: Handedness = Handedness.RIGHT,

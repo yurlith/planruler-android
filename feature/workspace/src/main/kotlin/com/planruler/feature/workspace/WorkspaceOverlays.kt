@@ -109,6 +109,10 @@ fun CalibrationSheet(
     calibration: Calibration?,
     allowRatio: Boolean,
     text: Wt,
+    planeTitle: String,
+    planeHint: String,
+    onPhotoPlane: (() -> Unit)?,
+    checkTitle: String,
     onStep: (CalibrationStep) -> Unit,
     onPickPoints: () -> Unit,
     onApplyLength: (Double, LengthUnit, String) -> Unit,
@@ -133,6 +137,9 @@ fun CalibrationSheet(
             SheetHeader(text.calibrate)
             when (step) {
                 CalibrationStep.CHOICE -> {
+                    if (calibration?.audit?.photoPlane != null) {
+                        MethodCard(checkTitle, calibration.description) { onStep(CalibrationStep.VERIFY) }
+                    }
                     MethodCard(text.calibrationByLength, text.calibrationByLengthHint) {
                         onStep(CalibrationStep.LENGTH)
                         onPickPoints()
@@ -141,6 +148,8 @@ fun CalibrationSheet(
                         MethodCard(text.calibrationByRatio, text.calibrationByRatioHint) {
                             onStep(CalibrationStep.RATIO)
                         }
+                    } else if (onPhotoPlane != null) {
+                        MethodCard(planeTitle, planeHint, onPhotoPlane)
                     } else {
                         Text(
                             text.imageCalibration,

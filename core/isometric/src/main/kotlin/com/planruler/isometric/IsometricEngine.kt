@@ -1,6 +1,8 @@
 package com.planruler.isometric
 
 import com.planruler.model.IsoComponent
+import com.planruler.model.FittingCatalog
+import com.planruler.model.SwissPipeLibrary
 import com.planruler.model.IsoComponentId
 import com.planruler.model.IsoComponentKind
 import com.planruler.model.IsoNode
@@ -80,10 +82,13 @@ class IsometricEngine(
         mutableState.value = IsoEngineState(sheet)
     }
 
-    fun addRun(start: RunStart, delta: Vec3, spec: IsoPipeSpec): IsoResult<RunAdded> {
+    fun addRun(
+        start: RunStart, delta: Vec3, spec: IsoPipeSpec, connectExisting: Boolean = true,
+        separateStart: Boolean = false,
+    ): IsoResult<RunAdded> {
         if (!delta.isFinite || delta.length < IsoNetwork.MIN_LENGTH_MM) return IsoResult.Error(IsoError.ZeroLength)
         var draft = sheet
-        val startNode = when (val resolved = resolveStart(draft, start)) {
+        val startNode = when (val resolved = resolveStart(draft, start, connectExisting && !separateStart)) {
             is IsoResult.Error -> return resolved
             is IsoResult.Ok -> {
                 draft = resolved.value.first
@@ -99,13 +104,22 @@ class IsometricEngine(
         }
         if (overlaps) return IsoResult.Error(IsoError.Overlap)
         val end = origin + delta
+        // Isolating joints permits crossings, never two lengths occupying the same axis.
+        if ((!connectExisting || separateStart) && network.sheet.pipes.any { pipe ->
+                val a = network.position(pipe.from) ?: return@any false
+                val b = network.position(pipe.to) ?: return@any false
+                val va = a - origin; val vb = b - origin
+                val ta = va.dot(direction); val tb = vb.dot(direction)
+                (va - direction * ta).length <= MERGE_MM && (vb - direction * tb).length <= MERGE_MM &&
+                    minOf(maxOf(ta, tb), delta.length) - maxOf(minOf(ta, tb), 0.0) > MERGE_MM
+            }) return IsoResult.Error(IsoError.Overlap)
 
         var joined = false
-        var endNode: IsoNodeId? = draft.nodes.firstOrNull { it.position.toVec().distanceTo(end) <= MERGE_MM }?.id
+        var endNode: IsoNodeId? = if (connectExisting) draft.nodes.firstOrNull { it.position.toVec().distanceTo(end) <= MERGE_MM }?.id else null
         if (endNode == startNode) return IsoResult.Error(IsoError.ZeroLength)
         if (endNode != null) {
             joined = true
-        } else {
+        } else if (connectExisting) {
             val hostPipe = draft.pipes.firstOrNull { pipe ->
                 val a = network.position(pipe.from) ?: return@firstOrNull false
                 val b = network.position(pipe.to) ?: return@firstOrNull false
@@ -136,7 +150,7 @@ class IsometricEngine(
         }
 
         // Existing nodes lying exactly on the new run become joints, keeping the topology true.
-        val stops = draft.nodes
+        val stops = (if (connectExisting) draft.nodes else emptyList())
             .filter { it.id != startNode && it.id != endId }
             .mapNotNull { node ->
                 val (distance, t) = distanceToSegment(node.position.toVec(), origin, end)
@@ -157,6 +171,26 @@ class IsometricEngine(
         return IsoResult.Ok(RunAdded(created.last().id, created.map { it.id }, startNode, endId, joined || stops.isNotEmpty()))
     }
 
+    /** Adds a complete connected path with one undo step; any refused leg leaves the sheet unchanged. */
+    fun addPath(start: RunStart, deltas: List<Vec3>, spec: IsoPipeSpec, connectExisting: Boolean = true): IsoResult<List<RunAdded>> {
+        if (deltas.isEmpty() || deltas.size > 64) return IsoResult.Error(IsoError.Invalid("Path must contain 1 to 64 runs"))
+        // Build privately: a refused leg must leave neither half an offset nor a split host pipe.
+        val draft = IsometricEngine(sheet, clock, idGenerator, historyLimit = 1)
+        val added = mutableListOf<RunAdded>()
+        var next = start
+        for (delta in deltas) {
+            when (val result = draft.addRun(next, delta, spec, connectExisting)) {
+                is IsoResult.Error -> return result
+                is IsoResult.Ok -> {
+                    added += result.value
+                    next = RunStart.Node(result.value.endNodeId)
+                }
+            }
+        }
+        commit(draft.sheet)
+        return IsoResult.Ok(added)
+    }
+
     /** Sets the true length of a run; the side of [keep] stays, everything beyond moves along the run. */
     fun setPipeLength(pipeId: IsoPipeId, lengthMm: Double, keep: IsoNodeId? = null): IsoResult<Unit> {
         if (!lengthMm.isFinite() || lengthMm < IsoNetwork.MIN_LENGTH_MM) return IsoResult.Error(IsoError.ZeroLength)
@@ -171,6 +205,12 @@ class IsometricEngine(
         val side = network.sideOf(pipe, anchor) ?: return IsoResult.Error(IsoError.Loop)
         val shift = (movingPosition - anchorPosition) / current * (lengthMm - current)
         commit(translate(sheet, side, shift))
+        return IsoResult.Ok(Unit)
+    }
+
+    fun stretchAtJoint(drag: IsoNodeDrag, target: Vec3): IsoResult<Unit> {
+        val updated = drag.preview(sheet, target)
+        if (updated !== sheet) commit(updated)
         return IsoResult.Ok(Unit)
     }
 
@@ -253,6 +293,29 @@ class IsometricEngine(
         return IsoResult.Ok(Unit)
     }
 
+    /** Bind a validated manufacturer part and any confirmed DN conversions as one undo step. */
+    fun setFitting(nodeId: IsoNodeId, plan: IsoPlacement?): IsoResult<Unit> {
+        val network = IsoNetwork(sheet)
+        val node = network.nodesById[nodeId] ?: return IsoResult.Error(IsoError.NotFound(nodeId.value))
+        if (plan != null) {
+            val row = FittingCatalog.entries.firstOrNull { it.article == plan.joint.article }
+            if (row == null || plan !in IsoCuts.options(network, nodeId, row)) {
+                return IsoResult.Error(IsoError.Invalid("Incompatible fitting"))
+            }
+        }
+        if (node.fitting != plan?.joint || !plan?.pipeChanges.isNullOrEmpty()) {
+            val pipes = sheet.pipes.map { pipe ->
+                val entry = plan?.pipeChanges?.get(pipe.id) ?: return@map pipe
+                pipe.copy(spec = SwissPipeLibrary.spec(entry, pipe.spec.system).copy(colorArgb = pipe.spec.colorArgb))
+            }
+            commit(sheet.copy(
+                nodes = sheet.nodes.map { if (it.id == nodeId) it.copy(fitting = plan?.joint) else it },
+                pipes = pipes,
+            ))
+        }
+        return IsoResult.Ok(Unit)
+    }
+
     fun setPipeSpec(pipeIds: Collection<IsoPipeId>, spec: IsoPipeSpec): IsoResult<Int> {
         val targets = pipeIds.toSet()
         val count = sheet.pipes.count { it.id in targets }
@@ -305,6 +368,10 @@ class IsometricEngine(
 
     fun setProjection(style: IsoProjectionStyle) {
         if (style != sheet.projection) commit(sheet.copy(projection = style))
+    }
+
+    fun setGridStyle(style: com.planruler.model.IsoGridStyle) {
+        if (style != sheet.gridStyle) commit(sheet.copy(gridStyle = style))
     }
 
     fun setGridStep(stepMm: Double): IsoResult<Unit> {
@@ -364,10 +431,10 @@ class IsometricEngine(
         undo.addLast(sheet)
         while (undo.size > historyLimit) undo.removeFirst()
         redo.clear()
-        mutableState.value = IsoEngineState(next.copy(modifiedAtEpochMs = clock()), canUndo = true, canRedo = false)
+        mutableState.value = IsoEngineState(IsoCuts.reconcile(next).copy(modifiedAtEpochMs = clock()), canUndo = true, canRedo = false)
     }
 
-    private fun resolveStart(draft: IsometricSheet, start: RunStart): IsoResult<Pair<IsometricSheet, IsoNodeId>> = when (start) {
+    private fun resolveStart(draft: IsometricSheet, start: RunStart, connectExisting: Boolean): IsoResult<Pair<IsometricSheet, IsoNodeId>> = when (start) {
         is RunStart.Node ->
             if (draft.nodes.any { it.id == start.id }) IsoResult.Ok(draft to start.id)
             else IsoResult.Error(IsoError.NotFound(start.id.value))
@@ -379,6 +446,12 @@ class IsometricEngine(
             } else {
                 val length = network.length(pipe)
                 when {
+                    !connectExisting -> {
+                        val a = network.position(pipe.from)!!
+                        val b = network.position(pipe.to)!!
+                        val point = a + (b - a) * (start.distanceMm / length).coerceIn(0.0, 1.0)
+                        resolveStart(draft, RunStart.Point(point), false)
+                    }
                     start.distanceMm <= MERGE_MM -> IsoResult.Ok(draft to pipe.from)
                     start.distanceMm >= length - MERGE_MM -> IsoResult.Ok(draft to pipe.to)
                     else -> split(draft, pipe.id, start.distanceMm)
@@ -389,12 +462,12 @@ class IsometricEngine(
             if (!start.position.isFinite) {
                 IsoResult.Error(IsoError.Invalid("Position must be finite"))
             } else {
-                val existing = draft.nodes.firstOrNull { it.position.toVec().distanceTo(start.position) <= MERGE_MM }
+                val existing = if (connectExisting) draft.nodes.firstOrNull { it.position.toVec().distanceTo(start.position) <= MERGE_MM } else null
                 if (existing != null) {
                     IsoResult.Ok(draft to existing.id)
                 } else {
                     val network = IsoNetwork(draft)
-                    val host = draft.pipes.firstOrNull { pipe ->
+                    val host = (if (connectExisting) draft.pipes else emptyList()).firstOrNull { pipe ->
                         val a = network.position(pipe.from) ?: return@firstOrNull false
                         val b = network.position(pipe.to) ?: return@firstOrNull false
                         distanceToSegment(start.position, a, b).first <= MERGE_MM
@@ -433,7 +506,14 @@ class IsometricEngine(
             }
         }
         val pipes = draft.pipes.flatMap { if (it.id == pipe.id) listOf(first, second) else listOf(it) }
-        return IsoResult.Ok(draft.copy(nodes = draft.nodes + middle, pipes = pipes, components = components) to middle.id)
+        val nodes = draft.nodes.map { it.remapPort(pipe.to, pipe.id, second.id) } + middle
+        return IsoResult.Ok(draft.copy(nodes = nodes, pipes = pipes, components = components) to middle.id)
+    }
+
+    private fun IsoNode.remapPort(at: IsoNodeId, old: IsoPipeId, replacement: IsoPipeId): IsoNode {
+        val part = fitting ?: return this
+        if (id != at) return this
+        return copy(fitting = part.copy(portPipes = part.portPipes.map { if (it == old) replacement else it }))
     }
 
     private fun heal(network: IsoNetwork, nodeId: IsoNodeId, first: IsoPipe, second: IsoPipe): IsometricSheet {
@@ -464,7 +544,7 @@ class IsometricEngine(
             }
         }
         return sheet.copy(
-            nodes = sheet.nodes.filterNot { it.id == nodeId },
+            nodes = sheet.nodes.filterNot { it.id == nodeId }.map { it.remapPort(end, second.id, merged.id) },
             pipes = sheet.pipes.filterNot { it.id == second.id }.map { if (it.id == first.id) merged else it },
             components = components,
         )
@@ -506,6 +586,8 @@ class IsometricEngine(
                 id = com.planruler.model.IsometricSheetId(id),
                 name = name,
                 projection = projection,
+                // New drawings start at millimetre precision. Older sheets retain their saved step.
+                gridStepMm = 1.0,
                 createdAtEpochMs = nowEpochMs,
                 modifiedAtEpochMs = nowEpochMs,
             )

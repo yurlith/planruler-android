@@ -44,6 +44,13 @@ Date: 2026-08-15
 - EXIF `SubjectDistance` is treated only as a focus-plane hint. It is never
   applied as an image-wide scale. Ordinary camera metadata and Motion Photo
   still require a known length, confirmed metric depth or another metric anchor.
+- **Straighten photo** corrects a single flat rectangle. The automatic frame
+  works best on a bright sheet surrounded by darker material. Check all four
+  corners, the physical dimensions of this rectangle and the actual print
+  ratio. Curled paper, lens distortion, nonuniform print scaling and objects
+  at different depths can still bias measurements. The camera-assisted height
+  is an estimate. Verify a separate dimension in the corrected project.
+  See [Photo measurement](PHOTO_MEASUREMENT.md).
 - Camera-profile observations stay on the device, are deduplicated by source
   SHA-256 and are called stable only after at least three distinct photos with
   relative median absolute deviation at or below 2%. Statistical stability is

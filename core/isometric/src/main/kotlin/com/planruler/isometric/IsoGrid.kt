@@ -62,11 +62,18 @@ object IsoGrid {
         bounds: Rect2,
         spec: GridSpec,
         maxLines: Int = 1_200,
-    ): List<GridLine> {
+    ): List<GridLine> = familyLines(families(projection), bounds, spec, maxLines)
+
+    /** Orthogonal paper anchored at drawing zero, so panning never moves the lattice. */
+    fun squareLines(bounds: Rect2, spec: GridSpec, maxLines: Int = 1_200): List<GridLine> =
+        familyLines(listOf(GridFamily(P2(1.0, 0.0), P2(0.0, 1.0)),
+            GridFamily(P2(0.0, 1.0), P2(1.0, 0.0))), bounds, spec, maxLines)
+
+    private fun familyLines(families: List<GridFamily>, bounds: Rect2, spec: GridSpec, maxLines: Int): List<GridLine> {
         val step = spec.minorStepMm
         if (!step.isFinite() || step <= 0.0 || bounds.width <= 0.0 || bounds.height <= 0.0) return emptyList()
         val result = mutableListOf<GridLine>()
-        families(projection).forEach { family ->
+        families.forEach { family ->
             val normal = family.direction.perpendicular().normalized()
             val spacing = family.offset.dot(normal) * step
             if (abs(spacing) < 1e-12) return@forEach
@@ -117,7 +124,11 @@ object IsoGrid {
             IsoPlane.HORIZONTAL -> Vec3(0.0, 0.0, levelMm)
             IsoPlane.FRONT, IsoPlane.SIDE -> Vec3.ZERO
         }
-        val free = projection.unprojectOnPlane(point, origin, plane) ?: return null
+        // A triangular lattice does not have rectangular Voronoi cells. Rounding X and
+        // Y independently can pick a different intersection than the one under the pen.
+        val projectedOrigin = projection.project(origin)
+        val nearest = projectedOrigin + nearestNode(projection, point - projectedOrigin, stepMm)
+        val free = projection.unprojectOnPlane(nearest, origin, plane) ?: return null
         if (!stepMm.isFinite() || stepMm <= 0.0) return free
         fun snap(value: Double) = round(value / stepMm) * stepMm
         return when (plane) {
