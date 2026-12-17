@@ -112,3 +112,27 @@ python -B scripts/import_geberit_fittings.py --check
 Omit `--check` to refresh from manufacturer tables. The `--offline` option
 replays a complete local cache from an earlier download. Review changes to
 measurements and product coverage before updating the test expectations.
+
+### Isometric pipe cuts
+
+The drawing stores the article and the binding from each socket to the adjoining
+pipe. Dimensions are in millimetres. On every calculation the stored deductions
+are checked against the packaged catalogue, the actual diameters, series, service
+and directions. Changing a run can invalidate a part. In that case the editor
+and the CSV withhold the cut until the connection is corrected.
+
+* Measure between the flange sealing face, tee or elbow axis and free pipe end.
+  Subtract the two applicable Z dimensions from the true three-dimensional span.
+* Tee sockets follow the order through, branch, through. For instance Nussbaum
+  80010.24 uses Z1, Z2, Z3 and Geberit 620.121.00.1 uses Z, Z1, Z2.
+* A two-socket reducer has one distance between stops. Choose the stop coinciding
+  with the drawing point. The pipe on that side gets zero deduction. The other
+  pipe takes the whole Z. A spigot reducer accepts pipe on its socket side only
+  and uses the spigot tip as the reference. Never substitute H or L for missing Z.
+
+The lower bound for a piece between two press connections uses the L columns in
+[Optipress-Aquaplus §5.12.1](https://www.nussbaum.ch/de/t/systembeschrieb/optipress-aquaplus/planung-und-ausfuehrung/129-57.html),
+[Optipress-Therm §5.10.1](https://www.nussbaum.ch/de/t/systembeschrieb/optipress-therm/planung-und-ausfuehrung/119-29.html)
+and [Optiflex-Flowpress table 19](https://www.nussbaum.ch/upload/rm/sy/st/systembeschrieb-optiflex-299-1-082-pdf-10.pdf#page=25).
+Other series show the geometric cut only. Check installation clearances,
+minimum lengths and the exact combination of fittings in the product manual.

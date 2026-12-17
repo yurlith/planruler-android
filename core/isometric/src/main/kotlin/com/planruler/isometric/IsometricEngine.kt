@@ -1,6 +1,8 @@
 package com.planruler.isometric
 
 import com.planruler.model.IsoComponent
+import com.planruler.model.FittingCatalog
+import com.planruler.model.SwissPipeLibrary
 import com.planruler.model.IsoComponentId
 import com.planruler.model.IsoComponentKind
 import com.planruler.model.IsoNode
@@ -291,6 +293,29 @@ class IsometricEngine(
         return IsoResult.Ok(Unit)
     }
 
+    /** Bind a validated manufacturer part and any confirmed DN conversions as one undo step. */
+    fun setFitting(nodeId: IsoNodeId, plan: IsoPlacement?): IsoResult<Unit> {
+        val network = IsoNetwork(sheet)
+        val node = network.nodesById[nodeId] ?: return IsoResult.Error(IsoError.NotFound(nodeId.value))
+        if (plan != null) {
+            val row = FittingCatalog.entries.firstOrNull { it.article == plan.joint.article }
+            if (row == null || plan !in IsoCuts.options(network, nodeId, row)) {
+                return IsoResult.Error(IsoError.Invalid("Incompatible fitting"))
+            }
+        }
+        if (node.fitting != plan?.joint || !plan?.pipeChanges.isNullOrEmpty()) {
+            val pipes = sheet.pipes.map { pipe ->
+                val entry = plan?.pipeChanges?.get(pipe.id) ?: return@map pipe
+                pipe.copy(spec = SwissPipeLibrary.spec(entry, pipe.spec.system).copy(colorArgb = pipe.spec.colorArgb))
+            }
+            commit(sheet.copy(
+                nodes = sheet.nodes.map { if (it.id == nodeId) it.copy(fitting = plan?.joint) else it },
+                pipes = pipes,
+            ))
+        }
+        return IsoResult.Ok(Unit)
+    }
+
     fun setPipeSpec(pipeIds: Collection<IsoPipeId>, spec: IsoPipeSpec): IsoResult<Int> {
         val targets = pipeIds.toSet()
         val count = sheet.pipes.count { it.id in targets }
@@ -406,7 +431,7 @@ class IsometricEngine(
         undo.addLast(sheet)
         while (undo.size > historyLimit) undo.removeFirst()
         redo.clear()
-        mutableState.value = IsoEngineState(next.copy(modifiedAtEpochMs = clock()), canUndo = true, canRedo = false)
+        mutableState.value = IsoEngineState(IsoCuts.reconcile(next).copy(modifiedAtEpochMs = clock()), canUndo = true, canRedo = false)
     }
 
     private fun resolveStart(draft: IsometricSheet, start: RunStart, connectExisting: Boolean): IsoResult<Pair<IsometricSheet, IsoNodeId>> = when (start) {
@@ -481,7 +506,14 @@ class IsometricEngine(
             }
         }
         val pipes = draft.pipes.flatMap { if (it.id == pipe.id) listOf(first, second) else listOf(it) }
-        return IsoResult.Ok(draft.copy(nodes = draft.nodes + middle, pipes = pipes, components = components) to middle.id)
+        val nodes = draft.nodes.map { it.remapPort(pipe.to, pipe.id, second.id) } + middle
+        return IsoResult.Ok(draft.copy(nodes = nodes, pipes = pipes, components = components) to middle.id)
+    }
+
+    private fun IsoNode.remapPort(at: IsoNodeId, old: IsoPipeId, replacement: IsoPipeId): IsoNode {
+        val part = fitting ?: return this
+        if (id != at) return this
+        return copy(fitting = part.copy(portPipes = part.portPipes.map { if (it == old) replacement else it }))
     }
 
     private fun heal(network: IsoNetwork, nodeId: IsoNodeId, first: IsoPipe, second: IsoPipe): IsometricSheet {
@@ -512,7 +544,7 @@ class IsometricEngine(
             }
         }
         return sheet.copy(
-            nodes = sheet.nodes.filterNot { it.id == nodeId },
+            nodes = sheet.nodes.filterNot { it.id == nodeId }.map { it.remapPort(end, second.id, merged.id) },
             pipes = sheet.pipes.filterNot { it.id == second.id }.map { if (it.id == first.id) merged else it },
             components = components,
         )
@@ -554,6 +586,8 @@ class IsometricEngine(
                 id = com.planruler.model.IsometricSheetId(id),
                 name = name,
                 projection = projection,
+                // New drawings start at millimetre precision. Older sheets retain their saved step.
+                gridStepMm = 1.0,
                 createdAtEpochMs = nowEpochMs,
                 modifiedAtEpochMs = nowEpochMs,
             )

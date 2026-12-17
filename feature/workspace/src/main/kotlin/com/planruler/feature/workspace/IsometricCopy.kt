@@ -2,6 +2,7 @@ package com.planruler.feature.workspace
 
 import com.planruler.isometric.IsoAxis
 import com.planruler.isometric.IsoBillOfMaterials
+import com.planruler.isometric.IsoCutIssue
 import com.planruler.isometric.IsoExport
 import com.planruler.isometric.IsoFittingKind
 import com.planruler.isometric.IsoLabeler
@@ -10,9 +11,11 @@ import com.planruler.isometric.IsoSceneBuilder
 import com.planruler.isometric.IsoSceneStyle
 import com.planruler.isometric.IsoTakeoff
 import com.planruler.model.AppLanguage
+import com.planruler.model.FittingKind
 import com.planruler.model.IsoPipeSpec
 import com.planruler.model.IsoPipeSystem
 import com.planruler.model.IsometricSheet
+import com.planruler.model.SwissPipeLibrary
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -147,6 +150,9 @@ fun isoBomLines(bom: IsoBillOfMaterials, text: Wt, language: AppLanguage): List<
         listOfNotNull(nominal, branch).joinToString("×") { "DN$it" }.ifEmpty { "—" }
     val pieces = text.pieces
     val lines = mutableListOf<IsoBomLine>()
+    val wording = IsoCutText(language)
+    val sizes = wording.size
+    val labeler = IsometricLabeler(language)
     bom.pipes.forEach { pipe ->
         val vertical = if (pipe.verticalMm > 0.5) " (${text.isoVertical} ${number(pipe.verticalMm / 1_000.0, 2)} m)" else ""
         lines += IsoBomLine(
@@ -157,6 +163,49 @@ fun isoBomLines(bom: IsoBillOfMaterials, text: Wt, language: AppLanguage): List<
             pipe.material.orEmpty(),
             number(pipe.lengthMm / 1_000.0, 2),
             "m",
+        )
+    }
+    bom.cuts.forEachIndexed { index, cut ->
+        val spec = cut.pipe.spec
+        val entry = SwissPipeLibrary.entryFor(spec)
+        val tag = "${text.isoPipe} ${index + 1}" + cut.pipe.label?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+        val length = cut.lengthMm
+        val detail = if (length == null) {
+            val reason = wording.issue(cut.issue ?: IsoCutIssue.MISSING_Z)
+            val min = cut.minimumMm?.takeIf { cut.issue == IsoCutIssue.BELOW_MINIMUM }
+            "⚠ " + reason + (min?.let { " · ${wording.minimum} ${wording.mm(it)}" }.orEmpty())
+        } else {
+            // Format each operand only after computing the final length.
+            listOfNotNull(cut.spanMm, cut.a.zMm, cut.b.zMm).joinToString(" − ", transform = labeler::editableLength)
+        }
+        lines += IsoBomLine(
+            wording.cut,
+            "$tag · $detail",
+            system(spec.system),
+            entry?.let(sizes::physical) ?: spec.outsideDiameterMm?.let { "Ø${labeler.editableLength(it)}" } ?: size(spec.nominalDiameter),
+            entry?.let(sizes::series) ?: spec.material.orEmpty(),
+            length?.let(labeler::editableLength) ?: "—",
+            if (length != null) sizes.mm else "",
+        )
+    }
+    bom.articles.forEach { total ->
+        val row = total.fitting
+        val angle = row.angle?.let { " ${labeler.editableLength(it)}°" }.orEmpty()
+        val dimensions = buildList {
+            add(row.diameters.joinToString(" × ", prefix = "Ø", transform = labeler::editableLength))
+            if (row.kind == FittingKind.FLANGE) {
+                if (row.nominalSizes.isNotEmpty()) add("DN" + row.nominalSizes.joinToString("/"))
+                row.pressure?.let { add("PN$it") }
+            }
+        }
+        lines += IsoBomLine(
+            text.isoFittings,
+            "${wording.kind(row.kind)}$angle · ${row.article}",
+            system(total.system),
+            dimensions.joinToString(" · "),
+            "${row.manufacturer} ${sizes.variant(row.variant)}",
+            total.count.toString(),
+            pieces,
         )
     }
     bom.fittings.forEach { fitting ->

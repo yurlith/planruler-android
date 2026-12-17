@@ -68,6 +68,20 @@ data class IsoNode(
     val id: IsoNodeId,
     val position: IsoPoint,
     val label: String? = null,
+    val fitting: IsoJoint? = null,
+)
+
+/** One article per joint. Lists follow manufacturer order, index 1 is the tee branch.
+ * The saved deductions are checked against the catalogue again before cutting. */
+@Serializable
+data class IsoJoint(
+    val article: String,
+    val kind: FittingKind,
+    val diameters: List<Double>,
+    val portPipes: List<IsoPipeId?>,
+    val zMm: List<Double?>,
+    /** The pipe stop used as the drawing datum for a reducer. */
+    val referencePort: Int? = null,
 )
 
 @Serializable
@@ -109,8 +123,8 @@ data class IsoComponent(
 )
 
 /**
- * A persisted pipe isometric. Only the 3D network is stored: fittings, dimensions, the grid
- * and the bill of materials are derived by the isometric engine every time it is opened.
+ * The network includes explicit fitting choices. Remaining fittings, dimensions,
+ * grid and bill of materials are derived when the sheet is opened.
  */
 @Serializable
 data class IsometricSheet(

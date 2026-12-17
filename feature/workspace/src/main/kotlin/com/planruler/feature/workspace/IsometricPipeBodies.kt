@@ -26,8 +26,20 @@ internal fun DrawScope.drawPipeBodies(sheet: IsometricSheet, transform: com.plan
         .coerceIn(12.dp.toPx(), 26.dp.toPx())
     fun color(pipe: IsoPipe) = SwissPipeLibrary.family(pipe.spec.libraryFamilyId)?.let { Color(it.colorArgb) } ?: Color(0xFF9CCEFF)
     val collars = mutableListOf<Triple<Offset, Offset, Float>>()
+    val joints = mutableListOf<JointBody>()
     sheet.nodes.forEach { node ->
         val incident = network.incident[node.id].orEmpty()
+        if (node.fitting != null) {
+            val joint = jointBody(node, incident, points, projection, zoom, ::width)
+            if (joint != null) {
+                joints += joint
+                // Keep the round end caps behind the fitting and omit automatic seams/fillets.
+                joint.arms.forEach { arm ->
+                    arm.pipeId?.let { trims[it to node.id] = joint.center + arm.axis * (joint.reach * .5f) }
+                }
+                return@forEach
+            }
+        }
         if (incident.size != 2) return@forEach
         val p = points[node.id] ?: return@forEach
         val a = points[network.other(incident[0], node.id)] ?: return@forEach
@@ -94,6 +106,7 @@ internal fun DrawScope.drawPipeBodies(sheet: IsometricSheet, transform: com.plan
         val pipes = network.incident[node.id].orEmpty()
         if (pipes.size == 1) {
             val pipe = pipes.single()
+            if (trims.containsKey(pipe.id to node.id)) return@forEach
             val p = points[node.id] ?: return@forEach
             val other = points[network.other(pipe, node.id)] ?: return@forEach
             val ratio = pipe.spec.let { spec ->
@@ -104,4 +117,5 @@ internal fun DrawScope.drawPipeBodies(sheet: IsometricSheet, transform: com.plan
             drawPipeMouth(p, p - other, width(pipe), color(pipe), ratio)
         }
     }
+    joints.forEach { drawJoint(it) }
 }

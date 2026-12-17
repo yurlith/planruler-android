@@ -20,13 +20,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.planruler.designsystem.icon.PlanRulerIcons
 import com.planruler.model.Fitting
-import com.planruler.model.FittingCatalog
 import com.planruler.model.FittingKind
 
 @Composable
 internal fun ColumnScope.FittingDetail(
     row: Fitting, words: FittingCopy, saved: Boolean, toggle: () -> Unit, back: () -> Unit,
-    allowSwitch: Boolean, onSwitch: (Fitting) -> Unit,
+    alternatives: List<Fitting>, onSwitch: (Fitting) -> Unit, onPick: ((Fitting) -> Unit)?,
 ) {
     val context = LocalContext.current
     val uri = LocalUriHandler.current
@@ -35,8 +34,8 @@ internal fun ColumnScope.FittingDetail(
     val mm = words.sizes.mm
     val series = row.manufacturer + " · " + words.series(row)
     val data = remember(row) { row.dimensions.entries.sortedBy { if (it.key.startsWith("Z")) 0 else 1 } }
-    val related = remember(row, allowSwitch) {
-        if (allowSwitch && row.kind == FittingKind.ELBOW) FittingCatalog.entries.filter {
+    val related = remember(row, alternatives) {
+        if (row.kind == FittingKind.ELBOW) alternatives.filter {
             it.series == row.series && it.kind == row.kind && it.connection == row.connection &&
                 it.diameters == row.diameters && it.angle != null
         }.sortedBy { it.angle } else emptyList()
@@ -149,7 +148,14 @@ internal fun ColumnScope.FittingDetail(
         }, Modifier.weight(1f).testTag("fitting-source"), shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(6.dp)) {
             Text(words.source + " ↗", style = MaterialTheme.typography.labelMedium)
         }
-        Button({
+        if (onPick != null) {
+            Button({ onPick(row) }, Modifier.weight(1f).testTag("fitting-apply"),
+                shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(6.dp)) {
+                Icon(PlanRulerIcons.Check, null, Modifier.size(17.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(words.pick, style = MaterialTheme.typography.labelMedium)
+            }
+        } else Button({
             val lines = listOf(series + " · " + row.article, words.name(row) + " " + words.diameter(row) + if (row.diameters.isEmpty()) "" else " " + mm,
                 words.connection(row), data.joinToString(" · ") { (k,v) -> "$k " + number(v) + " $mm" },
                 row.holes?.let { words.holes + " " + it }.orEmpty(), row.source, row.dnSource.orEmpty()).filter { it.isNotBlank() }

@@ -38,13 +38,17 @@ import com.planruler.model.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Open from the library, a selected pipe, or the exact fitting used in an offset. */
+/** [initialKind] sets the opening filter. [eligibleArticles] constrains every path, including
+ * favourites and related angles. The caller navigates to the next step in [onPick]. */
 @Composable
 fun FittingBrowser(
     language: AppLanguage,
     pipe: PipeCatalogSize? = null,
     elbow: ElbowDimension? = null,
     initialQuery: String = "",
+    initialKind: FittingKind? = null,
+    eligibleArticles: Set<String>? = null,
+    onPick: ((Fitting) -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val words = remember(language) { FittingCopy(language) }
@@ -77,20 +81,33 @@ fun FittingBrowser(
     }
     Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top).height(availableHeight).testTag("fitting-browser")) {
-            val rows = all
+            val rows = remember(all, eligibleArticles) {
+                if (eligibleArticles == null) all else all?.filter { it.article in eligibleArticles }
+            }
             val active = rows?.firstOrNull { it.article == article && (elbow == null || it.matches(elbow)) }
             val focus = LocalFocusManager.current
             val keyboard = LocalSoftwareKeyboardController.current
             val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+            val choose = onPick?.let { pick ->
+                { item: Fitting ->
+                    if (eligibleArticles == null || item.article in eligibleArticles) {
+                        focus.clearFocus()
+                        keyboard?.hide()
+                        pick(item)
+                    }
+                }
+            }
             Column(Modifier.fillMaxSize().imePadding()) {
                 if (rows == null) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 } else if (active != null) {
                     FittingDetail(active, words, active.id in saved, { toggle(active) }, ::back,
-                        allowSwitch = elbow == null, onSwitch = { article = it.article })
+                        alternatives = if (elbow == null) rows.orEmpty() else emptyList(),
+                        onSwitch = { article = it.article }, onPick = choose)
                 } else {
                     holder.SaveableStateProvider("fittings") {
-                        FittingList(rows, pipe, words, initialQuery, saved, ::toggle, onClose) {
+                        FittingList(rows, pipe, words, initialQuery, initialKind, eligibleArticles != null,
+                            saved, ::toggle, onClose, choose) {
                             focus.clearFocus()
                             keyboard?.hide()
                             article = it.article
@@ -106,17 +123,22 @@ fun FittingBrowser(
 @Composable
 private fun ColumnScope.FittingList(
     all: List<Fitting>, pipe: PipeCatalogSize?, words: FittingCopy, initialQuery: String,
-    saved: Set<String>, toggle: (Fitting) -> Unit, close: () -> Unit, open: (Fitting) -> Unit,
+    initialKind: FittingKind?, restricted: Boolean, saved: Set<String>, toggle: (Fitting) -> Unit,
+    close: () -> Unit, onPick: ((Fitting) -> Unit)?, open: (Fitting) -> Unit,
 ) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     fun hideKeyboard() { focus.clearFocus(); keyboard?.hide() }
     val initial = remember(pipe) { FittingCatalog.seriesFor(pipe) }
     val seriesList = remember(all) { all.distinctBy { it.series } }
+    val kinds = remember(all) { FittingKind.entries.filter { type -> all.any { it.kind == type } } }
+    // The search index uses manufacturer-qualified IDs, while the editor passes article numbers.
+    val allowedIds = remember(all, restricted) { if (restricted) all.mapTo(mutableSetOf()) { it.id } else null }
+    val savedIds = remember(saved, allowedIds) { allowedIds?.intersect(saved) ?: saved }
     var seriesId by rememberSaveable { mutableStateOf(seriesList.firstOrNull { it.series == initial }?.id) }
     val series = seriesList.firstOrNull { it.id == seriesId }
-    var diameter by rememberSaveable { mutableStateOf(pipe?.size?.outsideMm) }
-    var kind by rememberSaveable { mutableStateOf<FittingKind?>(null) }
+    var diameter by rememberSaveable { mutableStateOf(pipe?.size?.outsideMm?.takeIf { d -> !restricted || all.any { d in it.diameters } }) }
+    var kind by rememberSaveable(initialKind) { mutableStateOf(initialKind?.takeIf { it in kinds } ?: kinds.singleOrNull()) }
     var angle by rememberSaveable { mutableStateOf<Double?>(null) }
     var nominal by rememberSaveable { mutableStateOf<Int?>(null) }
     var pressure by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -124,7 +146,7 @@ private fun ColumnScope.FittingList(
     var query by rememberSaveable { mutableStateOf(initialQuery) }
     val listState = rememberLazyListState()
     fun reset() {
-        query = ""; seriesId = null; diameter = null; kind = null; angle = null; favourites = false
+        query = ""; seriesId = null; diameter = null; kind = kinds.singleOrNull(); angle = null; favourites = false
         nominal = null; pressure = null
         hideKeyboard()
     }
@@ -135,10 +157,11 @@ private fun ColumnScope.FittingList(
         if (filter != lastFilter) listState.scrollToItem(0)
         lastFilter = filter
     }
-    val result = remember(filter, saved) {
-        FittingCatalog.search(query, kind, series?.series, diameter, angle, saved.takeIf { favourites }, nominal, pressure)
+    val searchIds = if (favourites) savedIds else allowedIds
+    val result = remember(filter, searchIds, series) {
+        FittingCatalog.search(query, kind, series?.series, diameter, angle, searchIds, nominal, pressure)
     }
-    val options = remember(kind, seriesId, favourites, saved) {
+    val options = remember(all, kind, seriesId, favourites, saved) {
         all.filter { (kind == null || kind == it.kind) && (series == null || it.series == series.series) &&
             (!favourites || it.id in saved) }
     }
@@ -146,10 +169,16 @@ private fun ColumnScope.FittingList(
     val angles = remember(options, diameter) {
         options.filter { diameter == null || diameter in it.diameters }.mapNotNull { it.angle }.distinct().sorted()
     }
-    val dirty = query.isNotBlank() || kind != null || series != null || diameter != null || angle != null || favourites
+    val dirty = query.isNotBlank() || kind != kinds.singleOrNull() || series != null || diameter != null ||
+        angle != null || favourites || nominal != null || pressure != null
     Row(Modifier.fillMaxWidth().padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(close, Modifier.testTag("fitting-back")) { Icon(PlanRulerIcons.Back, words.back) }
-        Text(words.fittings + " · " + result.size, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+        if (onPick != null) Column(Modifier.weight(1f)) {
+            Text(words.pickFitting, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(words.isometry + " · " + result.size, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else Text(words.fittings + " · " + result.size, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         FilterChip(favourites, { hideKeyboard(); if (favourites) favourites = false else { reset(); favourites = true } },
             { Text("★ " + words.saved, style = MaterialTheme.typography.labelMedium) }, Modifier.testTag("fitting-saved"))
@@ -160,8 +189,8 @@ private fun ColumnScope.FittingList(
         trailingIcon = { if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(PlanRulerIcons.Close, words.reset) } },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { hideKeyboard() }),
         shape = MaterialTheme.shapes.medium)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        (listOf(null) + FittingKind.entries).forEach { type ->
+    if (kinds.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        (listOf(null) + kinds).forEach { type ->
             FilterChip(kind == type, {
                 hideKeyboard()
                 kind = if (kind == type) null else type
@@ -207,13 +236,14 @@ private fun ColumnScope.FittingList(
     Spacer(Modifier.height(4.dp))
     if (result.isEmpty()) {
         Column(Modifier.fillMaxWidth().weight(1f).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (favourites && saved.isEmpty()) words.emptySaved else words.noResults)
-            TextButton({ reset() }) { Text(words.reset) }
+            Text(if (favourites && savedIds.isEmpty()) words.emptySaved else words.noResults)
+            if (all.isEmpty()) TextButton(close) { Text(words.back) }
+            else TextButton({ reset() }) { Text(words.reset) }
         }
     } else LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("fitting-results"), state = listState,
         contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         items(result, key = { it.id }) { row ->
-            FittingRow(row, words, row.id in saved, { toggle(row) }, { open(row) })
+            FittingRow(row, words, row.id in saved, { toggle(row) }, { open(row) }, onPick)
         }
     }
 }
@@ -250,7 +280,10 @@ internal fun SaveFitting(row: Fitting, words: FittingCopy, saved: Boolean, toggl
 }
 
 @Composable
-private fun FittingRow(row: Fitting, words: FittingCopy, saved: Boolean, toggle: () -> Unit, open: () -> Unit) {
+private fun FittingRow(
+    row: Fitting, words: FittingCopy, saved: Boolean, toggle: () -> Unit, open: () -> Unit,
+    onPick: ((Fitting) -> Unit)?,
+) {
     val colors = MaterialTheme.colorScheme
     Surface(onClick = open, Modifier.fillMaxWidth().testTag("fitting-" + row.article),
         shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, colors.outlineVariant), color = colors.surface) {
@@ -260,10 +293,20 @@ private fun FittingRow(row: Fitting, words: FittingCopy, saved: Boolean, toggle:
                 Text(row.manufacturer + " " + words.series(row) + " · " + row.article, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 val extra = words.connection(row)
                 if (extra.isNotEmpty()) Text(extra, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                Text(row.keySizes().joinToString("   ") { it + " " + words.sizes.number(row.dimensions.getValue(it)) } + " " + words.sizes.mm,
+                val summary = row.keySizes().joinToString("   ") { it + " " + words.sizes.number(row.dimensions.getValue(it)) }
+                val missingZ = onPick != null && row.dimensions.keys.none { it.startsWith("Z") }
+                Text((if (missingZ) "Z —   " else "") + summary + " " + words.sizes.mm,
                     style = MaterialTheme.typography.labelLarge, color = colors.primary)
             }
-            SaveFitting(row, words, saved, toggle)
+            if (onPick == null) SaveFitting(row, words, saved, toggle)
+            else Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.End) {
+                SaveFitting(row, words, saved, toggle)
+                FilledTonalButton({ onPick(row) },
+                    Modifier.widthIn(max = 104.dp).testTag("fitting-pick-" + row.article),
+                    shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                    Text(words.pick, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }

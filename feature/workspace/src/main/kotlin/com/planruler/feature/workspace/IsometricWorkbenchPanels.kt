@@ -21,6 +21,32 @@ import com.planruler.isometric.IsoProjection
 import com.planruler.model.AppLanguage
 import com.planruler.model.IsoGridStyle
 import java.util.Locale
+import com.planruler.designsystem.component.PipeSizeCopy
+
+internal val isoStepChoices = listOf(1.0, 5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0)
+
+@Composable
+internal fun IsoStepMenu(
+    step: Double, words: IsoWorkbenchText, sizes: PipeSizeCopy, choose: (Double) -> Unit, custom: () -> Unit,
+) {
+    val open = remember { mutableStateOf(false) }
+    Box {
+        FilterChip(false, { open.value = true }, {
+            Text(sizes.number(step) + " " + sizes.mm + " ▾", maxLines = 1, style = MaterialTheme.typography.labelMedium)
+        }, Modifier.testTag("iso-snap-step"))
+        DropdownMenu(open.value, { open.value = false }) {
+            isoStepChoices.forEach { value ->
+                DropdownMenuItem(
+                    text = { Text((if (value == step) "✓ " else "") + sizes.number(value) + " " + sizes.mm) },
+                    onClick = { open.value = false; choose(value) },
+                    modifier = Modifier.testTag("iso-step-" + value.toInt()),
+                )
+            }
+            DropdownMenuItem(text = { Text(words.snap + "…") }, onClick = { open.value = false; custom() },
+                modifier = Modifier.testTag("iso-step-custom"))
+        }
+    }
+}
 
 /** Small, always reachable controls; the drawing retains most of the screen. */
 @Composable

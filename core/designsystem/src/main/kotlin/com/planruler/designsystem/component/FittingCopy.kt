@@ -17,6 +17,9 @@ internal class FittingCopy(val language: AppLanguage) {
 
     val pipes = t("Трубы", "Rohre", "Rury", "Pipes", "Tubes", "Tubi")
     val fittings = t("Фитинги", "Fittings", "Kształtki", "Fittings", "Raccords", "Raccordi")
+    val pickFitting = t("Выберите фитинг", "Fitting wählen", "Wybierz kształtkę", "Choose a fitting", "Choisir un raccord", "Scegli un raccordo")
+    val isometry = t("Изометрия", "Isometrie", "Izometria", "Isometric", "Isométrie", "Isometria")
+    val pick = t("Выбрать", "Wählen", "Wybierz", "Select", "Choisir", "Scegli")
     val saved = t("Избранное", "Favoriten", "Ulubione", "Favourites", "Favoris", "Preferiti")
     val save = t("В избранное", "Als Favorit speichern", "Dodaj do ulubionych", "Add to favourites", "Ajouter aux favoris", "Aggiungi ai preferiti")
     val unsave = t("Убрать из избранного", "Aus Favoriten entfernen", "Usuń z ulubionych", "Remove favourite", "Retirer des favoris", "Rimuovi dai preferiti")

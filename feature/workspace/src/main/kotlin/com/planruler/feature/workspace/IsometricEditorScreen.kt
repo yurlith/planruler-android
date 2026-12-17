@@ -253,6 +253,7 @@ fun IsometricEditorScreen(
     var showGrid by remember { mutableStateOf(false) }
     var showComponents by remember { mutableStateOf(false) }
     var showSelection by remember { mutableStateOf(false) }
+    var cutEnd by rememberSaveable(sheet.id.value) { mutableStateOf<String?>(null) }
     var typedLength by rememberSaveable(sheet.id.value) { mutableStateOf("1000") }
     var typedAxis by rememberSaveable(sheet.id.value) { mutableStateOf(IsoAxis.EAST) }
 
@@ -293,9 +294,10 @@ fun IsometricEditorScreen(
     }
 
     val zoom = viewport.zoom.coerceIn(ISO_MIN_ZOOM, ISO_MAX_ZOOM)
-    // Paint and snap to the same lattice. Numerically entered lengths keep their exact values.
+    // The visible paper can be coarser than the requested millimetre increment.
     val grid = IsoGrid.spec(sheet.gridStepMm, zoom, with(density) { 8.dp.toPx().toDouble() })
-    val gridStep = if (sheet.gridStyle == IsoGridStyle.ISOMETRIC) grid.minorStepMm else sheet.gridStepMm
+    // Coarsen only the printed lines at low zoom. Never coarsen the actual snap increment.
+    val gridStep = sheet.gridStepMm
     val toleranceMm = with(density) { 22.dp.toPx() } / zoom
     val network = remember(sheet) { IsoNetwork(sheet) }
     val bom = remember(sheet) { IsoTakeoff.of(sheet) }
@@ -334,7 +336,7 @@ fun IsometricEditorScreen(
         RunPlanOptions(
             lengthStepMm = gridStep, allowOffsets = allowOffsets,
             joinToleranceMm = if (connectExisting) toleranceMm else 0.0,
-            previousAxis = previousAxis, followPaper = sheet.gridStyle == IsoGridStyle.ISOMETRIC,
+            previousAxis = previousAxis,
         ),
     )
 
@@ -418,6 +420,8 @@ fun IsometricEditorScreen(
     }
 
     val selected = (pick as? IsoPick.Pipe)?.let { network.pipesById[it.id] }
+    val activeNode = (pick as? IsoPick.Node)?.id ?: (head?.start as? RunStart.Node)?.id
+    val cutPipe = selected ?: activeNode?.let { network.incident[it]?.lastOrNull() }
     val canStart = !placingNewRun || head != null
     val typedPreview = if (tool == IsoTool.PIPE && canStart && showNext && !panOnly && dragOrigin == null) {
         isometricTypedLength(typedLength)?.let { length ->
@@ -487,6 +491,27 @@ fun IsometricEditorScreen(
                 }, onClose = { showLibrary = false }, onStandardDimensions = { showLibrary = false; showSpec = true })
         }
         return
+    }
+
+    cutEnd?.let { end ->
+        if (cutPipe != null) IsoCutPanel(settings.language, network, cutPipe, end,
+            onSet = { node, plan ->
+                if (viewModel.isoEdit { setFitting(node, plan) } != null) {
+                    if (plan?.pipeChanges?.containsKey(cutPipe.id) == true) {
+                        spec = viewModel.isometric.engine.sheet.pipes.first { it.id == cutPipe.id }.spec
+                    }
+                    cutEnd = null
+                    haptic()
+                }
+            },
+            onPipe = {
+                cutEnd = null
+                finishRun()
+                pick = IsoPick.Pipe(cutPipe.id)
+                spec = cutPipe.spec
+                showLibrary = true
+            },
+            onClose = { cutEnd = null })
     }
 
     // Compact the dock as soon as length entry starts, including hardware keyboards
@@ -574,6 +599,7 @@ fun IsometricEditorScreen(
                             selection = selection,
                             preview = preview ?: typedPreview,
                             selectedStart = if (selected != null) selectedStart else null,
+                            cutPipeId = cutPipe?.id,
                             onDimension = if (tool == IsoTool.SELECT && !panOnly) { id ->
                                 network.pipesById[id]?.let { pipe ->
                                     finishRun()
@@ -689,9 +715,8 @@ fun IsometricEditorScreen(
                         val hint = when {
                             panOnly -> words.panHint
                             pending != null -> "${if (pending.joinNodeId != null || pending.joinPipeId != null) "✓ " else ""}${labeler.editableLength(pending.lengthMm)} ${sizeText.mm}"
-                            placingNewRun && head == null -> words.startHint
-                            head != null && sheet.pipes.size <= 1 && canvasSize.height >= with(density) { 300.dp.toPx() } -> words.continueHint
-                            sheet.pipes.isEmpty() && tool == IsoTool.PIPE -> words.drawHint
+                            cutPipe != null && head != null && sheet.pipes.size <= 1 &&
+                                canvasSize.height >= with(density) { 300.dp.toPx() } -> words.continueHint
                             else -> null
                         }
                         if (hint != null && (!keyboardVisible || pending != null)) {
@@ -709,14 +734,28 @@ fun IsometricEditorScreen(
                 val controls: @Composable (Modifier) -> Unit = { area ->
                     Surface(modifier = area, color = MaterialTheme.colorScheme.surface) {
                         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+                            if (cutPipe != null && !keyboardVisible && tool != IsoTool.VALVE) {
+                                IsoCutDock(settings.language, network, cutPipe) { cutEnd = it }
+                            } else if (!keyboardVisible && tool == IsoTool.PIPE) {
+                                // Keep the canvas and its touch coordinates stable as the first pipe is created.
+                                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.CenterStart) {
+                                    Text(when {
+                                        head != null -> words.continueHint
+                                        placingNewRun -> words.startHint
+                                        else -> words.drawHint
+                                    }, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
                             if (tool == IsoTool.PIPE) {
-                                if (!keyboardVisible) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (!keyboardVisible) Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                                     FilterChip(!allowOffsets, { allowOffsets = false }, {
-                                        Text(words.axes + " · " + isoWorkbenchNumber(gridStep) + " " + sizeText.mm,
-                                            maxLines = 1, style = MaterialTheme.typography.labelMedium)
+                                        Text(words.axes, maxLines = 1, style = MaterialTheme.typography.labelMedium)
                                     }, Modifier.testTag("iso-snap-axes"))
                                     FilterChip(allowOffsets, { allowOffsets = !allowOffsets }, { Text("45°") },
                                         Modifier.testTag("iso-snap-offsets").semantics { contentDescription = text.isoOffsets })
+                                    IsoStepMenu(gridStep, words, sizeText, { viewModel.isoEdit { setGridStep(it) } },
+                                        { gridEdit = true })
                                     FilterChip(!connectExisting, { connectExisting = !connectExisting },
                                         { Text((if (!connectExisting) "✓ " else "") + words.crossing,
                                             maxLines = 2, style = MaterialTheme.typography.labelMedium) },
@@ -971,7 +1010,7 @@ fun IsometricEditorScreen(
             }
             Text("${words.snap}, ${sizeText.mm}", style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(10.0, 50.0, 100.0, 250.0, 500.0).forEach { step ->
+                isoStepChoices.forEach { step ->
                     FilterChip(sheet.gridStepMm == step, { viewModel.isoEdit { setGridStep(step) } }, { Text(isoWorkbenchNumber(step)) })
                 }
                 TextButton({ showGrid = false; gridEdit = true }) { Text(text.isoGridStep) }

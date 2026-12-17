@@ -1,5 +1,7 @@
 package com.planruler.isometric
 
+import com.planruler.model.Fitting
+import com.planruler.model.FittingKind
 import com.planruler.model.IsoComponentKind
 import com.planruler.model.IsoPipeSystem
 import com.planruler.model.IsometricSheet
@@ -32,14 +34,21 @@ data class IsoFittingTotal(
 
 data class IsoComponentTotal(val kind: IsoComponentKind, val nominalDiameter: Int?, val count: Int)
 
+data class IsoArticleTotal(val fitting: Fitting, val system: IsoPipeSystem, val count: Int)
+
 data class IsoBillOfMaterials(
     val pipes: List<IsoPipeTotal>,
     val fittings: List<IsoFittingTotal>,
     val components: List<IsoComponentTotal>,
+    val articles: List<IsoArticleTotal> = emptyList(),
+    /** Individual pipe cuts, in sheet order. Blocked cuts have a reason instead of a length. */
+    val cuts: List<IsoCut> = emptyList(),
 ) {
     val totalLengthMm: Double get() = pipes.sumOf { it.lengthMm }
-    val elbowCount: Int get() = fittings.filter { it.kind == IsoFittingKind.ELBOW }.sumOf { it.count }
-    val teeCount: Int get() = fittings.filter { it.kind == IsoFittingKind.TEE }.sumOf { it.count }
+    val elbowCount: Int get() = fittings.filter { it.kind == IsoFittingKind.ELBOW }.sumOf { it.count } +
+        articles.filter { it.fitting.kind == FittingKind.ELBOW }.sumOf { it.count }
+    val teeCount: Int get() = fittings.filter { it.kind == IsoFittingKind.TEE }.sumOf { it.count } +
+        articles.filter { it.fitting.kind == FittingKind.TEE }.sumOf { it.count }
 }
 
 /** The bill of materials of a sheet: one calculation for the screen, CSV and drawings. */
@@ -60,8 +69,24 @@ object IsoTakeoff {
             }
             .sortedWith(compareBy<IsoPipeTotal> { it.system.ordinal }.thenByDescending { it.nominalDiameter ?: 0 })
 
+        // A saved selection owns its node even when it needs fixing. Never silently
+        // replace a stale article by a topology-based fitting or an open end.
+        val assigned = sheet.nodes.filter { it.fitting != null }
+        val articles = assigned.mapNotNull { node ->
+            val joint = node.fitting ?: return@mapNotNull null
+            if (!IsoCuts.verified(network, node.id, joint)) return@mapNotNull null
+            val fitting = IsoCuts.article(joint.article) ?: return@mapNotNull null
+            val system = network.incident[node.id]?.firstOrNull()?.spec?.system ?: return@mapNotNull null
+            fitting to system
+        }.groupingBy { it }.eachCount()
+            .map { (key, count) -> IsoArticleTotal(key.first, key.second, count) }
+            .sortedWith(compareBy({ it.fitting.kind }, { it.system }, { it.fitting.article }))
+        val cuts = if (assigned.isEmpty()) emptyList() else sheet.pipes.mapNotNull { pipe ->
+            if (network.nodesById[pipe.from]?.fitting == null && network.nodesById[pipe.to]?.fitting == null) null
+            else IsoCuts.of(network, pipe)
+        }
         val fittings = network.fittings()
-            .filter { it.kind != IsoFittingKind.COUPLING }
+            .filter { it.kind != IsoFittingKind.COUPLING && network.nodesById[it.nodeId]?.fitting == null }
             .groupBy {
                 FittingKey(
                     it.kind,
@@ -101,7 +126,7 @@ object IsoTakeoff {
             .map { (key, group) -> IsoComponentTotal(key.first, key.second, group.size) }
             .sortedWith(compareBy<IsoComponentTotal> { it.kind.ordinal }.thenByDescending { it.nominalDiameter ?: 0 })
 
-        return IsoBillOfMaterials(pipes, fittings, components)
+        return IsoBillOfMaterials(pipes, fittings, components, articles, cuts)
     }
 
     private fun horizontalLength(a: Vec3, b: Vec3) = kotlin.math.hypot(b.x - a.x, b.y - a.y)

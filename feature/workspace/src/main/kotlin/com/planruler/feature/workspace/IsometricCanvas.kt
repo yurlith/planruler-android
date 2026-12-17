@@ -48,6 +48,7 @@ import com.planruler.isometric.P2
 import com.planruler.isometric.Rect2
 import com.planruler.isometric.RunPlan
 import com.planruler.isometric.Vec3
+import com.planruler.isometric.toVec
 import com.planruler.model.DocPoint
 import com.planruler.model.IsoGridStyle
 import com.planruler.model.IsoPipeId
@@ -126,6 +127,7 @@ internal fun IsometricCanvas(
     preview: RunPlan?,
     chainStart: Vec3?,
     selectedStart: Boolean?,
+    cutPipeId: IsoPipeId?,
     branchPosition: Vec3?,
     onDimension: ((IsoPipeId) -> Unit)?,
     labeler: IsoLabeler,
@@ -282,21 +284,25 @@ internal fun IsometricCanvas(
             drawIsoTexts(layer.texts, transform, zoom)
         }
         val projection = IsoProjection.of(sheet.projection)
-        if (selectedStart != null) {
-            val pipe = sheet.pipes.firstOrNull { it.id in selection.pipeIds }
+        if (cutPipeId != null) {
+            val pipe = sheet.pipes.firstOrNull { it.id == cutPipeId }
             pipe?.let {
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    textSize = 12.dp.toPx()
                     textAlign = Paint.Align.CENTER
                     isFakeBoldText = true
                 }
                 listOf(it.from, it.to).forEachIndexed { index, id ->
                     val node = sheet.nodes.firstOrNull { n -> n.id == id } ?: return@forEachIndexed
-                    val p = transform.toScreen(projection.project(node.position))
+                    val point = transform.toScreen(projection.project(node.position))
+                    val p = if (selectedStart == null || node.fitting != null)
+                        point + Offset(if (index == 0) -17.dp.toPx() else 17.dp.toPx(), -16.dp.toPx()) else point
                     val active = (index == 0) == selectedStart
                     val ink = Color(0xFF0057D9)
-                    drawCircle(if (active) ink else Color.White, 12.dp.toPx(), p)
-                    drawCircle(ink, 12.dp.toPx(), p, style = Stroke(1.5.dp.toPx()))
+                    // Place labels outside the fitting so its outline remains visible.
+                    val radius = if (node.fitting == null && selectedStart != null) 12.dp.toPx() else 9.dp.toPx()
+                    paint.textSize = if (node.fitting == null && selectedStart != null) 12.dp.toPx() else 10.dp.toPx()
+                    drawCircle(if (active) ink else Color.White, radius, p)
+                    drawCircle(ink, radius, p, style = Stroke(1.5.dp.toPx()))
                     paint.color = if (active) android.graphics.Color.WHITE else 0xFF0057D9.toInt()
                     drawIntoCanvas { canvas ->
                         canvas.nativeCanvas.drawText(if (index == 0) "A" else "B", p.x, p.y - (paint.ascent() + paint.descent()) / 2, paint)
@@ -324,10 +330,15 @@ internal fun IsometricCanvas(
         }
         chainStart?.let { start ->
             val point = transform.toScreen(IsoProjection.of(sheet.projection).project(start))
-            drawCircle(Color(0x33008A60), 15.dp.toPx(), point)
-            drawCircle(Color.White, 8.dp.toPx(), point)
-            drawCircle(Color(0xFF007D60), 8.dp.toPx(), point, style = Stroke(2.5.dp.toPx()))
-            drawCircle(Color(0xFF007D60), 3.dp.toPx(), point)
+            if (sheet.nodes.any { it.fitting != null && it.position.toVec() == start }) {
+                drawCircle(Color(0xFF007D60), 16.dp.toPx(), point, style = Stroke(1.5.dp.toPx()))
+                drawCircle(Color(0xFF007D60), 2.dp.toPx(), point)
+            } else {
+                drawCircle(Color(0x33008A60), 15.dp.toPx(), point)
+                drawCircle(Color.White, 8.dp.toPx(), point)
+                drawCircle(Color(0xFF007D60), 8.dp.toPx(), point, style = Stroke(2.5.dp.toPx()))
+                drawCircle(Color(0xFF007D60), 3.dp.toPx(), point)
+            }
         }
     }
 }
