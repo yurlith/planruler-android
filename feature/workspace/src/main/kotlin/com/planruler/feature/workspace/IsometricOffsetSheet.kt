@@ -20,6 +20,7 @@ import com.planruler.model.IsoPipeSpec
 import com.planruler.model.SwissPipeLibrary
 import com.planruler.model.ElbowCatalog
 import com.planruler.designsystem.component.OffsetPipeBar
+import com.planruler.designsystem.component.FittingBrowser
 import com.planruler.designsystem.component.OffsetPipeProfile
 import com.planruler.designsystem.component.PipeSizeCopy
 import com.planruler.pipecalculator.STANDARD_OFFSET_ANGLES
@@ -57,6 +58,7 @@ internal fun IsoOffsetSheet(
     var takeout by rememberSaveable { mutableStateOf(start.takeout.orEmpty()) }
     var autoZ by rememberSaveable { mutableStateOf(start.takeout == null || initial?.useCatalogueZ == true) }
     val elbow = ElbowCatalog.find(entry, angle)
+    var readingFitting by rememberSaveable { mutableStateOf(false) }
     val actualZ = if (autoZ) elbow?.zMm?.let(sizes::number).orEmpty() else takeout
     var gap by rememberSaveable { mutableStateOf(start.gap) }
     var withCuts by rememberSaveable { mutableStateOf(start.takeout != null || start.radius.isNotEmpty() || (initial == null && elbow != null)) }
@@ -117,9 +119,15 @@ internal fun IsoOffsetSheet(
                     }
                 }
                 if (useZ && elbow != null) {
-                    TextButton({ autoZ = true; takeout = "" }, Modifier.testTag("iso-offset-catalogue-z"),
-                        contentPadding = PaddingValues(horizontal = 2.dp)) {
-                        Text((if (autoZ) "✓ " else "") + sizes.catalogue + " · " + sizes.fitting(elbow))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton({ autoZ = true; takeout = "" }, Modifier.weight(1f).testTag("iso-offset-catalogue-z"),
+                            contentPadding = PaddingValues(horizontal = 2.dp)) {
+                            Text((if (autoZ) "✓ " else "") + sizes.catalogue + " · " + sizes.fitting(elbow))
+                        }
+                        OutlinedButton({ readingFitting = true }, Modifier.testTag("iso-fitting-details"),
+                            shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                            Text(copy.details + " ›")
+                        }
                     }
                 } else {
                     Text(when {
@@ -195,7 +203,9 @@ internal fun IsoOffsetSheet(
                 shape = MaterialTheme.shapes.medium) { Text(text.addOffset) }
         }
     }
-    ModalBottomSheet(onDismiss, modifier = Modifier.statusBarsPadding(), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    if (readingFitting && elbow != null) {
+        FittingBrowser(language, entry, elbow) { readingFitting = false }
+    } else ModalBottomSheet(onDismiss, modifier = Modifier.statusBarsPadding(), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         dragHandle = null) {
         BoxWithConstraints(Modifier.fillMaxWidth().heightIn(max = 740.dp)
             .padding(horizontal = 14.dp, vertical = 10.dp)) {
@@ -316,6 +326,7 @@ private class OffsetSheetText(private val language: AppLanguage) {
     val geometry get() = t("Геометрия", "Geometry", "Geometrie", "Geometria", "Géométrie", "Geometria")
     val side get() = t("Вбок", "Side", "Seitlich", "W bok", "Latéral", "Laterale")
     val cuts get() = t("Размеры реза", "Cut lengths", "Zuschnitte", "Cięcie", "Coupes", "Tagli")
+    val details get() = t("Размеры", "Dimensions", "Masse", "Wymiary", "Cotes", "Quote")
     val centres get() = t("По осям L", "Centre to centre L", "Achsabstand L", "Rozstaw osi L", "Entraxe L", "Interasse L")
     val straights get() = t("Прямые", "Straight runs", "Geraden", "Proste", "Droites", "Tratti diritti")
     val z get() = t("Размер Z", "Takeout Z", "Z-Maß", "Wymiar Z", "Cote Z", "Quota Z")

@@ -141,6 +141,13 @@ class CalculatorQuickOffsetJourneyTest {
         compose.onNodeWithTag("iso-offset-z").assertTextContains("34")
         compose.onNodeWithTag("iso-offset-cut").assertTextContains("432", substring = true)
         shot("diameter-iso.png")
+        compose.onNodeWithTag("iso-fitting-details").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("fitting-article").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("fitting-article").assertTextContains("620.073.00.1", substring = true)
+        compose.onNodeWithTag("fitting-metric-Z").assertTextEquals("34 мм")
+        compose.onNodeWithTag("fitting-detail-back").performClick()
+        compose.onNodeWithTag("iso-offset-cut").assertTextContains("432", substring = true)
+        compose.onNodeWithTag("iso-offset-pipe-size").performScrollTo()
         compose.onNodeWithTag("iso-offset-pipe-size").performClick()
         compose.onNodeWithTag("iso-offset-pipe-choose-40.0-3.0").performClick()
         compose.onNodeWithTag("iso-offset-z").assertTextContains("39")

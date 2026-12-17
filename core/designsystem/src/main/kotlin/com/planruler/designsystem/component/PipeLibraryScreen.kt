@@ -1,6 +1,7 @@
 package com.planruler.designsystem.component
 
 import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -41,23 +42,34 @@ fun PipeLibraryScreen(
     onStandardDimensions: (() -> Unit)? = null,
 ) {
     val words = LibraryCopy(language)
+    val fittings = remember(language) { FittingCopy(language) }
+    var browser by rememberSaveable { mutableStateOf(false) }
+    var matchedKey by rememberSaveable { mutableStateOf<String?>(null) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var application by rememberSaveable { mutableStateOf<PipeApplication?>(null) }
     val family = SwissPipeLibrary.family(selected)
+    BackHandler(enabled = family != null && !browser) { selected = null }
+    if (browser) FittingBrowser(language, initialQuery = query) { browser = false }
     Column(modifier.fillMaxSize().testTag("swiss-pipe-library")) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (family != null || onClose != null) PlanRulerIconButton(PlanRulerIcons.Back, words.back, {
                 if (family != null) selected = null else onClose?.invoke()
             })
-            Text(family?.let { words.sizes.family(it.id) } ?: words.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("CH", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text(family?.let { words.sizes.family(it.id) } ?: fittings.pipes, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (family == null) FilledTonalButton({ focus.clearFocus(); keyboard?.hide(); browser = true },
+                Modifier.testTag("library-fittings"), shape = MaterialTheme.shapes.medium) {
+                Icon(PlanRulerIcons.Ruler, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(fittings.fittings + " · Z")
+            } else Text("CH", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
         if (family == null) {
             OutlinedTextField(query, { query = it.take(100) }, Modifier.fillMaxWidth().padding(horizontal = 10.dp).testTag("library-search"),
-                placeholder = { Text(words.search, style = MaterialTheme.typography.bodyMedium) }, singleLine = true,
+                placeholder = { Text(fittings.search, style = MaterialTheme.typography.bodyMedium) }, singleLine = true,
+                trailingIcon = { if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(PlanRulerIcons.Close, fittings.reset) } },
                 leadingIcon = { Icon(PlanRulerIcons.Search, null) })
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (listOf<PipeApplication?>(null) + PipeApplication.entries).forEach { app ->
@@ -65,9 +77,20 @@ fun PipeLibraryScreen(
                         modifier = Modifier.testTag("library-filter-${app?.name ?: "ALL"}"))
                 }
             }
-            val families = SwissPipeLibrary.families.filter {
-                (application == null || application in it.applications) &&
-                    (it.name + " " + words.sizes.family(it.id) + " " + words.subtitle(it) + " " + it.variants.joinToString(" ")).contains(query.trim(), true)
+            val matches = remember(query, language, application) {
+                SwissPipeLibrary.families.filter { application == null || application in it.applications }
+                    .associateWith { f -> matchingPipes(f, query, words) }.filterValues { it.isNotEmpty() }
+            }
+            val families = matches.keys.toList()
+            if (query.isNotBlank()) {
+                val count by produceState<Int?>(null, query) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { FittingCatalog.search(query).size }
+                }
+                if ((count ?: 0) > 0) TextButton({ focus.clearFocus(); keyboard?.hide(); browser = true },
+                    Modifier.fillMaxWidth().testTag("library-fitting-results")) {
+                    Text(fittings.fittings + " · " + count)
+                    Icon(PlanRulerIcons.Forward, null, Modifier.size(16.dp))
+                }
             }
             BoxWithConstraints(Modifier.weight(1f)) {
                 LazyVerticalGrid(columns = GridCells.Fixed(if (maxWidth > 600.dp) 3 else 2),
@@ -75,7 +98,13 @@ fun PipeLibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxSize().testTag("library-families")) {
                     items(families, key = { it.id }) { item ->
-                        Surface(onClick = { focus.clearFocus(); keyboard?.hide(); selected = item.id }, shape = MaterialTheme.shapes.medium,
+                        Surface(onClick = {
+                            focus.clearFocus(); keyboard?.hide()
+                            matchedKey = if (query.isBlank()) null else matches[item]?.let { rows ->
+                                rows.singleOrNull()?.key ?: rows.firstOrNull()?.takeIf { rows.size < SwissPipeLibrary.catalog.count { it.familyId == item.id } }?.key
+                            }
+                            selected = item.id
+                        }, shape = MaterialTheme.shapes.medium,
                             color = if (current.libraryFamilyId == item.id) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth().testTag("library-family-${item.id}")) {
@@ -99,7 +128,26 @@ fun PipeLibraryScreen(
                 }
             }
         } else {
-            key(family.id) { PipeLibraryDetail(family, current, words, onSelect?.let { action -> { spec -> focus.clearFocus(); keyboard?.hide(); action(spec) } }, Modifier.weight(1f)) }
+            val initial = SwissPipeLibrary.entry(matchedKey)?.let { SwissPipeLibrary.spec(it, current.system) } ?: current
+            key(family.id) { PipeLibraryDetail(family, initial, words, onSelect?.let { action -> { spec -> focus.clearFocus(); keyboard?.hide(); action(spec) } }, Modifier.weight(1f)) }
+        }
+    }
+}
+
+private fun matchingPipes(family: PipeLibraryFamily, query: String, words: LibraryCopy): List<PipeCatalogSize> {
+    val terms = query.lowercase().replace(',', '.').replace("ø", "").replace("×", " ")
+        .replace(Regex("(?<=\\d)[xх](?=\\d)"), " ").trim().split(Regex("\\s+"))
+    val name = (family.id + " " + family.name + " " + words.sizes.family(family.id)).lowercase()
+    return SwissPipeLibrary.catalog.filter { pipe ->
+        pipe.familyId == family.id && terms.all { term ->
+            val number = term.toDoubleOrNull()
+            when {
+                term.isBlank() || term in listOf("mm", "мм", "x", "х") -> true
+                term.length >= 4 && pipe.article?.replace(".", "") == term.replace(".", "") -> true
+                number != null && term.length < 5 -> number == pipe.size.outsideMm || number == pipe.size.wallMm
+                else -> term in name || pipe.variant.contains(term, true) || words.sizes.variant(pipe.variant).contains(term, true) ||
+                    words.sizes.series(pipe).contains(term, true) || words.application(family.applications.singleOrNull()).contains(term, true)
+            }
         }
     }
 }
@@ -117,6 +165,18 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
     var custom by rememberSaveable { mutableStateOf(same && entries.none { it.size.outsideMm == current.outsideDiameterMm && it.size.wallMm == current.wallThicknessMm }) }
     var menu by remember { mutableStateOf(false) }
     val spec = SwissPipeLibrary.spec(family, variant, outside, wall, current.system)
+    val entry = spec?.let(SwissPipeLibrary::entryFor)
+    val fittingWords = remember(words.language) { FittingCopy(words.language) }
+    val hasFittings by produceState(false, entry) {
+        val series = FittingCatalog.seriesFor(entry)
+        value = entry != null && series != null && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            FittingCatalog.entries.any { it.series == series && entry.size.outsideMm in it.diameters }
+        }
+    }
+    var browser by rememberSaveable { mutableStateOf(false) }
+    var article by rememberSaveable { mutableStateOf<String?>(null) }
+    val elbows = ElbowCatalog.available(entry).sortedBy { it.angleDeg }
+    if (browser) FittingBrowser(words.language, entry, elbows.firstOrNull { it.article == article }) { browser = false }
     val uri = LocalUriHandler.current
     Column(modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,7 +191,13 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
                     })
                 } }
             }
-            Text(words.chooseSize, style = MaterialTheme.typography.labelLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(words.chooseSize, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+                if (hasFittings && entry != null) FilledTonalButton({ article = null; browser = true }, Modifier.testTag("library-size-fittings"),
+                    shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                    Text(fittingWords.fittings + " · " + words.sizes.dimension(entry))
+                }
+            }
             entries.chunked(3).forEach { group -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 group.forEach { entry ->
                     val d = libraryNumber(entry.size.outsideMm); val e = libraryNumber(entry.size.wallMm)
@@ -187,17 +253,16 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
                 }
             }
             spec?.catalogArticle?.let { Text("Art. $it", style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("library-article")) }
-            val elbows = ElbowCatalog.available(spec?.let(SwissPipeLibrary::entryFor)).sortedBy { it.angleDeg }
             if (elbows.isNotEmpty()) {
                 Text(words.elbows, style = MaterialTheme.typography.titleSmall)
                 elbows.forEach { elbow ->
-                    OutlinedButton({ uri.openUri(elbow.source) },
+                    OutlinedButton({ article = elbow.article; browser = true },
                         modifier = Modifier.fillMaxWidth().testTag("library-z-${elbow.angleDeg}"),
                         shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 8.dp)) {
                         Text("${words.sizes.number(elbow.angleDeg)}°", fontWeight = FontWeight.Bold)
                         Text(words.sizes.fitting(elbow), Modifier.weight(1f).padding(horizontal = 8.dp),
                             style = MaterialTheme.typography.labelMedium)
-                        Text("↗")
+                        Icon(PlanRulerIcons.Forward, null, Modifier.size(16.dp))
                     }
                 }
             }
@@ -221,7 +286,7 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
 
 private fun libraryNumber(value: Double) = String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.')
 
-private class LibraryCopy(private val language: AppLanguage) {
+private class LibraryCopy(val language: AppLanguage) {
     val sizes = PipeSizeCopy(language)
     private fun t(ru: String, en: String, de: String, pl: String, fr: String, it: String) = when (language) {
         AppLanguage.RUSSIAN -> ru; AppLanguage.ENGLISH -> en; AppLanguage.GERMAN -> de

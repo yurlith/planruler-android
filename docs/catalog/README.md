@@ -58,3 +58,57 @@ a separate explicit calculation.
 * `python -B scripts/import_elbows.py --offline` reads locally cached product tables.
 * `python -B scripts/import_elbows.py --from-evidence` rebuilds the bundled Kotlin
   table from the checked-in JSON. The Android app needs no network for lookup.
+
+## Fitting reference in 1.15.0
+
+The APK bundles [461 Nussbaum articles](nussbaum-fittings.json) from 36 Swiss
+tables and [633 Geberit articles](geberit-fittings.json) from 44 Swiss tables.
+These are selected supply-system ranges. The fitting index omits drainage.
+The existing pipe library and previously saved project specifications stay intact.
+
+| Category | Articles |
+| --- | ---: |
+| Elbows | 226 |
+| Reducers | 184 |
+| Tees | 435 |
+| Couplings and unions | 104 |
+| Flanges, loose and blind flanges, stub ends and collars | 145 |
+
+The pipe library opens the reference by series and diameter. Choose fittings
+to browse all products or type e.g. `80049.24`, `Nussbaum DN20 PN16`,
+`4×Ø14 K75`, `Mapress 54 45°` or `15×18×15`. The star list is local to
+the installation. Opening an article from an offset shows its exact dimensions
+without changing the form. Only the separately verified two-socket elbows
+in the calculator supply automatic takeoff values.
+
+Lengths are millimetres. The importer preserves case and subscripts such as
+`L` and `l`. Port order in tees is inlet, branch, outlet. Geberit uses d, d1, d2
+and Nussbaum d1, d2, d3. Exact port order is retained in the drawing and table.
+Do not infer an overall width from a leg length or assume the same numbering
+of L and Z across series. The drawing is a schematic. The flange face uses the
+published outer and bolt-circle diameters and hole pattern. A dashed centre
+opening indicates an unspecified bore. A blind flange has no central opening.
+K on a Geberit collar is the shortening limit and can be zero.
+
+932 articles have a published Z or individual Z values. Missing measurements
+are left absent. A flange's nominal size and pipe OD are independent. Where a
+Swiss Geberit flange lacks DN, the importer checks the [German table](https://catalog.geberit.de/de-DE/product/PRO_332664)
+for the same product ID, article, EAN and dimensional fields. 59 articles
+carry this additional source. Article 33732 retains both documented nominal
+options. All linear dimensions come from the Swiss tables.
+
+For a spot check compare [Nussbaum 80049.24](https://www.nussbaum.ch/de/r/installationstechnik/optipress-aquaplus/fittings/flanschuebergaenge/80049-optipress-aquaplus-flanschuebergang-pn-16-7341914960321900705.html)
+and [Geberit Mapress 33744](https://catalog.geberit.ch/de-CH/product/PRO_332665).
+Check the exact product and manufacturer's installation instructions before fabrication.
+
+Both importers use Python 3.10 or later. Run from the repository root.
+
+```sh
+python -B scripts/import_nussbaum_fittings.py --check
+python -B scripts/import_geberit_fittings.py --check
+./gradlew :core:model:test
+```
+
+Omit `--check` to refresh from manufacturer tables. The `--offline` option
+replays a complete local cache from an earlier download. Review changes to
+measurements and product coverage before updating the test expectations.

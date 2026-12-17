@@ -42,6 +42,7 @@ import com.planruler.model.ElbowCatalog
 import com.planruler.model.PipeCatalogSize
 import com.planruler.model.SwissPipeLibrary
 import com.planruler.designsystem.component.OffsetPipeBar
+import com.planruler.designsystem.component.FittingBrowser
 import com.planruler.designsystem.component.PipeSizeCopy
 import com.planruler.pipecalculator.PipeOffsetResult
 import com.planruler.pipecalculator.STANDARD_OFFSET_ANGLES
@@ -223,7 +224,10 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
         }
     }
 
-    panel?.let { current ->
+    var readingFitting by rememberSaveable { mutableStateOf(false) }
+    if (readingFitting && catalogueElbow != null) {
+        FittingBrowser(language, pipe, catalogueElbow) { readingFitting = false }
+    } else panel?.let { current ->
         ModalBottomSheet(onDismissRequest = { panel = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
@@ -291,8 +295,13 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                                 }
                             }
                         } else if (fittings == OffsetFittings.CATALOGUE) {
-                            Text(catalogueElbow?.let(sizes::fitting) ?: sizes.missing,
-                                style = MaterialTheme.typography.bodyMedium)
+                            if (catalogueElbow == null) Text(sizes.missing, style = MaterialTheme.typography.bodyMedium)
+                            else {
+                                OutlinedButton({ focus.clearFocus(); readingFitting = true },
+                                    Modifier.fillMaxWidth().testTag("quick-fitting-details"), shape = MaterialTheme.shapes.medium) {
+                                    Text(sizes.fitting(catalogueElbow) + "   ›")
+                                }
+                            }
                         } else if (fittings == OffsetFittings.CUSTOM && result != null) {
                             OffsetNumberField(manualTakeout, {
                                 takeout = it

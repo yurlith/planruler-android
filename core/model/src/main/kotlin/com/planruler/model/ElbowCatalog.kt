@@ -16,8 +16,7 @@ data class ElbowDimension(
 object ElbowCatalog {
     val entries: List<ElbowDimension> = importedElbows
 
-    fun available(pipe: PipeCatalogSize?): List<ElbowDimension> {
-        if (pipe == null || pipe !in SwissPipeLibrary.catalog) return emptyList()
+    internal fun fittingSeries(pipe: PipeCatalogSize): Pair<String, String> {
         val stainless = pipe.familyId == "stainless" && pipe.variant == "Geberit Mapress 1.4401"
         val profix = (pipe.familyId == "optiflex" && pipe.variant in setOf("PE-Xc flexibel", "PB flexibel", "PE-RT 1-LU")) ||
             (pipe.familyId == "pex" && pipe.variant == "Nussbaum Optiflex PE-Xc")
@@ -31,6 +30,12 @@ object ElbowCatalog {
             profix -> "Profix"
             else -> pipe.variant
         }
+        return family to variant
+    }
+
+    fun available(pipe: PipeCatalogSize?): List<ElbowDimension> {
+        if (pipe == null || pipe !in SwissPipeLibrary.catalog) return emptyList()
+        val (family, variant) = fittingSeries(pipe)
         return entries.filter { it.family == family && it.variant == variant && it.outsideMm == pipe.size.outsideMm }
     }
 
