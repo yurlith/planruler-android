@@ -39,3 +39,45 @@ jobs:
           name: planruler-preview-apk
           path: app/build/outputs/apk/preview/app-preview.apk
           if-no-files-found: error
+
+  # Temporary: the scenarios on the base and on all open 1.16.0 branches together.
+  compare:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        line: [before, together]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Scenarios
+        run: |
+          git config user.name ci; git config user.email ci@localhost
+          if [ "${{ matrix.line }}" = before ]; then
+            git checkout origin/codex/planruler-isometric-redesign -- feature/workspace/src/main
+          else
+            for b in 7vkov5 xa1pid 4qdln3 tay8qn 355m55; do git merge --no-edit "origin/claude/project-thread-$b"; done
+          fi
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --tests '*PlanScaleScreenshotTest*'
+      - name: Results
+        if: always()
+        run: |
+          python3 - <<'P'
+          import glob, xml.etree.ElementTree as E
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*PlanScale*.xml'):
+              for c in E.parse(f).getroot().iter('testcase'):
+                  bad = c.find('failure')
+                  print('CASE', c.get('name'), 'FAIL ' + (bad.text or '')[:900] if bad is not None else 'ok')
+          P
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+          cd app/build/outputs/roborazzi
+          mkdir -p /tmp/s && for f in *.png; do convert "$f" -colors 64 "/tmp/s/$f" || cp "$f" /tmp/s/; done
+          echo BEGIN64; tar -C /tmp/s -cz . | base64 -w 4000; echo END64
