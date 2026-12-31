@@ -1,0 +1,1203 @@
+{
+  "checked": "2026-12-14",
+  "sources": [
+    {
+      "family": "mepla-pushfit",
+      "variant": "PushFit ML",
+      "url": "https://catalog.geberit.ch/de-CH/product/PRO_102710",
+      "sha256": "d679d781e396aa43c723acd94b8746774f5a33487b3192dc1500214495463ed2",
+      "rows": [
+        {
+          "article": "650.270.00.1",
+          "outsideMm": 16.0,
+          "angleDeg": 90.0,
+          "zMm": 24.0
+        },
+        {
+          "article": "651.270.00.1",
+          "outsideMm": 20.0,
+          "angleDeg": 90.0,
+          "zMm": 27.0
+        },
+        {
+          "article": "652.270.00.1",
+          "outsideMm": 25.0,
+          "angleDeg": 90.0,
+          "zMm": 32.0
+        }
+      ]
+    },
+    {
+      "family": "mepla-pushfit",
+      "variant": "Mepla ML",
+      "url": "https://catalog.geberit.ch/de-CH/product/PRO_102840",
+      "sha256": "2d0359b6616dc6abc0edf134648e75daff2feb0fb1c8d9f1469b02ccc5a7cfb6",
+      "rows": [
+        {
+          "article": "623.245.00.5",
+          "outsideMm": 26.0,
+          "angleDeg": 45.0,
+          "zMm": 15.0
+        },
+        {
+          "article": "624.245.00.5",
+          "outsideMm": 32.0,
+          "angleDeg": 45.0,
+          "zMm": 18.0
+        },
+        {
+          "article": "625.245.00.5",
+          "outsideMm": 40.0,
+          "angleDeg": 45.0,
+          "zMm": 22.0
+        },
+        {
+          "article": "626.245.00.5",
+          "outsideMm": 50.0,
+          "angleDeg": 45.0,
+          "zMm": 25.0
+        },
+        {
+          "article": "627.245.00.5",
+          "outsideMm": 63.0,
+          "angleDeg": 45.0,
+          "zMm": 28.0
+        },
+        {
+          "article": "628.245.00.5",
+          "outsideMm": 75.0,
+          "angleDeg": 45.0,
+          "zMm": 29.0
+        },
+        {
+          "article": "621.271.00.5",
+          "outsideMm": 16.0,
+          "angleDeg": 90.0,
+          "zMm": 18.0
+        },
+        {
+          "article": "622.271.00.5",
+          "outsideMm": 20.0,
+          "angleDeg": 90.0,
+          "zMm": 22.0
+        },
+        {
+          "article": "623.271.00.5",
+          "outsideMm": 26.0,
+          "angleDeg": 90.0,
+          "zMm": 22.0
+        },
+        {
+          "article": "624.271.00.5",
+          "outsideMm": 32.0,
+          "angleDeg": 90.0,
+          "zMm": 26.0
+        },
+        {
+          "article": "625.271.00.5",
+          "outsideMm": 40.0,
+          "angleDeg": 90.0,
+          "zMm": 32.0
+        },
+        {
+          "article": "626.271.00.5",
+          "outsideMm": 50.0,
+          "angleDeg": 90.0,
+          "zMm": 38.0
+        },
+        {
+          "article": "627.271.00.5",
+          "outsideMm": 63.0,
+          "angleDeg": 90.0,
+          "zMm": 48.0
+        },
+        {
+          "article": "628.271.00.5",
+          "outsideMm": 75.0,
+          "angleDeg": 90.0,
+          "zMm": 59.0
+        }
+      ]
+    },
+    {
+      "family": "mapress",
+      "variant": "Edelstahl 1.4401",
+      "url": "https://catalog.geberit.ch/de-CH/product/PRO_103025",
+      "sha256": "fe637ff4351dc278a566c78209862bc7ddb5fcdaa42f97f2d2dcb8857a09f7b1",
+      "rows": [
+        {
+          "article": "36101",
+          "outsideMm": 15.0,
+          "angleDeg": 15.0,
+          "zMm": 10.0
+        },
+        {
+          "article": "36103",
+          "outsideMm": 22.0,
+          "angleDeg": 15.0,
+          "zMm": 11.0
+        },
+        {
+          "article": "36104",
+          "outsideMm": 28.0,
+          "angleDeg": 15.0,
+          "zMm": 13.0
+        },
+        {
+          "article": "36105",
+          "outsideMm": 35.0,
+          "angleDeg": 15.0,
+          "zMm": 6.0
+        },
+        {
+          "article": "36106",
+          "outsideMm": 42.0,
+          "angleDeg": 15.0,
+          "zMm": 7.0
+        },
+        {
+          "article": "36107",
+          "outsideMm": 54.0,
+          "angleDeg": 15.0,
+          "zMm": 9.0
+        },
+        {
+          "article": "36108",
+          "outsideMm": 76.1,
+          "angleDeg": 15.0,
+          "zMm": 22.0
+        },
+        {
+          "article": "36109",
+          "outsideMm": 88.9,
+          "angleDeg": 15.0,
+          "zMm": 25.0
+        },
+        {
+          "article": "36110",
+          "outsideMm": 108.0,
+          "angleDeg": 15.0,
+          "zMm": 28.0
+        },
+        {
+          "article": "36121",
+          "outsideMm": 15.0,
+          "angleDeg": 30.0,
+          "zMm": 13.0
+        },
+        {
+          "article": "36123",
+          "outsideMm": 22.0,
+          "angleDeg": 30.0,
+          "zMm": 16.0
+        },
+        {
+          "article": "36124",
+          "outsideMm": 28.0,
+          "angleDeg": 30.0,
+          "zMm": 18.0
+        },
+        {
+          "article": "36125",
+          "outsideMm": 35.0,
+          "angleDeg": 30.0,
+          "zMm": 11.0
+        },
+        {
+          "article": "36126",
+          "outsideMm": 42.0,
+          "angleDeg": 30.0,
+          "zMm": 14.0
+        },
+        {
+          "article": "36127",
+          "outsideMm": 54.0,
+          "angleDeg": 30.0,
+          "zMm": 17.0
+        },
+        {
+          "article": "36128",
+          "outsideMm": 76.1,
+          "angleDeg": 30.0,
+          "zMm": 35.0
+        },
+        {
+          "article": "36129",
+          "outsideMm": 88.9,
+          "angleDeg": 30.0,
+          "zMm": 41.0
+        },
+        {
+          "article": "36130",
+          "outsideMm": 108.0,
+          "angleDeg": 30.0,
+          "zMm": 47.0
+        },
+        {
+          "article": "30601",
+          "outsideMm": 12.0,
+          "angleDeg": 45.0,
+          "zMm": 6.0
+        },
+        {
+          "article": "30602",
+          "outsideMm": 15.0,
+          "angleDeg": 45.0,
+          "zMm": 8.0
+        },
+        {
+          "article": "30603",
+          "outsideMm": 18.0,
+          "angleDeg": 45.0,
+          "zMm": 9.0
+        },
+        {
+          "article": "30604",
+          "outsideMm": 22.0,
+          "angleDeg": 45.0,
+          "zMm": 11.0
+        },
+        {
+          "article": "30605",
+          "outsideMm": 28.0,
+          "angleDeg": 45.0,
+          "zMm": 14.0
+        },
+        {
+          "article": "32606",
+          "outsideMm": 35.0,
+          "angleDeg": 45.0,
+          "zMm": 17.0
+        },
+        {
+          "article": "32607",
+          "outsideMm": 42.0,
+          "angleDeg": 45.0,
+          "zMm": 21.0
+        },
+        {
+          "article": "32608",
+          "outsideMm": 54.0,
+          "angleDeg": 45.0,
+          "zMm": 27.0
+        },
+        {
+          "article": "32609",
+          "outsideMm": 76.1,
+          "angleDeg": 45.0,
+          "zMm": 48.0
+        },
+        {
+          "article": "32610",
+          "outsideMm": 88.9,
+          "angleDeg": 45.0,
+          "zMm": 57.0
+        },
+        {
+          "article": "32611",
+          "outsideMm": 108.0,
+          "angleDeg": 45.0,
+          "zMm": 68.0
+        },
+        {
+          "article": "36161",
+          "outsideMm": 15.0,
+          "angleDeg": 60.0,
+          "zMm": 20.0
+        },
+        {
+          "article": "36163",
+          "outsideMm": 22.0,
+          "angleDeg": 60.0,
+          "zMm": 26.0
+        },
+        {
+          "article": "36164",
+          "outsideMm": 28.0,
+          "angleDeg": 60.0,
+          "zMm": 31.0
+        },
+        {
+          "article": "36165",
+          "outsideMm": 35.0,
+          "angleDeg": 60.0,
+          "zMm": 24.0
+        },
+        {
+          "article": "36166",
+          "outsideMm": 42.0,
+          "angleDeg": 60.0,
+          "zMm": 29.0
+        },
+        {
+          "article": "36167",
+          "outsideMm": 54.0,
+          "angleDeg": 60.0,
+          "zMm": 37.0
+        },
+        {
+          "article": "36168",
+          "outsideMm": 76.1,
+          "angleDeg": 60.0,
+          "zMm": 64.0
+        },
+        {
+          "article": "36169",
+          "outsideMm": 88.9,
+          "angleDeg": 60.0,
+          "zMm": 76.0
+        },
+        {
+          "article": "36170",
+          "outsideMm": 108.0,
+          "angleDeg": 60.0,
+          "zMm": 91.0
+        },
+        {
+          "article": "30101",
+          "outsideMm": 12.0,
+          "angleDeg": 90.0,
+          "zMm": 14.0
+        },
+        {
+          "article": "30102",
+          "outsideMm": 15.0,
+          "angleDeg": 90.0,
+          "zMm": 18.0
+        },
+        {
+          "article": "30103",
+          "outsideMm": 18.0,
+          "angleDeg": 90.0,
+          "zMm": 22.0
+        },
+        {
+          "article": "30104",
+          "outsideMm": 22.0,
+          "angleDeg": 90.0,
+          "zMm": 26.0
+        },
+        {
+          "article": "30105",
+          "outsideMm": 28.0,
+          "angleDeg": 90.0,
+          "zMm": 34.0
+        },
+        {
+          "article": "31106",
+          "outsideMm": 35.0,
+          "angleDeg": 90.0,
+          "zMm": 42.0
+        },
+        {
+          "article": "31107",
+          "outsideMm": 42.0,
+          "angleDeg": 90.0,
+          "zMm": 50.0
+        },
+        {
+          "article": "31108",
+          "outsideMm": 54.0,
+          "angleDeg": 90.0,
+          "zMm": 65.0
+        },
+        {
+          "article": "31109",
+          "outsideMm": 76.1,
+          "angleDeg": 90.0,
+          "zMm": 104.0
+        },
+        {
+          "article": "31110",
+          "outsideMm": 88.9,
+          "angleDeg": 90.0,
+          "zMm": 124.0
+        },
+        {
+          "article": "31111",
+          "outsideMm": 108.0,
+          "angleDeg": 90.0,
+          "zMm": 151.0
+        }
+      ]
+    },
+    {
+      "family": "mapress",
+      "variant": "C-Stahl aussen verzinkt",
+      "url": "https://catalog.geberit.ch/de-CH/product/PRO_103184",
+      "sha256": "af7f4562fcff04c28767668f2cfeb58cf55bf0824096e225e19600eb45145976",
+      "rows": [
+        {
+          "article": "20601",
+          "outsideMm": 12.0,
+          "angleDeg": 45.0,
+          "zMm": 6.0
+        },
+        {
+          "article": "20602",
+          "outsideMm": 15.0,
+          "angleDeg": 45.0,
+          "zMm": 8.0
+        },
+        {
+          "article": "20603",
+          "outsideMm": 18.0,
+          "angleDeg": 45.0,
+          "zMm": 9.0
+        },
+        {
+          "article": "20604",
+          "outsideMm": 22.0,
+          "angleDeg": 45.0,
+          "zMm": 11.0
+        },
+        {
+          "article": "20605",
+          "outsideMm": 28.0,
+          "angleDeg": 45.0,
+          "zMm": 14.0
+        },
+        {
+          "article": "23606",
+          "outsideMm": 35.0,
+          "angleDeg": 45.0,
+          "zMm": 17.0
+        },
+        {
+          "article": "23607",
+          "outsideMm": 42.0,
+          "angleDeg": 45.0,
+          "zMm": 21.0
+        },
+        {
+          "article": "23608",
+          "outsideMm": 54.0,
+          "angleDeg": 45.0,
+          "zMm": 27.0
+        },
+        {
+          "article": "20609",
+          "outsideMm": 76.1,
+          "angleDeg": 45.0,
+          "zMm": 48.0
+        },
+        {
+          "article": "20610",
+          "outsideMm": 88.9,
+          "angleDeg": 45.0,
+          "zMm": 57.0
+        },
+        {
+          "article": "20611",
+          "outsideMm": 108.0,
+          "angleDeg": 45.0,
+          "zMm": 68.0
+        },
+        {
+          "article": "20101",
+          "outsideMm": 12.0,
+          "angleDeg": 90.0,
+          "zMm": 14.0
+        },
+        {
+          "article": "20102",
+          "outsideMm": 15.0,
+          "angleDeg": 90.0,
+          "zMm": 18.0
+        },
+        {
+          "article": "20103",
+          "outsideMm": 18.0,
+          "angleDeg": 90.0,
+          "zMm": 22.0
+        },
+        {
+          "article": "20104",
+          "outsideMm": 22.0,
+          "angleDeg": 90.0,
+          "zMm": 26.0
+        },
+        {
+          "article": "20105",
+          "outsideMm": 28.0,
+          "angleDeg": 90.0,
+          "zMm": 34.0
+        },
+        {
+          "article": "23106",
+          "outsideMm": 35.0,
+          "angleDeg": 90.0,
+          "zMm": 42.0
+        },
+        {
+          "article": "23107",
+          "outsideMm": 42.0,
+          "angleDeg": 90.0,
+          "zMm": 50.0
+        },
+        {
+          "article": "23108",
+          "outsideMm": 54.0,
+          "angleDeg": 90.0,
+          "zMm": 65.0
+        },
+        {
+          "article": "20109",
+          "outsideMm": 76.1,
+          "angleDeg": 90.0,
+          "zMm": 104.0
+        },
+        {
+          "article": "20110",
+          "outsideMm": 88.9,
+          "angleDeg": 90.0,
+          "zMm": 124.0
+        },
+        {
+          "article": "20111",
+          "outsideMm": 108.0,
+          "angleDeg": 90.0,
+          "zMm": 151.0
+        }
+      ]
+    },
+    {
+      "family": "flowfit",
+      "variant": "FlowFit ML",
+      "url": "https://catalog.geberit.ch/de-CH/product/PRO_528398",
+      "sha256": "d6b9feb9ac39c4c24882ab9df71bf7d6f7304f950431bb9ae4f3113423e893c1",
+      "rows": [
+        {
+          "article": "620.061.00.1",
+          "outsideMm": 20.0,
+          "angleDeg": 45.0,
+          "zMm": 19.0
+        },
+        {
+          "article": "620.062.00.1",
+          "outsideMm": 25.0,
+          "angleDeg": 45.0,
+          "zMm": 19.0
+        },
+        {
+          "article": "620.063.00.1",
+          "outsideMm": 32.0,
+          "angleDeg": 45.0,
+          "zMm": 23.0
+        },
+        {
+          "article": "620.064.00.1",
+          "outsideMm": 40.0,
+          "angleDeg": 45.0,
+          "zMm": 25.0
+        },
+        {
+          "article": "620.065.00.1",
+          "outsideMm": 50.0,
+          "angleDeg": 45.0,
+          "zMm": 30.0
+        },
+        {
+          "article": "620.066.00.1",
+          "outsideMm": 63.0,
+          "angleDeg": 45.0,
+          "zMm": 35.0
+        },
+        {
+          "article": "620.067.00.1",
+          "outsideMm": 75.0,
+          "angleDeg": 45.0,
+          "zMm": 35.0
+        },
+        {
+          "article": "620.070.00.1",
+          "outsideMm": 16.0,
+          "angleDeg": 90.0,
+          "zMm": 25.0
+        },
+        {
+          "article": "620.071.00.1",
+          "outsideMm": 20.0,
+          "angleDeg": 90.0,
+          "zMm": 27.0
+        },
+        {
+          "article": "620.072.00.1",
+          "outsideMm": 25.0,
+          "angleDeg": 90.0,
+          "zMm": 29.0
+        },
+        {
+          "article": "620.073.00.1",
+          "outsideMm": 32.0,
+          "angleDeg": 90.0,
+          "zMm": 34.0
+        },
+        {
+          "article": "620.074.00.1",
+          "outsideMm": 40.0,
+          "angleDeg": 90.0,
+          "zMm": 39.0
+        },
+        {
+          "article": "620.075.00.1",
+          "outsideMm": 50.0,
+          "angleDeg": 90.0,
+          "zMm": 56.0
+        },
+        {
+          "article": "620.076.00.1",
+          "outsideMm": 63.0,
+          "angleDeg": 90.0,
+          "zMm": 61.0
+        },
+        {
+          "article": "620.077.00.1",
+          "outsideMm": 75.0,
+          "angleDeg": 90.0,
+          "zMm": 67.0
+        }
+      ]
+    },
+    {
+      "family": "mapress",
+      "variant": "Therm 1.4520",
+      "url": "https://catalog.geberit.ch/de-CH/product/PRO_3207561",
+      "sha256": "5d769214d45b340e3fa49a4d0631e02ca3362de08f2100f3ff796cf72080e1d8",
+      "rows": [
+        {
+          "article": "42802",
+          "outsideMm": 15.0,
+          "angleDeg": 45.0,
+          "zMm": 8.0
+        },
+        {
+          "article": "42803",
+          "outsideMm": 18.0,
+          "angleDeg": 45.0,
+          "zMm": 9.0
+        },
+        {
+          "article": "42804",
+          "outsideMm": 22.0,
+          "angleDeg": 45.0,
+          "zMm": 11.0
+        },
+        {
+          "article": "42805",
+          "outsideMm": 28.0,
+          "angleDeg": 45.0,
+          "zMm": 14.0
+        },
+        {
+          "article": "42806",
+          "outsideMm": 35.0,
+          "angleDeg": 45.0,
+          "zMm": 17.0
+        },
+        {
+          "article": "42807",
+          "outsideMm": 42.0,
+          "angleDeg": 45.0,
+          "zMm": 21.0
+        },
+        {
+          "article": "42808",
+          "outsideMm": 54.0,
+          "angleDeg": 45.0,
+          "zMm": 27.0
+        },
+        {
+          "article": "42809",
+          "outsideMm": 76.1,
+          "angleDeg": 45.0,
+          "zMm": 48.0
+        },
+        {
+          "article": "42810",
+          "outsideMm": 88.9,
+          "angleDeg": 45.0,
+          "zMm": 57.0
+        },
+        {
+          "article": "42811",
+          "outsideMm": 108.0,
+          "angleDeg": 45.0,
+          "zMm": 68.0
+        },
+        {
+          "article": "41102",
+          "outsideMm": 15.0,
+          "angleDeg": 90.0,
+          "zMm": 18.0
+        },
+        {
+          "article": "41103",
+          "outsideMm": 18.0,
+          "angleDeg": 90.0,
+          "zMm": 22.0
+        },
+        {
+          "article": "41104",
+          "outsideMm": 22.0,
+          "angleDeg": 90.0,
+          "zMm": 26.0
+        },
+        {
+          "article": "41105",
+          "outsideMm": 28.0,
+          "angleDeg": 90.0,
+          "zMm": 34.0
+        },
+        {
+          "article": "41106",
+          "outsideMm": 35.0,
+          "angleDeg": 90.0,
+          "zMm": 42.0
+        },
+        {
+          "article": "41107",
+          "outsideMm": 42.0,
+          "angleDeg": 90.0,
+          "zMm": 50.0
+        },
+        {
+          "article": "41108",
+          "outsideMm": 54.0,
+          "angleDeg": 90.0,
+          "zMm": 65.0
+        },
+        {
+          "article": "41109",
+          "outsideMm": 76.1,
+          "angleDeg": 90.0,
+          "zMm": 104.0
+        },
+        {
+          "article": "41110",
+          "outsideMm": 88.9,
+          "angleDeg": 90.0,
+          "zMm": 124.0
+        },
+        {
+          "article": "41111",
+          "outsideMm": 108.0,
+          "angleDeg": 90.0,
+          "zMm": 151.0
+        }
+      ]
+    },
+    {
+      "family": "optipress",
+      "variant": "Aquaplus 1.4401/1.4404",
+      "url": "https://www.nussbaum.ch/de/r/installationstechnik/optipress-aquaplus/fittings/bogen-und-winkel/80000-optipress-aquaplus-bogen-90-7341914960262540568.html",
+      "sha256": "14dc4e97b030382b45df22b507594857e751b26a1599b1660d8023e3d694d3f9",
+      "rows": [
+        {
+          "article": "80000.22",
+          "outsideMm": 15.0,
+          "angleDeg": 90.0,
+          "zMm": 16.0
+        },
+        {
+          "article": "80000.23",
+          "outsideMm": 18.0,
+          "angleDeg": 90.0,
+          "zMm": 18.0
+        },
+        {
+          "article": "80000.24",
+          "outsideMm": 22.0,
+          "angleDeg": 90.0,
+          "zMm": 26.0
+        },
+        {
+          "article": "80000.25",
+          "outsideMm": 28.0,
+          "angleDeg": 90.0,
+          "zMm": 34.0
+        },
+        {
+          "article": "80000.26",
+          "outsideMm": 35.0,
+          "angleDeg": 90.0,
+          "zMm": 33.0
+        },
+        {
+          "article": "80000.27",
+          "outsideMm": 42.0,
+          "angleDeg": 90.0,
+          "zMm": 50.0
+        },
+        {
+          "article": "80000.28",
+          "outsideMm": 54.0,
+          "angleDeg": 90.0,
+          "zMm": 65.0
+        },
+        {
+          "article": "80000.70",
+          "outsideMm": 64.0,
+          "angleDeg": 90.0,
+          "zMm": 84.0
+        },
+        {
+          "article": "80000.71",
+          "outsideMm": 76.1,
+          "angleDeg": 90.0,
+          "zMm": 99.0
+        },
+        {
+          "article": "80000.72",
+          "outsideMm": 88.9,
+          "angleDeg": 90.0,
+          "zMm": 115.0
+        },
+        {
+          "article": "80000.73",
+          "outsideMm": 108.0,
+          "angleDeg": 90.0,
+          "zMm": 138.0
+        }
+      ]
+    },
+    {
+      "family": "optipress",
+      "variant": "Aquaplus 1.4401/1.4404",
+      "url": "https://www.nussbaum.ch/de/r/installationstechnik/optipress-aquaplus/fittings/bogen-und-winkel/80003-optipress-aquaplus-bogen-45-7341914960264540568.html",
+      "sha256": "b4f357c310c6350c1aba4ebf0b474883d638d0ed45859fcb067ad5681da6bf1f",
+      "rows": [
+        {
+          "article": "80003.22",
+          "outsideMm": 15.0,
+          "angleDeg": 45.0,
+          "zMm": 7.0
+        },
+        {
+          "article": "80003.23",
+          "outsideMm": 18.0,
+          "angleDeg": 45.0,
+          "zMm": 7.0
+        },
+        {
+          "article": "80003.24",
+          "outsideMm": 22.0,
+          "angleDeg": 45.0,
+          "zMm": 11.0
+        },
+        {
+          "article": "80003.25",
+          "outsideMm": 28.0,
+          "angleDeg": 45.0,
+          "zMm": 14.0
+        },
+        {
+          "article": "80003.26",
+          "outsideMm": 35.0,
+          "angleDeg": 45.0,
+          "zMm": 15.0
+        },
+        {
+          "article": "80003.27",
+          "outsideMm": 42.0,
+          "angleDeg": 45.0,
+          "zMm": 21.0
+        },
+        {
+          "article": "80003.28",
+          "outsideMm": 54.0,
+          "angleDeg": 45.0,
+          "zMm": 27.0
+        },
+        {
+          "article": "80003.70",
+          "outsideMm": 64.0,
+          "angleDeg": 45.0,
+          "zMm": 39.0
+        },
+        {
+          "article": "80003.71",
+          "outsideMm": 76.1,
+          "angleDeg": 45.0,
+          "zMm": 46.0
+        },
+        {
+          "article": "80003.72",
+          "outsideMm": 88.9,
+          "angleDeg": 45.0,
+          "zMm": 52.0
+        },
+        {
+          "article": "80003.73",
+          "outsideMm": 108.0,
+          "angleDeg": 45.0,
+          "zMm": 61.0
+        }
+      ]
+    },
+    {
+      "family": "optipress",
+      "variant": "Therm 1.0034",
+      "url": "https://www.nussbaum.ch/de/r/installationstechnik/optipress-therm/fittings/bogen-und-winkel/55000-optipress-therm-bogen-90-7341914991499053538.html",
+      "sha256": "a4fd04e78451de55324f7d796cf05d602822195d43185e0ec11f3ab7c48616d0",
+      "rows": [
+        {
+          "article": "55000.22",
+          "outsideMm": 15.0,
+          "angleDeg": 90.0,
+          "zMm": 16.0
+        },
+        {
+          "article": "55000.23",
+          "outsideMm": 18.0,
+          "angleDeg": 90.0,
+          "zMm": 18.0
+        },
+        {
+          "article": "55000.24",
+          "outsideMm": 22.0,
+          "angleDeg": 90.0,
+          "zMm": 26.0
+        },
+        {
+          "article": "55000.25",
+          "outsideMm": 28.0,
+          "angleDeg": 90.0,
+          "zMm": 34.0
+        },
+        {
+          "article": "55000.26",
+          "outsideMm": 35.0,
+          "angleDeg": 90.0,
+          "zMm": 33.0
+        },
+        {
+          "article": "55000.27",
+          "outsideMm": 42.0,
+          "angleDeg": 90.0,
+          "zMm": 50.0
+        },
+        {
+          "article": "55000.28",
+          "outsideMm": 54.0,
+          "angleDeg": 90.0,
+          "zMm": 65.0
+        },
+        {
+          "article": "55000.70",
+          "outsideMm": 64.0,
+          "angleDeg": 90.0,
+          "zMm": 84.0
+        },
+        {
+          "article": "55000.71",
+          "outsideMm": 76.1,
+          "angleDeg": 90.0,
+          "zMm": 99.0
+        },
+        {
+          "article": "55000.72",
+          "outsideMm": 88.9,
+          "angleDeg": 90.0,
+          "zMm": 115.0
+        },
+        {
+          "article": "55000.73",
+          "outsideMm": 108.0,
+          "angleDeg": 90.0,
+          "zMm": 138.0
+        }
+      ]
+    },
+    {
+      "family": "optipress",
+      "variant": "Therm 1.0034",
+      "url": "https://www.nussbaum.ch/de/r/installationstechnik/optipress-therm/fittings/bogen-und-winkel/55003-optipress-therm-bogen-45-7341914991501053538.html",
+      "sha256": "39c8b223e48992996a9c71b8c82589a2f2c32fd94b6a453b4b359d10eab843cd",
+      "rows": [
+        {
+          "article": "55003.22",
+          "outsideMm": 15.0,
+          "angleDeg": 45.0,
+          "zMm": 7.0
+        },
+        {
+          "article": "55003.23",
+          "outsideMm": 18.0,
+          "angleDeg": 45.0,
+          "zMm": 7.0
+        },
+        {
+          "article": "55003.24",
+          "outsideMm": 22.0,
+          "angleDeg": 45.0,
+          "zMm": 11.0
+        },
+        {
+          "article": "55003.25",
+          "outsideMm": 28.0,
+          "angleDeg": 45.0,
+          "zMm": 14.0
+        },
+        {
+          "article": "55003.26",
+          "outsideMm": 35.0,
+          "angleDeg": 45.0,
+          "zMm": 15.0
+        },
+        {
+          "article": "55003.27",
+          "outsideMm": 42.0,
+          "angleDeg": 45.0,
+          "zMm": 21.0
+        },
+        {
+          "article": "55003.28",
+          "outsideMm": 54.0,
+          "angleDeg": 45.0,
+          "zMm": 27.0
+        },
+        {
+          "article": "55003.70",
+          "outsideMm": 64.0,
+          "angleDeg": 45.0,
+          "zMm": 39.0
+        },
+        {
+          "article": "55003.71",
+          "outsideMm": 76.1,
+          "angleDeg": 45.0,
+          "zMm": 46.0
+        },
+        {
+          "article": "55003.72",
+          "outsideMm": 88.9,
+          "angleDeg": 45.0,
+          "zMm": 52.0
+        },
+        {
+          "article": "55003.73",
+          "outsideMm": 108.0,
+          "angleDeg": 45.0,
+          "zMm": 61.0
+        }
+      ]
+    },
+    {
+      "family": "optiflex",
+      "variant": "Flowpress formstabil",
+      "url": "https://www.nussbaum.ch/de/r/installationstechnik/optiflex-flowpress/fittings/bogen-und-winkel/84240-optiflex-flowpress-bogen-90-7341915024399186151.html",
+      "sha256": "5645d694325b475ea45078eb010e78a44de67c84351adeb45252cb30816f7b50",
+      "rows": [
+        {
+          "article": "84240.21",
+          "outsideMm": 16.0,
+          "angleDeg": 90.0,
+          "zMm": 23.0
+        },
+        {
+          "article": "84240.22",
+          "outsideMm": 20.0,
+          "angleDeg": 90.0,
+          "zMm": 24.0
+        },
+        {
+          "article": "84240.23",
+          "outsideMm": 25.0,
+          "angleDeg": 90.0,
+          "zMm": 30.0
+        },
+        {
+          "article": "84240.24",
+          "outsideMm": 32.0,
+          "angleDeg": 90.0,
+          "zMm": 36.0
+        },
+        {
+          "article": "84240.25",
+          "outsideMm": 40.0,
+          "angleDeg": 90.0,
+          "zMm": 46.0
+        },
+        {
+          "article": "84240.26",
+          "outsideMm": 50.0,
+          "angleDeg": 90.0,
+          "zMm": 55.0
+        },
+        {
+          "article": "84240.27",
+          "outsideMm": 63.0,
+          "angleDeg": 90.0,
+          "zMm": 62.0
+        }
+      ]
+    },
+    {
+      "family": "optiflex",
+      "variant": "Flowpress formstabil",
+      "url": "https://www.nussbaum.ch/de/r/installationstechnik/optiflex-flowpress/fittings/bogen-und-winkel/84241-optiflex-flowpress-bogen-45-7341915024400186151.html",
+      "sha256": "a18c92bafe4f2d28fa50f985d850d8ebbe9bec18a4644f722c29b2fa44a81e81",
+      "rows": [
+        {
+          "article": "84241.21",
+          "outsideMm": 25.0,
+          "angleDeg": 45.0,
+          "zMm": 25.0
+        },
+        {
+          "article": "84241.22",
+          "outsideMm": 32.0,
+          "angleDeg": 45.0,
+          "zMm": 25.0
+        },
+        {
+          "article": "84241.23",
+          "outsideMm": 40.0,
+          "angleDeg": 45.0,
+          "zMm": 30.0
+        },
+        {
+          "article": "84241.24",
+          "outsideMm": 50.0,
+          "angleDeg": 45.0,
+          "zMm": 40.0
+        },
+        {
+          "article": "84241.25",
+          "outsideMm": 63.0,
+          "angleDeg": 45.0,
+          "zMm": 45.0
+        }
+      ]
+    },
+    {
+      "family": "optiflex",
+      "variant": "Profix",
+      "url": "https://www.nussbaum.ch/de/r/installationstechnik/optiflex-profix/fittings/bogen-und-winkel/85140-optiflex-profix-bogen-7341915012406995729.html",
+      "angleSource": "https://www.nyff.ch/fr-ch/shop/13323/13325/13208",
+      "compatibilitySource": "https://www.nussbaum.ch/de/t/systembeschrieb/optiflex/systemkomponenten/261-6.html",
+      "sha256": "3848e340034b9884f432df1b56cabf8c07dcbd75c3cc0214484945cea74a11a0",
+      "rows": [
+        {
+          "article": "85140.21",
+          "outsideMm": 16.0,
+          "angleDeg": 90.0,
+          "zMm": 18.0
+        },
+        {
+          "article": "85140.22",
+          "outsideMm": 20.0,
+          "angleDeg": 90.0,
+          "zMm": 20.0
+        },
+        {
+          "article": "85140.23",
+          "outsideMm": 25.0,
+          "angleDeg": 90.0,
+          "zMm": 23.0
+        }
+      ]
+    }
+  ]
+}

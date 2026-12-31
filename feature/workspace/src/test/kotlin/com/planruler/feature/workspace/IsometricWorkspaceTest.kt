@@ -1,6 +1,8 @@
 package com.planruler.feature.workspace
 
 import com.planruler.isometric.IsoAxis
+import com.planruler.isometric.IsoCuts
+import com.planruler.isometric.IsoNetwork
 import com.planruler.isometric.IsoProjection
 import com.planruler.isometric.IsoResult
 import com.planruler.isometric.RunStart
@@ -100,6 +102,24 @@ class IsometricWorkspaceTest {
         val frontal = IsoProjection.of(IsoProjectionStyle.FRONTAL)
         assertEquals(listOf("↗", "↙", "↖", "↘", "↑", "↓"), IsoAxis.entries.map { isoArrow(iso, it) })
         assertEquals(listOf("→", "←", "↗", "↙", "↑", "↓"), IsoAxis.entries.map { isoArrow(frontal, it) })
+    }
+
+    @Test
+    fun `catalogue cut is exported separately from the gross run and counts both flanges once`() {
+        val session = session()
+        session.open("Test")
+        val run = (session.edit { addRun(RunStart.Point(Vec3.ZERO), Vec3(1237.0, 0.0, 0.0), dn20) } as IsoResult.Ok).value
+        val flange = requireNotNull(IsoCuts.article("80049.24"))
+        for (node in listOf(run.startNodeId, run.endNodeId)) {
+            val plan = IsoCuts.choices(IsoNetwork(session.engine.sheet), node, flange).single()
+            assertTrue(session.edit { setFitting(node, plan) } is IsoResult.Ok)
+        }
+        val sheet = session.sheets.value.single()
+        val csv = isometricDocument(sheet, IsometricExportFormat.CSV, Wt(AppLanguage.RUSSIAN), AppLanguage.RUSSIAN)
+        assertTrue(csv.lines().any { "1237 − 47 − 47" in it && it.endsWith(";1143;мм") })
+        assertTrue(csv.lines().single { "80049.24" in it }.contains(";2;"))
+        assertTrue(csv.lines().any { it.endsWith(";1,24;m") })
+        assertTrue("Открытый конец" !in csv)
     }
 
     @Test

@@ -25,6 +25,10 @@ enum class IsoProjectionStyle {
     FRONTAL,
 }
 
+/** Visible drawing paper; model coordinates and snapping remain independent of the paper style. */
+@Serializable
+enum class IsoGridStyle { ISOMETRIC, SQUARE, NONE }
+
 /** Service carried by a run. It drives the line style and the conventional system code. */
 @Serializable
 enum class IsoPipeSystem {
@@ -50,6 +54,13 @@ data class IsoPipeSpec(
     val material: String? = null,
     /** Optional display colour carried over from the 2D takeoff template. */
     val colorArgb: Long? = null,
+    val libraryFamilyId: String? = null,
+    val libraryVariant: String? = null,
+    val outsideDiameterMm: Double? = null,
+    val wallThicknessMm: Double? = null,
+    val sdr: Int? = null,
+    val catalogArticle: String? = null,
+    val catalogSource: String? = null,
 )
 
 @Serializable
@@ -57,6 +68,20 @@ data class IsoNode(
     val id: IsoNodeId,
     val position: IsoPoint,
     val label: String? = null,
+    val fitting: IsoJoint? = null,
+)
+
+/** One article per joint. Lists follow manufacturer order, index 1 is the tee branch.
+ * The saved deductions are checked against the catalogue again before cutting. */
+@Serializable
+data class IsoJoint(
+    val article: String,
+    val kind: FittingKind,
+    val diameters: List<Double>,
+    val portPipes: List<IsoPipeId?>,
+    val zMm: List<Double?>,
+    /** The pipe stop used as the drawing datum for a reducer. */
+    val referencePort: Int? = null,
 )
 
 @Serializable
@@ -98,8 +123,8 @@ data class IsoComponent(
 )
 
 /**
- * A persisted pipe isometric. Only the 3D network is stored: fittings, dimensions, the grid
- * and the bill of materials are derived by the isometric engine every time it is opened.
+ * The network includes explicit fitting choices. Remaining fittings, dimensions,
+ * grid and bill of materials are derived when the sheet is opened.
  */
 @Serializable
 data class IsometricSheet(
@@ -118,6 +143,7 @@ data class IsometricSheet(
     val viewport: ViewportState? = null,
     val createdAtEpochMs: Long,
     val modifiedAtEpochMs: Long,
+    val gridStyle: IsoGridStyle = IsoGridStyle.ISOMETRIC,
 )
 
 /**

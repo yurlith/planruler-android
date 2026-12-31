@@ -1,6 +1,10 @@
 package com.planruler.designsystem.localization
 
 internal val basePolishUi: Map<String, String> = mapOf(
+    "Catalog" to "Katalog",
+    "Flange face-to-weld, mm" to "Długość montażowa kołnierza, mm",
+    "Cut, mm" to "Cięcie, mm",
+    "L is the full axial length of a type 11 flange, from the sealing face to the weld end. A dash means no catalog dimension is available." to "L to pełna długość osiowa kołnierza typu 11: od powierzchni uszczelniającej do końca szyjki do spawania. Kreska oznacza brak wymiaru w katalogu.",
     "Workspace" to "Obszar roboczy",
     "Projects" to "Projekty",
     "Page" to "Strona",

@@ -18,7 +18,39 @@ data class IsoNodeDrag(
         return origin + match.run.direction * distance
     }
 
-    fun preview(sheet: IsometricSheet, target: Vec3): IsometricSheet = sheet.copy(
-        nodes = sheet.nodes.map { if (it.id == nodeId) it.copy(position = target.toIsoPoint()) else it },
-    )
+    /**
+     * Stretch the pipes parallel to the drag. Every other run has to follow the joint
+     * rigidly, otherwise an elbow turns into a pair of arbitrary slopes. The same
+     * calculation drives the preview and the single undoable edit on release.
+     */
+    fun preview(sheet: IsometricSheet, target: Vec3): IsometricSheet {
+        val shift = target - origin
+        if (!shift.isFinite || shift.length < 1e-7) return sheet
+        val network = IsoNetwork(sheet)
+        if (network.position(nodeId) != origin) return sheet
+        val axis = shift.normalized()
+        val moved = linkedSetOf(nodeId)
+        val queue = ArrayDeque(listOf(nodeId))
+        while (queue.isNotEmpty()) {
+            val id = queue.removeFirst()
+            network.incident[id].orEmpty().forEach { pipe ->
+                val other = network.other(pipe, id)
+                val direction = network.directionFrom(pipe, id) ?: return sheet
+                if (kotlin.math.abs(direction.dot(axis)) < 1.0 - 1e-10 && moved.add(other)) queue.addLast(other)
+            }
+        }
+        var stretches = false
+        sheet.pipes.forEach { pipe ->
+            if ((pipe.from in moved) == (pipe.to in moved)) return@forEach
+            val moving = if (pipe.from in moved) pipe.from else pipe.to
+            val direction = network.directionFrom(pipe, moving) ?: return sheet
+            if (network.length(pipe) - shift.dot(direction) < IsoNetwork.MIN_LENGTH_MM) return sheet
+            stretches = true
+        }
+        // A drag perpendicular to the entire chain must not accidentally move the whole sketch.
+        if (!stretches) return sheet
+        return sheet.copy(nodes = sheet.nodes.map {
+            if (it.id in moved) it.copy(position = (it.position.toVec() + shift).toIsoPoint()) else it
+        })
+    }
 }

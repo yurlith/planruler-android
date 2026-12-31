@@ -24,6 +24,7 @@ dependencies {
     implementation(project(":core:isometric"))
     implementation(project(":core:pipe-calculator"))
     implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     // BackHandler: system back leaves the isometric editor before it leaves the project.

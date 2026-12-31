@@ -89,8 +89,10 @@ internal class Assembly3DViewModel(
     private var qualityBeforePreview: MeshQuality3D? = null
 
     /** Attaches the workshop calculation. Re-binding an unchanged profile is a no-op. */
-    fun bind(result: FlangedOffsetAssemblyResult, restoredPlan: ChainPlan3D) {
-        val base = result.toAssemblyProfile3D()
+    fun bind(result: FlangedOffsetAssemblyResult, restoredPlan: ChainPlan3D, manualElbowLimit: Int? = null) {
+        val base = result.toAssemblyProfile3D().let { profile ->
+            if (manualElbowLimit == null) profile else profile.copy(rules = profile.rules.copy(maxElbows = manualElbowLimit))
+        }
         if (base == baseProfile && restoredPlan == boundPlan && _state.value.editor != null) return
         baseProfile = base
         boundPlan = restoredPlan

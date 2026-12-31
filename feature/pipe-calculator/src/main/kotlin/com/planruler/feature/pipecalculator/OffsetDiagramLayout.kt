@@ -76,25 +76,28 @@ internal fun layoutOffsetDiagram(
     labelHeightPx: Float,
     textWidth: (String) -> Float,
     texts: OffsetDiagramTexts,
+    showCut: Boolean = true,
 ): OffsetDiagram {
     val pad = labelHeightPx * 0.25f
     fun box(text: String) = Pair(textWidth(text) + 2 * pad, labelHeightPx + 2 * pad)
 
     val offsetBox = box(texts.offset)
     val advanceBox = box(texts.advance)
-    val margin = 6f * unitPx
+    // In a short viewport, prioritise the actual pipe outline. Values remain in the fixed summary.
+    val compact = heightPx < 130f * unitPx || widthPx - offsetBox.first < 110f * unitPx
+    val margin = if (compact) min(13f * unitPx, min(widthPx, heightPx) * .2f) else 6f * unitPx
     val dimGap = 14f * unitPx
     val overhang = 4f * unitPx
     val labelGap = 3f * unitPx
     // A value clears the end of an extension line: overhang + line half-width + gap.
     val clear = overhang + 1f * unitPx + labelGap + 1f * unitPx
-    val rightReserve = dimGap + clear + 12f * unitPx + offsetBox.first + margin
-    val bottomReserve = if (result.advanceMm > 0.0) dimGap + clear + 12f * unitPx + advanceBox.second + margin else margin
-    val topReserve = labelHeightPx + 2 * pad + margin
+    val rightReserve = if (compact) margin else dimGap + clear + 12f * unitPx + offsetBox.first + margin
+    val bottomReserve = if (!compact && result.advanceMm > 0.0) dimGap + clear + 12f * unitPx + advanceBox.second + margin else margin
+    val topReserve = if (compact) margin else labelHeightPx + 2 * pad + margin
 
     val offset = result.offsetMm
     val advance = result.advanceMm
-    val lead = max(advance, offset) * 0.32
+    val lead = max(advance, offset) * if (compact) .86 else .32
     val modelWidth = lead + advance + lead
     val availableWidth = max(1f, widthPx - margin - rightReserve)
     val availableHeight = max(1f, heightPx - topReserve - bottomReserve)
@@ -115,10 +118,18 @@ internal fun layoutOffsetDiagram(
 
     val pipeWidth = ((pipeOutsideDiameterMm ?: 0.0) * scale).toFloat().coerceIn(4f * unitPx, 12f * unitPx)
     val deduction = ((result.takeoutMm + result.jointGapMm) * scale).toFloat()
-    val cut = if (result.fits && slopeLength > 2 * deduction) {
+    val cut = if (showCut && result.hasDisplayableCut && slopeLength > 2 * deduction) {
         DiagramSegment(p1 + along * deduction, p2 - along * deduction)
     } else {
         null
+    }
+    if (compact) {
+        return OffsetDiagram(
+            runIn = DiagramSegment(p0, p1), sloped = DiagramSegment(p1, p2), runOut = DiagramSegment(p2, p3),
+            cut = cut, pipeWidthPx = min(12f * unitPx, heightPx * .18f),
+            dimensions = emptyList(), labels = emptyList(),
+            angleCenter = p1, angleRadiusPx = 0f, angleDeg = result.angleDeg.toFloat(),
+        )
     }
 
     val dimensions = mutableListOf<DiagramDimension>()

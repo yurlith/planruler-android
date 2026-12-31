@@ -92,14 +92,18 @@ class IsoProjection private constructor(
      * Reads a stroke of [delta] drawing millimetres as a model run. With [allowOffsets] false
      * only the six axes are considered, which is the normal mode for heating and water lines.
      */
-    fun matchRun(delta: P2, allowOffsets: Boolean = true): RunMatch? {
+    fun matchRun(delta: P2, allowOffsets: Boolean = true, previousAxis: IsoAxis? = null): RunMatch? {
         if (!delta.x.isFinite() || !delta.y.isFinite() || delta.length < 1e-9) return null
         val unit = delta.normalized()
-        val best = runDirections
+        val nearest = runDirections
             .asSequence()
             .filter { allowOffsets || it.axis != null }
             .maxByOrNull { it.screen.normalized().dot(unit) }
             ?: return null
+        val previous = previousAxis?.let { axis -> runDirections.firstOrNull { it.axis == axis } }
+        val best = if (!allowOffsets && previous != null && previous != nearest &&
+            nearest.screen.normalized().dot(unit) - previous.screen.normalized().dot(unit) < .085
+        ) previous else nearest
         val screenUnit = best.screen.normalized()
         val deviation = Math.toDegrees(kotlin.math.acos(screenUnit.dot(unit).coerceIn(-1.0, 1.0)))
         val modelLength = delta.dot(best.screen) / best.screen.dot(best.screen)

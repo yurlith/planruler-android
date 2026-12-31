@@ -77,6 +77,10 @@ import kotlin.math.sqrt
 /** Where the last frame put each value label, so a tap can find the label it landed on. */
 internal class PlanLabelHits {
     var labels: List<PlacedPlanLabel> = emptyList()
+    var frame: PlanLabelFrame? = null
+    val values = HashMap<String, String>()
+    val segments = HashMap<String, List<String>>()
+    var distanceLines = FloatArray(0)
 }
 
 data class Hit(
@@ -91,6 +95,7 @@ data class Hit(
  * composable body: pan/zoom, drawing and vertex editing used to fight over the same
  * pointer stream, and a cancelled gesture must never commit a draft.
  */
+@Composable
 fun Modifier.canvasGestures(
     key: Any?,
     dragSlopPx: Float,
@@ -104,7 +109,20 @@ fun Modifier.canvasGestures(
     onDragCancel: () -> Unit,
     onTransform: (Offset, Offset, Float) -> Unit,
     onPan: (Offset) -> Unit,
-): Modifier = this.pointerInput(key) {
+    canLongPress: (Offset) -> Boolean = { true },
+    onNavigationEnd: () -> Unit = {},
+): Modifier {
+    val liveTap by rememberUpdatedState(onTap)
+    val liveLongPress by rememberUpdatedState(onLongPress)
+    val acceptsHold by rememberUpdatedState(canLongPress)
+    val liveDragStart by rememberUpdatedState(onDragStart)
+    val liveDrag by rememberUpdatedState(onDrag)
+    val liveDragEnd by rememberUpdatedState(onDragEnd)
+    val liveDragCancel by rememberUpdatedState(onDragCancel)
+    val liveTransform by rememberUpdatedState(onTransform)
+    val livePan by rememberUpdatedState(onPan)
+    val liveNavigationEnd by rememberUpdatedState(onNavigationEnd)
+    return this.pointerInput(key) {
     var lastTapUptime = 0L
     var lastTapPosition = Offset.Zero
     awaitEachGesture {
@@ -114,7 +132,9 @@ fun Modifier.canvasGestures(
         var transformStart: PointerEvent? = null
         var slopExceeded = false
 
-        val resolved = withTimeoutOrNull(longPressMs) {
+        // A careful pen placement can stay still before a stroke. Only start the
+        // long-press timer when the contact point actually has a hold action.
+        val resolved = withTimeoutOrNull(if (acceptsHold(down.position)) longPressMs else Long.MAX_VALUE) {
             var done = false
             while (!done) {
                 val event = awaitPointerEvent()
@@ -139,7 +159,7 @@ fun Modifier.canvasGestures(
         }
 
         if (resolved == null) {
-            onLongPress(position)
+            liveLongPress(position)
             consumeRest()
             return@awaitEachGesture
         }
@@ -149,40 +169,53 @@ fun Modifier.canvasGestures(
                 (down.position - lastTapPosition).getDistance() <= dragSlopPx * 4f
             lastTapUptime = down.uptimeMillis
             lastTapPosition = down.position
-            onTap(down.position, doubleTap)
+            liveTap(down.position, doubleTap)
             return@awaitEachGesture
         }
 
         transformStart?.let { firstEvent ->
-            transformLoop(firstEvent, onTransform)
+            lastTapUptime = 0L
+            try {
+                transformLoop(firstEvent, liveTransform)
+            } finally {
+                liveNavigationEnd()
+            }
             return@awaitEachGesture
         }
 
         if (!slopExceeded) return@awaitEachGesture
 
-        val dragging = onDragStart(down.position)
-        if (dragging) onDrag(position) else onPan(position - down.position)
+        lastTapUptime = 0L
+        val dragging = liveDragStart(down.position)
+        var dragActive = dragging
+        try {
+        if (dragging) liveDrag(position) else livePan(position - down.position)
         var switchedToTransform: PointerEvent? = null
         var finished = false
         while (!finished) {
             val event = awaitPointerEvent()
             if (event.changes.count { it.pressed } > 1) {
-                if (dragging) onDragCancel()
+                if (dragging) { dragActive = false; liveDragCancel() }
                 switchedToTransform = event
                 finished = true
             } else {
                 val change = event.changes.firstOrNull { it.id == down.id }
                 if (change == null || !change.pressed) {
-                    if (dragging) onDragEnd()
+                    if (dragging) { dragActive = false; liveDragEnd() }
                     finished = true
                 } else {
-                    if (dragging) onDrag(change.position) else onPan(change.positionChange())
+                    if (dragging) liveDrag(change.position) else livePan(change.positionChange())
                     change.consume()
                 }
             }
         }
-        switchedToTransform?.let { firstEvent -> transformLoop(firstEvent, onTransform) }
+        switchedToTransform?.let { firstEvent -> transformLoop(firstEvent, liveTransform) }
+        } finally {
+            liveNavigationEnd()
+            if (dragActive) liveDragCancel()
+        }
     }
+}
 }
 
 private suspend fun AwaitPointerEventScope.transformLoop(
@@ -197,7 +230,7 @@ private suspend fun AwaitPointerEventScope.transformLoop(
             val zoom = event.calculateZoom()
             val pan = event.calculatePan()
             if (zoom != 1f || pan != Offset.Zero) {
-                onTransform(event.calculateCentroid(useCurrent = true), pan, zoom)
+                onTransform(event.calculateCentroid(useCurrent = false), pan, zoom)
             }
             event.changes.forEach { if (it.positionChanged()) it.consume() }
         }
@@ -281,18 +314,27 @@ fun PlanCanvas(
     // viewport actions. pointerInput can now remain alive for the whole pinch.
     val gestureViewport = remember(page.documentId, page.pageIndex) { mutableStateOf(viewport) }
     SideEffect { gestureViewport.value = viewport }
-    val pageMeasurements = engine.measurements.filter {
-        it.pageIndex == logicalPageIndex && it.id in visibleMeasurementIds && it.layerId !in hiddenLayers
+    val pageMeasurements = remember(engine.measurements, logicalPageIndex, visibleMeasurementIds, hiddenLayers) {
+        engine.measurements.filter {
+            it.pageIndex == logicalPageIndex && it.id in visibleMeasurementIds && it.layerId !in hiddenLayers
+        }
     }
     // A locked layer stays visible but must not answer hit tests, or a stray tap edits it.
-    val selectable = pageMeasurements.filter { it.layerId !in lockedLayers }
+    val selectable = remember(pageMeasurements, lockedLayers) { pageMeasurements.filter { it.layerId !in lockedLayers } }
     // The gesture block below deliberately keeps the measurement list out of its pointerInput
     // key, so that drawing or previewing never tears down an in-flight drag. That makes the
     // list captured at block start permanently stale: a ruler drawn afterwards was invisible
     // to the hit test, so grabbing its endpoint started a brand-new ruler instead of
     // stretching it. Reading through this holder gives the gesture the current list.
     val hitTestTargets by rememberUpdatedState(selectable)
-    val labelHits = remember(page.documentId, page.pageIndex) { PlanLabelHits() }
+    // Values and segment strings depend on the engine snapshot and display preferences,
+    // never on pan or zoom. Keep draw-time caches scoped to that exact snapshot.
+    val labelHits = remember(page.documentId, page.pageIndex, pageMeasurements, engine, selectedId, labelScale,
+        density, valueOf, segmentsOf, canvasDescription, dimens.vertexHandleRadius) {
+        PlanLabelHits()
+    }
+    val busyPlan = pageMeasurements.size >= 200
+    var navigating by remember(page.documentId, page.pageIndex) { mutableStateOf(false) }
     fun liveTransform() = ViewportTransform(
         size.width.toDouble(),
         size.height.toDouble(),
@@ -310,7 +352,7 @@ fun PlanCanvas(
             .lastOrNull { it.kind == PlanLabelKind.VALUE && it.contains(offset.x, offset.y) }
             ?.let { label -> hitTestTargets.firstOrNull { it.id.value == label.key && it.type == MeasurementType.DISTANCE } }
             ?.let { return Hit(it, null, label = true) }
-        val liveZoom = gestureViewport.value.zoom.coerceAtLeast(0.05)
+        val liveZoom = gestureViewport.value.zoom.coerceAtLeast(0.000001)
         val point = toDocument(offset)
         return hitTest(
             hitTestTargets,
@@ -343,6 +385,7 @@ fun PlanCanvas(
                     onDragCancel = onDragCancel,
                     onTransform = { centroid, pan, zoom ->
                         if (size.width > 0) {
+                            navigating = busyPlan
                             val current = liveTransform()
                             val zoomed = current.zoomAt(
                                 zoom.toDouble(),
@@ -357,11 +400,13 @@ fun PlanCanvas(
                     },
                     onPan = { pan ->
                         if (size.width > 0) {
+                            navigating = busyPlan
                             val next = liveTransform().panBy(pan.x.toDouble(), pan.y.toDouble())
                             gestureViewport.value = next
                             onViewport(next)
                         }
                     },
+                    onNavigationEnd = { navigating = false },
                 ),
         ) {
             val drawTransform = ViewportTransform(size.width.toDouble(), size.height.toDouble(), viewport)
@@ -388,6 +433,8 @@ fun PlanCanvas(
                 revisionOverlayOpacity = revisionOverlayOpacity,
                 editable = mode == WorkspaceMode.EDIT,
                 labelHits = labelHits,
+                navigating = navigating,
+                filteredMeasurements = pageMeasurements,
             )
             calibrationPoints.forEach { point ->
                 val screen = drawTransform.documentToScreen(point).offset()
@@ -435,6 +482,8 @@ fun PlanCanvas(
                 density = density,
                 hiddenLayers = hiddenLayers,
                 visibleMeasurementIds = visibleMeasurementIds,
+                tiles = tileImages,
+                calibrationPoints = calibrationPoints,
             )
         }
     }
@@ -457,29 +506,20 @@ private fun MeasurementMagnifier(
     density: Density,
     hiddenLayers: Set<LayerId>,
     visibleMeasurementIds: Set<MeasurementId>,
+    tiles: List<Pair<RenderedTile, ImageBitmap>>,
+    calibrationPoints: List<DocPoint>,
 ) {
     val sizePx = with(density) { windowSize.toPx() }
     val offsetPx = with(density) { windowOffset.toPx() }
     val transform = ViewportTransform(canvasSize.width.toDouble(), canvasSize.height.toDouble(), viewport)
     val focusScreen = transform.documentToScreen(focus)
-    val left = when (placement) {
-        MagnifierPlacement.LEFT -> focusScreen.x - sizePx - offsetPx / 2
-        MagnifierPlacement.RIGHT -> focusScreen.x + offsetPx / 2
-        MagnifierPlacement.TOP -> focusScreen.x - sizePx / 2
-        MagnifierPlacement.AUTO -> if (focusScreen.x > canvasSize.width / 2.0) {
-            focusScreen.x - sizePx - offsetPx / 2
-        } else {
-            focusScreen.x + offsetPx / 2
-        }
-    }.coerceIn(0.0, (canvasSize.width - sizePx).toDouble().coerceAtLeast(0.0))
-    val top = (focusScreen.y - sizePx - offsetPx / 2)
-        .coerceIn(0.0, (canvasSize.height - sizePx).toDouble().coerceAtLeast(0.0))
+    val corner = magnifierCorner(focusScreen, canvasSize, sizePx, offsetPx / 2, placement)
 
     Canvas(
         Modifier
-            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+            .offset { corner }
             .size(windowSize)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(colors.backdrop),
     ) {
         val magnified = ViewportState(
@@ -503,7 +543,9 @@ private fun MeasurementMagnifier(
             valueOf = { "" },
             segmentsOf = { emptyList() },
             hiddenLayers = hiddenLayers,
-            tiles = emptyList(),
+            // The sharp viewport tiles, not only the capped page render: without them the
+            // magnified plan lines were a blur.
+            tiles = tiles,
             visibleMeasurementIds = visibleMeasurementIds,
             revisionOverlay = null,
             revisionOverlayBitmap = null,
@@ -511,9 +553,27 @@ private fun MeasurementMagnifier(
             revisionOverlayOpacity = 0f,
             editable = false,
         )
+        if (calibrationPoints.size == 2) {
+            drawLine(
+                colors.snapAccent,
+                magnifierTransform.documentToScreen(calibrationPoints[0]).offset(),
+                magnifierTransform.documentToScreen(calibrationPoints[1]).offset(),
+                strokeWidth = 3f,
+            )
+        }
+        // A ring and short marks on the frame: a crosshair lies exactly on the horizontal and
+        // vertical lines people measure and hides them.
         val center = Offset(size.width / 2f, size.height / 2f)
-        drawLine(colors.selection, Offset(center.x, 0f), Offset(center.x, size.height), strokeWidth = 1.5f)
-        drawLine(colors.selection, Offset(0f, center.y), Offset(size.width, center.y), strokeWidth = 1.5f)
+        val ring = size.minDimension * 0.16f
+        drawCircle(Color.White, ring, center, style = Stroke(4f))
+        drawCircle(colors.selection, ring, center, style = Stroke(2f))
+        val mark = size.minDimension * 0.07f
+        listOf(
+            Offset(center.x, 0f) to Offset(center.x, mark),
+            Offset(center.x, size.height) to Offset(center.x, size.height - mark),
+            Offset(0f, center.y) to Offset(mark, center.y),
+            Offset(size.width, center.y) to Offset(size.width - mark, center.y),
+        ).forEach { (from, to) -> drawLine(colors.selection, from, to, strokeWidth = 2f) }
         snapResult?.let {
             val point = magnifierTransform.documentToScreen(it.point).offset()
             drawCircle(colors.snapAccent, 11f, point, style = Stroke(3f))
@@ -523,6 +583,33 @@ private fun MeasurementMagnifier(
 }
 
 private const val MAGNIFICATION = 2.5
+
+/**
+ * Top left corner of the magnifier: above the finger, or below it when there is no room above.
+ * Clamping to the top edge instead would put the window over the line being drawn.
+ */
+internal fun magnifierCorner(
+    focus: ScreenPoint,
+    canvas: IntSize,
+    window: Float,
+    gap: Float,
+    placement: MagnifierPlacement,
+): IntOffset {
+    val leftSide = focus.x - window - gap
+    val rightSide = focus.x + gap
+    val left = when (placement) {
+        MagnifierPlacement.LEFT -> leftSide
+        MagnifierPlacement.RIGHT -> rightSide
+        MagnifierPlacement.TOP -> focus.x - window / 2
+        MagnifierPlacement.AUTO -> if (focus.x > canvas.width / 2.0) leftSide else rightSide
+    }
+    val above = focus.y - window - gap
+    val top = if (above >= 0.0) above else focus.y + gap
+    return IntOffset(
+        left.coerceIn(0.0, (canvas.width - window).toDouble().coerceAtLeast(0.0)).roundToInt(),
+        top.coerceIn(0.0, (canvas.height - window).toDouble().coerceAtLeast(0.0)).roundToInt(),
+    )
+}
 
 private fun DrawScope.drawAlignedRevision(
     bitmap: Bitmap,
@@ -582,6 +669,8 @@ private fun DrawScope.drawPlan(
     revisionOverlayOpacity: Float,
     editable: Boolean,
     labelHits: PlanLabelHits? = null,
+    navigating: Boolean = false,
+    filteredMeasurements: List<Measurement>? = null,
 ) {
     val topLeft = transform.documentToScreen(DocPoint(0.0, 0.0))
     val bottomRight = transform.documentToScreen(DocPoint(page.source.width, page.source.height))
@@ -631,10 +720,42 @@ private fun DrawScope.drawPlan(
         size = Size(width.toFloat(), height.toFloat()),
         style = Stroke(colors.pageBorderWidth),
     )
-    val shown = engine.measurements.filter {
+    val shown = filteredMeasurements ?: engine.measurements.filter {
         it.pageIndex == logicalPageIndex && it.id in visibleMeasurementIds && it.layerId !in hiddenLayers
     }
+    // Submit contiguous two-point rulers in batches. Flush before a different style,
+    // handles, a riser, or another shape so the original stacking order is unchanged.
+    val buffer = if (shown.size >= 200 && labelHits != null) {
+        if (labelHits.distanceLines.isEmpty()) labelHits.distanceLines = FloatArray(4096)
+        labelHits.distanceLines
+    } else null
+    val linePaint = buffer?.let { Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE } }
+    var lineCount = 0
+    fun flush() {
+        if (lineCount > 0 && buffer != null && linePaint != null) {
+            drawContext.canvas.nativeCanvas.drawLines(buffer, 0, lineCount, linePaint)
+            lineCount = 0
+        }
+    }
     shown.forEach { measurement ->
+        if (buffer != null && linePaint != null && measurement.type == MeasurementType.DISTANCE &&
+            measurement.points.size == 2 && measurement.id != selectedId && measurement.route?.hasRises != true
+        ) {
+            val ink = measurement.style.colorArgb.toInt()
+            val stroke = max(3f, measurement.style.strokeWidth * 2f)
+            if (lineCount == buffer.size || linePaint.color != ink || linePaint.strokeWidth != stroke) {
+                flush()
+                linePaint.color = ink
+                linePaint.strokeWidth = stroke
+            }
+            for (point in measurement.points) {
+                val p = transform.documentToScreen(point)
+                buffer[lineCount++] = p.x.toFloat()
+                buffer[lineCount++] = p.y.toFloat()
+            }
+            return@forEach
+        }
+        flush()
         drawMeasurement(
             measurement = measurement,
             transform = transform,
@@ -646,6 +767,7 @@ private fun DrawScope.drawPlan(
             showHandles = shouldShowHandles(editable, measurement.id, selectedId),
         )
     }
+    flush()
     val draft = engine.draft?.takeIf { it.pageIndex == logicalPageIndex }
     draft?.let {
         drawMeasurement(
@@ -660,15 +782,32 @@ private fun DrawScope.drawPlan(
         )
     }
     if (labelTextPx <= 0f) return
+    val paints = HashMap<Float, Paint>()
+    fun paintFor(textPx: Float) = paints.getOrPut(textPx) {
+        Paint().apply {
+            textSize = textPx
+            isAntiAlias = true
+        }
+    }
+    if (labelHits != null) {
+        val frame = labelHits.frame
+        val cached = frame?.unchanged(transform) ?: if (navigating) frame?.project(transform) else null
+        cached?.let { moved ->
+            labelHits.labels = moved
+            moved.forEach { drawPlacedLabel(it, paintFor(it.textPx), page, transform, colors) }
+            return
+        }
+    }
     // Values are laid out together, after every line is drawn, so none covers another.
     val geometry = (shown + listOfNotNull(draft)).map { measurement ->
         val isDraft = measurement === draft
+        val cache = labelHits.takeUnless { isDraft }
         val value = when {
             !showLabels -> ""
             measurement.type == MeasurementType.ANNOTATION ->
                 measurement.label?.takeIf { it.isNotBlank() }?.lineSequence()?.first()?.take(48).orEmpty()
             !measurement.showLabel && !isDraft -> ""
-            else -> valueOf(measurement).let { value ->
+            else -> (cache?.values?.getOrPut(measurement.id.value) { valueOf(measurement) } ?: valueOf(measurement)).let { value ->
                 if (value.isEmpty()) value else measurement.label?.takeIf { it.isNotBlank() }?.let { "$it · $value" } ?: value
             }
         }
@@ -679,7 +818,9 @@ private fun DrawScope.drawPlan(
                 transform.documentToScreen(point).let { LabelPoint(it.x.toFloat(), it.y.toFloat()) }
             },
             value = value,
-            segments = if (showLabels) segmentsOf(measurement) else emptyList(),
+            segments = if (showLabels) {
+                cache?.segments?.getOrPut(measurement.id.value) { segmentsOf(measurement) } ?: segmentsOf(measurement)
+            } else emptyList(),
             rises = measurement.route?.takeIf { it.hasRises }?.let { route ->
                 measurement.points.indices.mapNotNull { index ->
                     route.riseAt(index).takeIf { it != 0.0 }?.let { index to riseLabel(it) }
@@ -689,13 +830,8 @@ private fun DrawScope.drawPlan(
             draft = isDraft,
         )
     }
-    val paints = HashMap<Float, Paint>()
-    fun paintFor(textPx: Float) = paints.getOrPut(textPx) {
-        Paint().apply {
-            textSize = textPx
-            isAntiAlias = true
-        }
-    }
+    val lineHeights = HashMap<Float, Float>()
+    val widths = HashMap<Float, HashMap<String, Float>>()
     val labels = layoutPlanLabels(
         measurements = geometry,
         width = size.width,
@@ -704,8 +840,10 @@ private fun DrawScope.drawPlan(
             valueTextPx = labelTextPx,
             segmentTextPx = labelTextPx * 0.85f,
             riseTextPx = labelTextPx * 0.8f,
-            lineHeight = { textPx -> paintFor(textPx).fontMetrics.let { it.bottom - it.top } },
-            textWidth = { text, textPx -> paintFor(textPx).measureText(text) },
+            lineHeight = { textPx -> lineHeights.getOrPut(textPx) { paintFor(textPx).fontMetrics.let { it.bottom - it.top } } },
+            textWidth = { text, textPx ->
+                widths.getOrPut(textPx) { HashMap() }.getOrPut(text) { paintFor(textPx).measureText(text) }
+            },
             paddingPx = labelTextPx * 0.35f,
             gapPx = 3.dp.toPx(),
             handleRadiusPx = handleRadiusPx,
@@ -713,7 +851,8 @@ private fun DrawScope.drawPlan(
         ),
     )
     labelHits?.labels = labels
-    labels.forEach { label -> drawPlacedLabel(label, paintFor(label.textPx), page, transform, colors, labelTextPx * 0.35f) }
+    labelHits?.frame = PlanLabelFrame(transform, labels)
+    labels.forEach { label -> drawPlacedLabel(label, paintFor(label.textPx), page, transform, colors) }
 }
 
 /**
@@ -726,7 +865,6 @@ private fun DrawScope.drawPlacedLabel(
     page: RenderedPage,
     transform: ViewportTransform,
     colors: PlanRulerCanvasColors,
-    padding: Float,
 ) {
     val center = transform.screenToDocument(
         ScreenPoint((label.left + label.width / 2f).toDouble(), (label.top + label.height / 2f).toDouble()),
@@ -746,7 +884,9 @@ private fun DrawScope.drawPlacedLabel(
         cornerRadius = CornerRadius(6f, 6f),
     )
     paint.color = textColor.toArgb()
-    drawContext.canvas.nativeCanvas.drawText(label.text, label.left + padding, label.top + padding - paint.fontMetrics.top, paint)
+    val font = paint.fontMetrics
+    val padding = (label.height - (font.bottom - font.top)) / 2f
+    drawContext.canvas.nativeCanvas.drawText(label.text, label.left + padding, label.top + padding - font.top, paint)
 }
 
 private fun DrawScope.drawMeasurement(

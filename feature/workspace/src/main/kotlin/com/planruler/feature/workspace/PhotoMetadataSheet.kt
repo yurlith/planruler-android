@@ -114,7 +114,7 @@ private fun ReadinessCard(evidence: CaptureEvidence, text: Wt) {
     }
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.x4),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.cardColors(containerColor = colours.first),
     ) {
         Column(Modifier.padding(Space.x4), verticalArrangement = Arrangement.spacedBy(Space.x2)) {
@@ -239,7 +239,7 @@ private fun FormulaCard(evidence: CaptureEvidence, text: Wt) {
 private fun PhotoCard(title: String, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.x4),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(Space.x4), verticalArrangement = Arrangement.spacedBy(Space.x1)) {

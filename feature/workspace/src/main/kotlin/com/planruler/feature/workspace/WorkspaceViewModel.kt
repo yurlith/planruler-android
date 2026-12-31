@@ -11,13 +11,18 @@ import com.planruler.isometric.PlanIsometricBuilder
 import com.planruler.isometric.PlanIsometricOptions
 import com.planruler.model.*
 import com.planruler.project.api.*
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 import kotlin.math.floor
 import kotlin.math.max
@@ -154,6 +159,63 @@ class WorkspaceViewModel(
                     }
                 }
             }
+        }
+    }
+
+    /** Save the original before opening an independent calibrated image project. */
+    internal suspend fun rectifyPhoto(
+        directory: File,
+        plane: PhotoPlane,
+        widthMm: Double,
+        heightMm: Double,
+        ratio: Double,
+        cameraHeight: Boolean,
+        suffix: String,
+    ): ProjectId? {
+        val original = ui.value.project ?: return null
+        val page = ui.value.renderedPage ?: return null
+        if (page.source.coordinateUnit != PageMetadata.CoordinateUnit.IMAGE_PIXEL) return null
+        saveNow()
+        if (ui.value.saveBadge == SaveBadge.FAILED) return null
+        val id = ProjectId(UUID.randomUUID().toString())
+        val file = directory.resolve("photo-planes/${id.value}.png")
+        var saved = false
+        try {
+            val source = if (maxOf(page.source.width, page.source.height) > 2048) {
+                val full = documents.renderPage(page.documentId, 0, RenderRequest(3072))
+                (full as? DocumentResult.Ok)?.value ?: page
+            } else page
+            val raster = plane.output(widthMm, heightMm, ratio, source.pixelWidth, source.pixelHeight) ?: return null
+            withContext(Dispatchers.IO) { plane.writePng(source, raster, file) }
+            val now = System.currentTimeMillis()
+            val audit = CalibrationAudit(
+                calibratedAtEpochMs = now, calibratedBy = Wt(settings.language).localUser, pageIndex = 0,
+                referenceDocumentLength = raster.exactWidth, enteredLength = widthMm * ratio,
+                enteredUnit = LengthUnit.MILLIMETER, printRatio = ratio,
+                photoPlane = PhotoPlaneReference(original.id, plane.corners, widthMm, heightMm, cameraHeight),
+            )
+            val copy = PlanProject(
+                id = id, name = "${original.name.take(96)} · $suffix",
+                createdAtEpochMs = now, modifiedAtEpochMs = now,
+                documentUri = android.net.Uri.fromFile(file).toString(), mimeType = "image/png",
+                pages = listOf(PageMetadata(0, raster.width.toDouble(), raster.height.toDouble(), PageMetadata.CoordinateUnit.IMAGE_PIXEL)),
+                displayUnit = engine.state.value.displayUnit,
+                calibration = Calibration(
+                    raster.metersPerPixel, Calibration.Method.REFERENCE,
+                    "$suffix · $widthMm × $heightMm mm · 1:$ratio" + if (cameraHeight) " · ≈ EXIF" else "", audit,
+                ),
+            )
+            // Do not delete the PNG if the dialog is torn down while the JSON commit is in flight.
+            withContext(NonCancellable) { saved = projects.save(copy) is ProjectResult.Ok }
+            return id.takeIf { saved }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return null
+        } catch (_: OutOfMemoryError) {
+            return null
+        } finally {
+            if (!saved) file.delete()
         }
     }
 
@@ -698,7 +760,7 @@ class WorkspaceViewModel(
     fun duplicate(id: MeasurementId) { reportAndPersist(engine.duplicateMeasurement(id)) }
     fun repeatLast(): Measurement? {
         val last = engine.state.value.measurements.lastOrNull() ?: return null
-        val zoom = ui.value.project?.viewport?.zoom?.coerceAtLeast(0.1) ?: 1.0
+        val zoom = ui.value.project?.viewport?.zoom?.coerceAtLeast(0.000001) ?: 1.0
         val result = engine.duplicateMeasurement(last.id, DocPoint(24.0 / zoom, 24.0 / zoom))
         reportAndPersist(result)
         return (result as? EngineResult.Ok)?.value
@@ -849,7 +911,7 @@ class WorkspaceViewModel(
             sensitivityDocumentUnits = SnapSensitivity.documentUnits(
                 sensitivityDp,
                 density,
-                zoom.coerceAtLeast(0.1),
+                zoom.coerceAtLeast(0.000001),
             ),
             enabled = mode != SnapMode.OFF,
             excludedMeasurementId = excludedId,
@@ -868,7 +930,7 @@ class WorkspaceViewModel(
         (engine.evaluate(measurement) as? EngineResult.Ok)?.value
     fun clearMessage() { mutableUi.value = ui.value.copy(message = null) }
 
-    fun save() { viewModelScope.launch { saveNow(showFeedback = true) } }
+    fun save(showFeedback: Boolean = true) { viewModelScope.launch { saveNow(showFeedback = showFeedback) } }
 
     /** Creates a workshop draft from one measured route and persists both in one project snapshot. */
     fun createInstallationJob(measurement: Measurement, onCreated: () -> Unit): Boolean {

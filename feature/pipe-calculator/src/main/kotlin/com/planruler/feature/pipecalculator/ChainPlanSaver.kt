@@ -64,7 +64,8 @@ private fun encodeSteps(steps: List<ChainStep3D>): String = steps.flatMap { step
 
 /** Anything unparseable restores as an empty chain rather than a half-built model. */
 internal fun decodeChainPlan(encoded: String): ChainPlan3D {
-    val sections = encoded.split(SECTION)
+    val activeRecipe = decodePipeScene(encoded)?.let { it.recipes[it.active] } ?: encoded
+    val sections = activeRecipe.split(SECTION)
     val header = sections.firstOrNull()?.split(VALUE) ?: return ChainPlan3D()
     if (header.size != 10) return ChainPlan3D()
     val numbers = header.take(9).map { it.toDoubleOrNull() ?: return ChainPlan3D() }

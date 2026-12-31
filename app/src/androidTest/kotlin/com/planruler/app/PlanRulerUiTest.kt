@@ -1,5 +1,6 @@
 package com.planruler.app
 
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -8,6 +9,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
@@ -50,6 +55,9 @@ class PlanRulerUiTest {
             .clear()
             .putString("language", "ENGLISH")
             .commit()
+        // Leave the old workspace before deleting its file: retained ViewModels may still save.
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
         context.filesDir.resolve("projects").apply {
             deleteRecursively()
             mkdirs()
@@ -60,14 +68,12 @@ class PlanRulerUiTest {
 
     @Test
     fun projectsScreenExposesAccessibleImportAction() {
-        compose.onNodeWithTag(PlanRulerTestTags.HomeRoot).assertIsDisplayed()
+        compose.onNodeWithTag(PlanRulerTestTags.navigation("PROJECTS")).assertIsDisplayed()
         compose.onNodeWithTag(PlanRulerTestTags.ProjectsFab).assertIsDisplayed()
     }
 
     @Test
     fun blankDrawingOpensDirectlyAndAcceptsARealMeasurement() {
-        compose.onNodeWithTag(PlanRulerTestTags.HomeRoot)
-            .performScrollToNode(androidx.compose.ui.test.hasTestTag(PlanRulerTestTags.NewDrawing))
         compose.onNodeWithTag(PlanRulerTestTags.NewDrawing).performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodes(androidx.compose.ui.test.hasTestTag(PlanRulerTestTags.WorkspaceCanvas))
@@ -84,72 +90,83 @@ class PlanRulerUiTest {
 
     @Test
     fun activityRecreationRestoresProjectsDestination() {
-        compose.onNodeWithTag(PlanRulerTestTags.HomeRoot).assertIsDisplayed()
+        compose.onNodeWithTag(PlanRulerTestTags.navigation("PROJECTS")).assertIsDisplayed()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
-        compose.onNodeWithTag(PlanRulerTestTags.HomeRoot).assertIsDisplayed()
+        compose.onNodeWithTag(PlanRulerTestTags.navigation("PROJECTS")).assertIsDisplayed()
         compose.onNodeWithTag(PlanRulerTestTags.ProjectsFab).assertIsDisplayed()
     }
 
     @Test
-    fun redesignedShellExposesFiveStableDestinationsAndDedicatedMenu() {
-        listOf("HOME", "PROJECTS", "WORKSHOP", "CRM", "MENU").forEach { destination ->
+    fun shellExposesQuickStartPlansPipesAndSettings() {
+        listOf("HOME", "PROJECTS", "WORKSHOP", "MENU").forEach { destination ->
             compose.onNodeWithTag(PlanRulerTestTags.navigation(destination)).assertIsDisplayed()
         }
+        compose.onNodeWithTag("new-isometric").assertIsDisplayed()
+        compose.onNodeWithTag(PlanRulerTestTags.navigation("CRM")).assertDoesNotExist()
         compose.onNodeWithTag(PlanRulerTestTags.navigation("MENU")).performClick()
-        compose.onNodeWithTag(PlanRulerTestTags.MenuRoot).assertIsDisplayed()
-        compose.onNodeWithText("Work settings").assertIsDisplayed()
-        compose.onNodeWithText("Data and backup").assertIsDisplayed()
+        compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag).assertIsDisplayed()
     }
 
     @Test
-    fun workshopUsesVisualToolHubInsteadOfPrimaryTabStrip() {
+    fun modelingOpensDirectlyWithItsPartsCatalog() {
         compose.onNodeWithTag(PlanRulerTestTags.navigation("WORKSHOP")).performClick()
-        compose.onNodeWithTag(PlanRulerTestTags.WorkshopRoot).assertIsDisplayed()
-        compose.onNodeWithTag(PlanRulerTestTags.workshopTool("INSTALLATION")).assertIsDisplayed()
-        compose.onNodeWithTag(PlanRulerTestTags.workshopTool("HYDRAULICS")).assertIsDisplayed()
+        compose.onNodeWithTag(com.planruler.feature.pipecalculator.PipeCalculatorTags.Root).assertIsDisplayed()
+        compose.onNodeWithText("Catalog").assertIsDisplayed()
+        compose.onNodeWithTag(PlanRulerTestTags.workshopTool("HYDRAULICS")).assertDoesNotExist()
     }
 
     @Test
-    fun languageSelectionPersistsAcrossRecreation() {
-        compose.onNodeWithTag(PlanRulerTestTags.navigation("MENU")).performClick()
-        compose.onNodeWithTag(PlanRulerTestTags.MenuSettingsEntry).performClick()
-        compose.onNodeWithTag(PlanRulerTestTags.MenuSettings).assertIsDisplayed()
-        compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
-            .performScrollToNode(androidx.compose.ui.test.hasText("Русский"))
-        compose.onNodeWithText("Русский").performClick()
-        compose.onNodeWithText("Мастерская").assertIsDisplayed()
+    fun russianIsAvailableAndRestoresAnExistingPreference() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.getSharedPreferences("planruler-settings", 0).edit().putString("language", "RUSSIAN").commit()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
-        compose.onNodeWithTag(PlanRulerTestTags.HomeRoot).assertIsDisplayed()
+        compose.onNodeWithText("Трубы").assertIsDisplayed()
+        compose.onNodeWithTag(PlanRulerTestTags.navigation("MENU")).performClick()
+        compose.onNodeWithTag("settings-group-appearance").performClick()
+        compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
+            .performScrollToNode(androidx.compose.ui.test.hasText("Русский"))
+        compose.onNodeWithText("Русский").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Deutsch").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Rohre").assertIsDisplayed()
+        compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
+            .performScrollToNode(androidx.compose.ui.test.hasText("Русский"))
+        compose.onNodeWithText("Русский").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Трубы").assertIsDisplayed()
+        compose.activityRule.scenario.recreate()
+        compose.onNodeWithText("Трубы").assertIsDisplayed()
+        checkLocalizedFlangeCatalog("Фланцы", "ru")
     }
 
     @Test
     fun polishSelectionTranslatesProjectsAndPersists() {
         compose.onNodeWithTag(PlanRulerTestTags.navigation("MENU")).performClick()
-        compose.onNodeWithTag(PlanRulerTestTags.MenuSettingsEntry).performClick()
-        compose.onNodeWithTag(PlanRulerTestTags.MenuSettings).assertIsDisplayed()
+        compose.onNodeWithTag("settings-group-appearance").performClick()
         compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
             .performScrollToNode(androidx.compose.ui.test.hasText("Polski"))
         compose.onNodeWithText("Polski").performClick()
-        compose.onNodeWithText("Warsztat").assertIsDisplayed()
+        compose.onNodeWithText("Rury").assertIsDisplayed()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
-        compose.onNodeWithTag(PlanRulerTestTags.HomeRoot).assertIsDisplayed()
+        compose.onNodeWithText("Rury").assertIsDisplayed()
+        compose.onNodeWithTag(PlanRulerTestTags.navigation("PROJECTS")).assertIsDisplayed()
+        checkLocalizedFlangeCatalog("Kołnierze", "pl")
     }
 
     @Test
     fun germanSelectionTranslatesProjectsAndPersists() {
         compose.onNodeWithTag(PlanRulerTestTags.navigation("MENU")).performClick()
-        compose.onNodeWithTag(PlanRulerTestTags.MenuSettingsEntry).performClick()
-        compose.onNodeWithTag(PlanRulerTestTags.MenuSettings).assertIsDisplayed()
+        compose.onNodeWithTag("settings-group-appearance").performClick()
         compose.onNodeWithTag(com.planruler.feature.settings.SettingsListTag)
             .performScrollToNode(androidx.compose.ui.test.hasText("Deutsch"))
         compose.onNodeWithText("Deutsch").performClick()
-        compose.onNodeWithText("Werkstatt").assertIsDisplayed()
+        compose.onNodeWithText("Rohre").assertIsDisplayed()
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
-        compose.onNodeWithTag(PlanRulerTestTags.HomeRoot).assertIsDisplayed()
+        compose.onNodeWithText("Rohre").assertIsDisplayed()
+        compose.onNodeWithTag(PlanRulerTestTags.navigation("PROJECTS")).assertIsDisplayed()
+        checkLocalizedFlangeCatalog("Flansche", "de")
     }
 
     @Test
@@ -231,7 +248,8 @@ class PlanRulerUiTest {
         }
 
         // A counter needs no calibration, so the measuring path is exercised on its own.
-        compose.onNodeWithTag(PlanRulerTestTags.tool("COUNTER")).performClick()
+        compose.onNodeWithTag(PlanRulerTestTags.ToolMore).performClick()
+        compose.onNodeWithText("Counter").performClick()
         compose.onNodeWithTag(PlanRulerTestTags.WorkspaceCanvas).performTouchInput { click(center) }
         compose.waitForIdle()
         compose.onNodeWithTag(PlanRulerTestTags.Undo).assertIsDisplayed()
@@ -287,6 +305,36 @@ class PlanRulerUiTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Export complete").assertIsDisplayed()
+    }
+
+    private fun checkLocalizedFlangeCatalog(flangeLabel: String, language: String) {
+        val tags = com.planruler.feature.pipecalculator.PipeCalculatorTags
+        compose.onNodeWithTag(PlanRulerTestTags.navigation("WORKSHOP")).performClick()
+        compose.onNodeWithText(if (language == "ru") "Каталог" else "Katalog").performClick()
+        compose.onNodeWithTag("library-standard-dimensions").performClick()
+        compose.onNodeWithTag("catalog-search").performTextReplacement("DN 50")
+        compose.onNodeWithTag("catalog-search").performImeAction()
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).waitForIdle()
+        compose.onNodeWithTag(tags.CatalogList)
+            .performScrollToNode(androidx.compose.ui.test.hasTestTag(tags.CatalogSections))
+        compose.onNodeWithTag(tags.CatalogSections).performScrollTo()
+        compose.onNodeWithTag(tags.CatalogSections).performScrollToIndex(4)
+        compose.onNodeWithText(flangeLabel).assertIsDisplayed().performClick()
+        compose.onNodeWithText(flangeLabel).assertIsSelected()
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).waitForIdle()
+        val flangeRow = "DN 50 · PN 16 · L " + when (language) {
+            "ru" -> "45,0 мм · Тип 11"
+            "pl" -> "45,0 mm · Typ 11"
+            else -> "45.0 mm · Typ 11"
+        }
+        compose.onNodeWithTag(tags.CatalogList)
+            .performScrollToNode(androidx.compose.ui.test.hasText(flangeRow))
+        compose.onNodeWithText(flangeRow).performScrollTo().assertIsDisplayed()
+        compose.waitForIdle()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val device = UiDevice.getInstance(instrumentation)
+        device.waitForIdle()
+        device.takeScreenshot(File(instrumentation.targetContext.getExternalFilesDir(null), "planruler17-$language.png"))
     }
 
     private fun seedDownload(name: String, mime: String, bytes: ByteArray): Uri {

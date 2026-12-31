@@ -64,6 +64,16 @@ class PlanRulerDocumentJourneysTest {
     @Before
     fun reset() {
         bringPlanRulerToForeground()
+        // Leave the workspace before recreating: rememberSaveable otherwise restores
+        // its isometric screen even after the persistent preferences were cleared.
+        repeat(4) {
+            if (compose.onAllNodes(androidx.compose.ui.test.hasTestTag(PlanRulerTestTags.WorkspaceBack)).fetchSemanticsNodes().isNotEmpty()) {
+                compose.onNodeWithTag(PlanRulerTestTags.WorkspaceBack).performClick()
+            } else if (compose.onAllNodes(androidx.compose.ui.test.hasTestTag("isometric-canvas")).fetchSemanticsNodes().isNotEmpty()) {
+                device.pressBack()
+                compose.waitForIdle()
+            }
+        }
         context.getSharedPreferences("planruler-ui-state", 0).edit().clear().commit()
         context.getSharedPreferences("planruler-settings", 0).edit()
             .clear()
@@ -218,7 +228,8 @@ class PlanRulerDocumentJourneysTest {
             revisionPng(Color.BLUE),
         )
         waitForCanvas()
-        compose.onNodeWithTag(PlanRulerTestTags.tool("COUNTER")).performClick()
+        compose.onNodeWithTag(PlanRulerTestTags.ToolMore).performClick()
+        compose.onNodeWithText("Counter").performClick()
         canvasTap(0.50f, 0.50f)
         compose.waitForIdle()
 
@@ -282,7 +293,7 @@ class PlanRulerDocumentJourneysTest {
                 .fetchSemanticsNodes().isNotEmpty(),
         )
         compose.onNodeWithTag(PlanRulerTestTags.WorkspaceBack).performClick()
-        compose.onNodeWithTag(PlanRulerTestTags.HomeRoot).assertIsDisplayed()
+        compose.onNodeWithTag(PlanRulerTestTags.navigation("HOME")).assertIsDisplayed()
     }
 
     @Test

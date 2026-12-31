@@ -113,15 +113,35 @@ class Assembly3DEditorJourneyTest {
         compose.waitForIdle()
     }
 
+    @Test
+    fun changeNominalDiameterAboveTheModelAndKeepItAfterReopening() {
+        compose.onNodeWithTag(PlanRulerTestTags.navigation("WORKSHOP")).performClick()
+        compose.onNodeWithTag(PipeCalculatorTags.WorkshopTab).performClick()
+        awaitTag("workshop-pipe-size", "DN 50")
+        compose.onNodeWithTag("workshop-pipe-plus").assertIsDisplayed().performClick()
+        awaitTag("workshop-pipe-size", "DN 65")
+        compose.onNodeWithTag("workshop-pipe-minus").performClick()
+        awaitTag("workshop-pipe-size", "DN 50")
+        compose.onNodeWithTag("workshop-pipe-size").performClick()
+        compose.onNodeWithTag("workshop-pipe-choose-88.9-3.2").performClick()
+        awaitTag("workshop-pipe-size", "DN 80")
+        val context = instrumentation.targetContext
+        val repository = FileProjectRepository(context.filesDir.resolve("projects"))
+        compose.waitUntil(ENGINE_TIMEOUT_MS) {
+            runBlocking {
+                val saved = repository.load(ProjectId("instrumentation-project-$fixtureId")) as? ProjectResult.Ok
+                saved?.value?.installationJobs?.singleOrNull()?.input?.nominalDiameter == 80
+            }
+        }
+        compose.activityRule.scenario.recreate()
+        awaitTag("workshop-pipe-size", "DN 80")
+    }
+
     private fun openInstallationWorkshop() {
         compose.onNodeWithTag(PlanRulerTestTags.navigation("WORKSHOP")).performClick()
         compose.waitForIdle()
-        // After a recreate the workshop reopens on the tool it was left on.
-        if (exists(PlanRulerTestTags.WorkshopRoot)) {
-            compose.onNodeWithTag(PlanRulerTestTags.WorkshopRoot)
-                .performScrollToNode(hasTestTag(PlanRulerTestTags.workshopTool("INSTALLATION")))
-            compose.onNodeWithTag(PlanRulerTestTags.workshopTool("INSTALLATION")).performClick()
-        }
+        compose.onNodeWithTag(PipeCalculatorTags.WorkshopTab).performClick()
+        awaitExists(PipeCalculatorTags.InstallationList)
         compose.onNodeWithTag(PipeCalculatorTags.InstallationList)
             .performScrollToNode(hasTestTag(PipeCalculatorTags.Assembly3D))
         compose.onNodeWithTag(PipeCalculatorTags.Assembly3D).assertIsDisplayed()
@@ -293,11 +313,7 @@ class Assembly3DEditorJourneyTest {
         compose.activityRule.scenario.recreate()
         compose.waitForIdle()
         compose.onNodeWithTag(PlanRulerTestTags.navigation("WORKSHOP")).performClick()
-        if (exists(PlanRulerTestTags.WorkshopRoot)) {
-            compose.onNodeWithTag(PlanRulerTestTags.WorkshopRoot)
-                .performScrollToNode(hasTestTag(PlanRulerTestTags.workshopTool("INSTALLATION")))
-            compose.onNodeWithTag(PlanRulerTestTags.workshopTool("INSTALLATION")).performClick()
-        }
+        compose.onNodeWithTag(PipeCalculatorTags.WorkshopTab).performClick()
         awaitExists(PipeCalculatorTags.InstallationList)
         compose.onNodeWithTag(PipeCalculatorTags.InstallationList)
             .performScrollToNode(hasTestTag("installation-sections"))
@@ -656,6 +672,57 @@ class Assembly3DEditorJourneyTest {
         openInstallationWorkshop()
         tap(PipeCalculatorTags.Assembly3DManualMode)
         awaitSummary("3 parts")
+    }
+
+    @Test
+    fun multiplePipelinesShareCanvasAndSurviveDraggingAndRecreation() {
+        openInstallationWorkshop()
+        tap("pipe-scene-add")
+        awaitExists("pipe-scene-run-1")
+        scrollTo3DCanvas()
+        awaitTag(PipeCalculatorTags.Assembly3DDirectValue, "L 1000.0 mm")
+        compose.onNodeWithTag(PipeCalculatorTags.Assembly3DLengthHandle).performTouchInput {
+            swipe(center, center + Offset(60f, 0f), 700L)
+        }
+        awaitTaggedTextChanged(PipeCalculatorTags.Assembly3DDirectValue, "L 1000.0 mm")
+        tap(PipeCalculatorTags.Assembly3DUndo)
+        awaitTag(PipeCalculatorTags.Assembly3DDirectValue, "L 1000.0 mm")
+        tap("pipe-scene-move")
+        awaitTag(PipeCalculatorTags.Assembly3DDirectValue, "X 0.0 mm")
+        scrollToDrawingControl(PipeCalculatorTags.Assembly3DStartXHandle)
+        compose.onNodeWithTag(PipeCalculatorTags.Assembly3DStartXHandle).assertIsDisplayed()
+        compose.onNodeWithTag(PipeCalculatorTags.Assembly3DStartXHandle).performTouchInput {
+            swipe(center, center + Offset(60f, 0f), 700L)
+        }
+        awaitTaggedTextChanged(PipeCalculatorTags.Assembly3DDirectValue, "X 0.0 mm")
+        tap(PipeCalculatorTags.Assembly3DUndo)
+        awaitTag(PipeCalculatorTags.Assembly3DDirectValue, "X 0.0 mm")
+        tap("pipe-scene-move")
+        val context = instrumentation.targetContext
+        val repository = FileProjectRepository(context.filesDir.resolve("projects"))
+        compose.waitUntil(ENGINE_TIMEOUT_MS) {
+            val project = runBlocking {
+                (repository.load(ProjectId("instrumentation-project-$fixtureId")) as ProjectResult.Ok).value
+            }
+            project.installationJobs.single().chainRecipe?.encodedPlan?.lines()?.size == 4
+        }
+        device.takeScreenshot(java.io.File(context.getExternalFilesDir(null), "planruler17-multiple-pipes.png"))
+        compose.activityRule.scenario.recreate()
+        compose.waitForIdle()
+        openInstallationWorkshop()
+        awaitExists("pipe-scene-run-1")
+        tap("pipe-scene-run-0")
+        awaitExists("pipe-scene-run-0")
+        compose.onNodeWithTag("pipe-scene-run-0").assertIsSelected()
+        val list = compose.onNodeWithTag(PipeCalculatorTags.InstallationList)
+        list.performScrollToNode(hasText("Drawing") and hasClickAction())
+        compose.onAllNodes(hasText("Drawing") and hasClickAction()).onFirst().performClick()
+        list.performScrollToNode(hasTestTag(PipeCalculatorTags.AssemblyDrawing))
+        awaitExists(PipeCalculatorTags.AssemblyDrawingCanvas)
+        scrollToDrawingControl(PipeCalculatorTags.AssemblyDrawingPartsRow)
+        compose.onNodeWithTag(PipeCalculatorTags.AssemblyDrawingPartsRow)
+            .performScrollToNode(hasText("2·P1", substring = true))
+        awaitText("2·P1")
     }
 
     @Test

@@ -1,0 +1,105 @@
+[
+  {
+    "family": "mapress",
+    "variant": "Edelstahl 1.4401",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_103002"
+  },
+  {
+    "family": "mapress",
+    "variant": "C-Stahl aussen verzinkt",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_103169"
+  },
+  {
+    "family": "mapress",
+    "variant": "Therm 1.4520",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_3207998"
+  },
+  {
+    "family": "flowfit",
+    "variant": "FlowFit ML",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_1446423"
+  },
+  {
+    "family": "mepla-pushfit",
+    "variant": "Mepla ML",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_102821"
+  },
+  {
+    "family": "mepla-pushfit",
+    "variant": "PushFit ML",
+    "parser": "geberit",
+    "maxOutside": 25,
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_1446423"
+  },
+  {
+    "family": "geberit-pe",
+    "variant": "Ablauf PE-HD",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_101538"
+  },
+  {
+    "family": "geberit-pe",
+    "variant": "Ablauf PE-HD PN4",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_101539"
+  },
+  {
+    "family": "silent-db20",
+    "variant": "PE-S2",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_101426"
+  },
+  {
+    "family": "optipress",
+    "variant": "Aquaplus 1.4401/1.4404",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optipress/rohre/rohre/81080-optipress-edelstahlrohr-1-4401-1-4404-7341914950024130565.html"
+  },
+  {
+    "family": "optiflex",
+    "variant": "PE-Xc flexibel",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optiflex/rohre/rohre/87133-optiflex-rohr-pe-xc-flexibel-7341915004141446521.html"
+  },
+  {
+    "family": "optiflex",
+    "variant": "Flowpress formstabil",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optiflex-flowpress/rohre/rohre/87157-optiflex-flowpress-rohr-formstabil-7341915024363991844.html"
+  },
+  {
+    "family": "optiflex",
+    "variant": "PB flexibel",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optiflex/rohre/rohre/87143-optiflex-rohr-pb-flexibel-7341915003038446521.html"
+  },
+  {
+    "family": "optiflex",
+    "variant": "PE-RT 1-LU",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optiflex/rohre/rohre/87120-optiflex-rohr-pe-rt-flexibel-7341915004154446521.html"
+  },
+  {
+    "family": "optipress",
+    "variant": "Therm 1.0034",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optipress-therm/rohre/rohre/55080-optipress-therm-rohr-7341914991481470623.html"
+  },
+  {
+    "family": "copper",
+    "variant": "Wieland SANCO EN 1057",
+    "parser": "wieland-pdf",
+    "url": "https://www.wieland.com/de/content/download/24160/file/WIE_Prospekt_Markenkupferrohre_Dez_2021_RZ.pdf?inLanguage=de-DE"
+  },
+  {
+    "family": "pe-sole",
+    "variant": "HakaGerodur GEROtherm DUPLEX",
+    "parser": "hakagerodur",
+    "url": "https://www.hakagerodur.ch/de/gerotherm-duplex/"
+  }
+]

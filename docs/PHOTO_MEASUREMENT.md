@@ -1,0 +1,16 @@
+# Measuring a photographed plan
+
+1. Open an image and use the scale indicator → **Straighten photo**. On a light sheet with a dark surround, check the automatic frame. Drag each marker to the matching corner. The magnifier and perspective grid help align it with the printed lines.
+2. Use a paper size only when all four markers are on the **paper edges**. For a smaller rectangle, use its own width and height in millimetres. The swap button changes portrait and landscape. For a real object or labelled real dimensions use 1:1. For dimensions measured on paper use the actual print ratio, e.g. 1:50. Printing with “fit to page” may have changed that ratio.
+3. **Create copy** keeps the framed area in a separate local PNG project. The original project retains its measurements and annotations. The copy starts without annotations. A known distance along another line, preferably on the opposite edge or diagonal, provides an independent scale check. The scale chip lets you repeat this check.
+4. For a straight scan with one known reference and no perspective, the original **By a known distance** workflow remains available.
+
+## How the scale is computed
+
+The four corners define a [planar homography](https://docs.opencv.org/4.x/d9/dab/tutorial_homography.html) from a unit square to the oriented image. A single image of an unknown object cannot determine its physical size. Scaling both the object and its distance by the same factor gives identical projected coordinates. Ordinary [EXIF](https://developer.android.com/reference/androidx/exifinterface/media/ExifInterface) focus distance is insufficient to locate the selected plane.
+
+With known sides, the target rectangle is `W × p` by `H × p` pixels. W and H are in mm and p is a common pixels/mm sampling density. For a drawing at 1:n the measurement factor is `n / (1000 × p)` metres/pixel. Integer rounding applies to PNG storage only. The fractional target edges preserve a common scale for both axes. The oriented source render is limited to 3072 pixels on its longest side and the corrected output to about six megapixels.
+
+With only W known, compatible camera data can estimate H. For a pinhole camera with pixel intrinsics K, let u and v be the first two columns of the unit-square-to-pixel homography after multiplication by K⁻¹. For a rectangle, the columns are orthogonal and `H ≈ W × ‖v‖ / ‖u‖`. Where direct intrinsics are unavailable, the app estimates focal length in pixels from the 35 mm equivalent or focal-plane resolution and assumes a centred principal point and square pixels. EXIF orientation also transforms the optical centre. Digital zoom, conflicting focal estimates or an absolute normalised dot product over 0.05 disable the suggestion. The test is a rejection rule, not an accuracy bound.
+
+A synthetic test uses a tilted 300 × 200 mm sheet, four interior marks, a scale of 1:50, a 35 mm equivalent focal length and an intentionally incorrect focus distance. Both measured sides and the estimated-height mode are checked by reading marker positions back from the saved PNG. Real accuracy depends on corner placement, camera calibration, distortion, print accuracy and a flat subject. Compare an independent distance before relying on the result.

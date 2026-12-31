@@ -13,6 +13,10 @@ data class RunPlanOptions(
     val allowOffsets: Boolean = false,
     /** A stroke ending this close (drawing mm) to a reachable joint ends exactly on it. */
     val joinToleranceMm: Double = 0.0,
+    /** Keep an established axis when the finger wobbles across the angular bisector. */
+    val previousAxis: IsoAxis? = null,
+    /** The frontal sheet's depth direction spans a square diagonal per grid interval. */
+    val followPaper: Boolean = false,
 )
 
 /** A run proposed by a stroke, ready for [IsometricEngine.addRun] and for live preview. */
@@ -38,7 +42,8 @@ object IsoRunPlanner {
         strokeEnd: P2,
         options: RunPlanOptions = RunPlanOptions(),
     ): RunPlan? {
-        val match = projection.matchRun(strokeEnd - projection.project(start), options.allowOffsets) ?: return null
+        val delta = strokeEnd - projection.project(start)
+        val match = projection.matchRun(delta, options.allowOffsets, options.previousAxis) ?: return null
         val direction = match.run.direction
         val network = IsoNetwork(sheet)
 
@@ -67,7 +72,9 @@ object IsoRunPlanner {
             return RunPlan(start, match.run, join.length, start + direction * join.length, join.node, join.pipe)
         }
 
-        val step = options.lengthStepMm
+        val step = if (options.followPaper && projection.style == com.planruler.model.IsoProjectionStyle.FRONTAL &&
+            (match.run.axis == IsoAxis.NORTH || match.run.axis == IsoAxis.SOUTH)
+        ) options.lengthStepMm * kotlin.math.sqrt(2.0) else options.lengthStepMm
         val length = if (step.isFinite() && step > 0.0) round(match.modelLengthMm / step) * step else match.modelLengthMm
         if (!length.isFinite() || length < IsoNetwork.MIN_LENGTH_MM) return null
         return RunPlan(start, match.run, length, start + direction * length)

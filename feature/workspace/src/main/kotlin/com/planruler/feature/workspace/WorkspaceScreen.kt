@@ -1,6 +1,7 @@
 package com.planruler.feature.workspace
 
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +60,7 @@ import com.planruler.export.api.ExportFormat
 import com.planruler.export.api.ExportPageSelection
 import com.planruler.document.api.DocumentKind
 import com.planruler.model.AppSettings
+import com.planruler.model.IsoOffsetRequest
 import com.planruler.model.Calibration
 import com.planruler.model.DocPoint
 import com.planruler.model.LengthUnit
@@ -87,13 +89,22 @@ fun WorkspaceScreen(
     settings: AppSettings,
     onSettings: (AppSettings) -> Unit,
     onProjectResolved: (ProjectId) -> Unit,
+    onOpenCopy: (ProjectId) -> Unit,
+    verifyNewCopy: Boolean,
     onBack: () -> Unit,
     onExport: (ExportFormat, ExportPageSelection, Int, Int) -> Unit,
     onImportRevision: () -> Unit,
     onCalculateAssembly: () -> Unit,
     onExportIsometric: (IsometricExportFormat) -> Unit = {},
+    openIsometricInitially: Boolean = false,
+    initialOffset: IsoOffsetRequest? = null,
+    onOffsetHandled: () -> Unit = {},
+    onInitialIsometricOpened: () -> Unit = {},
+    onIsometricVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val text = remember(settings.language) { Wt(settings.language) }
+    val planeWords = remember(settings.language) { PlaneWords(settings.language) }
+    var editingPlane by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val ui by viewModel.ui.collectAsState()
     val engine by viewModel.engineState.collectAsState()
     val dimens = LocalPlanRulerDimens.current
@@ -121,6 +132,7 @@ fun WorkspaceScreen(
     var magnifierFocus by remember { mutableStateOf<DocPoint?>(null) }
     var dragVertex by remember { mutableStateOf<Int?>(null) }
     var dragStart by remember { mutableStateOf<DocPoint?>(null) }
+    var dragVertexOffset by remember { mutableStateOf(DocPoint(0.0, 0.0)) }
     var draggingNewDistance by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var projectMenu by remember { mutableStateOf(false) }
@@ -130,17 +142,24 @@ fun WorkspaceScreen(
     var templateEditor by remember { mutableStateOf<TakeoffTemplate?>(null) }
     var exactMeasurement by remember { mutableStateOf<Measurement?>(null) }
     var riseTarget by remember { mutableStateOf<Pair<MeasurementId, Int>?>(null) }
-    var isometricOpen by remember { mutableStateOf(false) }
+    var isometricOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     fun haptic(constant: Int) {
         if (settings.haptics) view.performHapticFeedback(constant)
     }
 
-    LaunchedEffect(ui.project?.id) { ui.project?.id?.let(onProjectResolved) }
+    LaunchedEffect(ui.project?.id) {
+        val id = ui.project?.id ?: return@LaunchedEffect
+        if (verifyNewCopy) {
+            calibrationStep = CalibrationStep.VERIFY
+            overlay = WorkspaceOverlay.CALIBRATION
+        }
+        onProjectResolved(id)
+    }
     LaunchedEffect(settings) { viewModel.applySettings(settings) }
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) viewModel.save()
+            if (event == Lifecycle.Event.ON_STOP) viewModel.save(showFeedback = false)
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -159,14 +178,21 @@ fun WorkspaceScreen(
     }
     LaunchedEffect(engine.calibration) { scaleWarned = false }
     LaunchedEffect(viewport, canvasSize, ui.renderedPage) {
+        // Until the page is drawn the viewport is a placeholder; saving it would replace the
+        // zoom and position the project was left with.
+        if (ui.renderedPage == null) return@LaunchedEffect
         // Keep gesture frames local. Persisting and rendering tiles on every pointer
         // event caused a StateFlow/project copy, autosave and render cancellation loop.
         delay(VIEWPORT_SETTLE_MS)
         viewModel.updateViewport(viewport)
         viewModel.requestTiles(viewport, canvasSize.width, canvasSize.height)
     }
-    LaunchedEffect(ui.renderedPage, canvasSize) {
+    var initializedPage by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    LaunchedEffect(ui.renderedPage?.documentId, ui.renderedPage?.pageIndex, canvasSize) {
         val page = ui.renderedPage ?: return@LaunchedEffect
+        val identity = page.documentId.toString() to page.pageIndex
+        if (initializedPage == identity || canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
+        initializedPage = identity
         if (canvasSize.width > 0 && canvasSize.height > 0) {
             val saved = ui.project?.viewport
             viewport = if (
@@ -315,23 +341,49 @@ fun WorkspaceScreen(
 
     fun openIsometric() {
         if (draft != null) viewModel.cancel()
-        viewModel.save()
+        viewModel.save(showFeedback = false)
         viewModel.openIsometric(text.isometric)
         projectMenu = false
         overlay = null
         isometricOpen = true
     }
 
-    if (isometricOpen) {
+    LaunchedEffect(openIsometricInitially, ui.loading, ui.project?.id) {
+        if (!ui.loading && ui.project != null && (openIsometricInitially || isometricOpen)) {
+            openIsometric()
+            onInitialIsometricOpened()
+        }
+    }
+
+    LaunchedEffect(isometricOpen, ui.loading, openIsometricInitially) {
+        if (!ui.loading && !openIsometricInitially) onIsometricVisibilityChanged(isometricOpen)
+    }
+
+    if (isometricOpen && !ui.loading) {
         // The plan stays loaded underneath; leaving the editor returns to the same view.
         IsometricEditorScreen(
             viewModel = viewModel,
+            initialOffset = initialOffset,
+            onOffsetHandled = onOffsetHandled,
             settings = settings,
             snackbar = snackbar,
             onClose = { isometricOpen = false },
             onExport = onExportIsometric,
         )
         return
+    }
+
+    BackHandler {
+        when {
+            pickingCalibration || pickingVerification -> {
+                pickingCalibration = false; pickingVerification = false; calibrationPoints = emptyList()
+            }
+            overlay != null -> overlay = null
+            engine.draft != null -> viewModel.cancel()
+            selectedId != null -> { selectedId = null; selectedVertex = null }
+            focusMode -> focusMode = false
+            else -> { viewModel.save(); onBack() }
+        }
     }
 
     Scaffold(
@@ -414,6 +466,7 @@ fun WorkspaceScreen(
                         pageLabel = "${pageIndex + 1} / ${pages.size.coerceAtLeast(1)}",
                         scaleLabel = when {
                             engine.calibration == null -> text.notCalibrated
+                            engine.calibration?.audit?.photoPlane != null && confidence == ScaleConfidence.NEEDS_CHECK -> planeWords.check
                             engine.calibration?.method == Calibration.Method.PRINT_RATIO ->
                                 engine.calibration?.description?.substringBefore(" ").orEmpty()
                             else -> text.calibrated
@@ -641,14 +694,12 @@ fun WorkspaceScreen(
                             true
                         } else if (editable) {
                             val target = requireNotNull(hit)
-                            // A ruler is resized by dragging either handle or the line itself.
-                            // When the line body is grabbed, move the endpoint nearest to the
-                            // finger instead of translating the whole measurement.
-                            val editableVertex = target.vertexIndex ?: target.measurement
-                                .takeIf { it.type == MeasurementType.DISTANCE }
-                                ?.points
-                                ?.indices
-                                ?.minByOrNull { index -> target.measurement.points[index].distanceTo(point) }
+                            // Handles resize; the body translates. Preserve the grab offset
+                            // inside the touch target so a handle never jumps to the finger.
+                            val editableVertex = target.vertexIndex
+                            val original = editableVertex?.let { target.measurement.points[it] }
+                            dragVertexOffset = original?.let { DocPoint(it.x - point.x, it.y - point.y) }
+                                ?: DocPoint(0.0, 0.0)
                             selectedId = target.measurement.id
                             selectedVertex = editableVertex
                             dragVertex = editableVertex
@@ -687,7 +738,9 @@ fun WorkspaceScreen(
                         } else if (id != null && vertex != null) {
                             val measurement = engine.measurements.firstOrNull { it.id == id }
                             val anchor = measurement?.points?.getOrNull(if (vertex == 0) 1 else vertex - 1)
-                            val resolved = snapFor(point, anchor, id)
+                            val resolved = snapFor(
+                                DocPoint(point.x + dragVertexOffset.x, point.y + dragVertexOffset.y), anchor, id,
+                            )
                             magnifierFocus = resolved
                             viewModel.previewVertex(vertex, resolved)
                         } else if (id != null) {
@@ -903,6 +956,13 @@ fun WorkspaceScreen(
         }
     }
 
+    if (editingPlane && page != null && !vectorPage) {
+        PhotoPlaneDialog(
+            page, ui.document?.captureEvidence, planeWords, text, viewModel,
+            onOpen = { id -> editingPlane = false; onOpenCopy(id) },
+            onDismiss = { editingPlane = false; overlay = WorkspaceOverlay.CALIBRATION },
+        )
+    }
     when (overlay) {
         WorkspaceOverlay.CALIBRATION -> CalibrationSheet(
             step = calibrationStep,
@@ -912,10 +972,22 @@ fun WorkspaceScreen(
                 0.0
             },
             pageWidth = page?.source?.width ?: 0.0,
+            pageHeight = page?.source?.height ?: 0.0,
             coordinateUnit = page?.source?.coordinateUnit,
             initialUnit = engine.displayUnit,
             calibration = engine.calibration,
             allowRatio = vectorPage,
+            planeTitle = planeWords.title,
+            planeHint = planeWords.hint,
+            checkTitle = planeWords.verify,
+            onPhotoPlane = if (!vectorPage && page != null) {
+                {
+                    calibrationPoints = emptyList()
+                    overlay = null
+                    coach = null
+                    editingPlane = true
+                }
+            } else null,
             text = text,
             onStep = { calibrationStep = it },
             onPickPoints = {
@@ -950,6 +1022,18 @@ fun WorkspaceScreen(
                 if (
                     calibrationPoints.size == 2 &&
                     viewModel.verifyCalibration(calibrationPoints[0], calibrationPoints[1], expected, unit)
+                ) {
+                    haptic(HapticFeedbackConstants.VIRTUAL_KEY)
+                    calibrationPoints = emptyList()
+                    overlay = null
+                    if (tool == WorkspaceTool.CALIBRATE) tool = WorkspaceTool.DISTANCE
+                }
+            },
+            onCorrectFromVerification = { expected, unit ->
+                // The control segment becomes the reference: the scale then matches it exactly.
+                if (
+                    calibrationPoints.size == 2 &&
+                    viewModel.calibrate(calibrationPoints[0], calibrationPoints[1], expected, unit, "")
                 ) {
                     haptic(HapticFeedbackConstants.VIRTUAL_KEY)
                     calibrationPoints = emptyList()

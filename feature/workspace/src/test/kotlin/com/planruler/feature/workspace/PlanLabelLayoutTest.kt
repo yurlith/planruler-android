@@ -1,15 +1,54 @@
 package com.planruler.feature.workspace
 
 import com.planruler.model.MeasurementType
+import com.planruler.model.ScreenPoint
+import com.planruler.model.ViewportState
+import com.planruler.model.ViewportTransform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.hypot
 import kotlin.random.Random
 
 class PlanLabelLayoutTest {
+    private val viewport = ViewportTransform(1000.0, 800.0, ViewportState(zoom = 2.0, centerX = 40.0, centerY = 80.0))
+    private val badge = PlacedPlanLabel("ruler", PlanLabelKind.VALUE, 0, "5 m", 20f,
+        100f, 200f, 60f, 30f, LabelPoint(42f, 119f))
+    private val frame = PlanLabelFrame(viewport, listOf(badge))
+
+    @Test fun onlyIdenticalViewsCanReuseSettledLabels() {
+        assertEquals(listOf(badge), frame.unchanged(viewport.copy()))
+        assertNull(frame.unchanged(viewport.copy(state = viewport.panBy(1.0, 0.0))))
+        assertNull(frame.unchanged(viewport.copy(state = viewport.zoomAt(1.01, ScreenPoint(0.0, 0.0)))))
+        assertNull(frame.unchanged(viewport.copy(viewportHeight = 801.0)))
+        frame.project(viewport.copy(state = viewport.panBy(30.0, -2.0)))
+        assertEquals(listOf(badge), frame.unchanged(viewport))
+    }
+
+    @Test fun panMovesLeaderAndHitBoxTogetherAndRestoresClippedLabels() {
+        val shifted = frame.project(viewport.copy(state = viewport.panBy(90.0, -70.0)))!!.single()
+        assertEquals(LabelPoint(132f, 49f), shifted.leaderFrom)
+        assertTrue(shifted.contains(200f, 140f))
+        assertFalse(shifted.contains(120f, 210f))
+        assertTrue(frame.project(viewport.copy(state = viewport.panBy(-120.0, 0.0)))!!.isEmpty())
+        assertEquals(listOf(badge), frame.project(viewport))
+    }
+
+    @Test fun pinchKeepsDrawingAnchorAndRequestsReflowOnLargeChanges() {
+        val pivot = ScreenPoint(100.0, 200.0)
+        val scaled = frame.project(viewport.copy(state = viewport.zoomAt(1.25, pivot)))!!.single()
+        assertEquals(100f, scaled.left, .001f)
+        assertEquals(200f, scaled.top, .001f)
+        assertEquals(75f, scaled.width, .001f)
+        assertEquals(25f, scaled.textPx, .001f)
+        assertNull(frame.project(viewport.copy(state = viewport.panBy(600.0, 0.0))))
+        assertNull(frame.project(viewport.copy(state = viewport.zoomAt(2.0, pivot))))
+        assertNull(frame.project(viewport.copy(viewportWidth = 800.0, viewportHeight = 1000.0)))
+    }
+
     private val metrics = PlanLabelMetrics(
         valueTextPx = 36f,
         segmentTextPx = 30f,

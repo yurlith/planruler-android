@@ -1,0 +1,1030 @@
+[
+  {
+    "family": "mapress",
+    "variant": "Edelstahl 1.4401",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_103002",
+    "retrieved": "2026-12-05",
+    "sha256": "59b4ef1d06ce9ee653fc2700c989dc396aec3e505e4d26c2c93f1fcc6c64d459",
+    "rows": [
+      {
+        "outside": 12.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "39012"
+      },
+      {
+        "outside": 15.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "39002"
+      },
+      {
+        "outside": 18.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "39003"
+      },
+      {
+        "outside": 22.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "39004"
+      },
+      {
+        "outside": 28.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "39005"
+      },
+      {
+        "outside": 35.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "39006"
+      },
+      {
+        "outside": 42.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "39007"
+      },
+      {
+        "outside": 54.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "39008"
+      },
+      {
+        "outside": 76.1,
+        "wall": 2.0,
+        "dn": null,
+        "article": "39009"
+      },
+      {
+        "outside": 88.9,
+        "wall": 2.0,
+        "dn": null,
+        "article": "39010"
+      },
+      {
+        "outside": 108.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "39011"
+      }
+    ]
+  },
+  {
+    "family": "mapress",
+    "variant": "C-Stahl aussen verzinkt",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_103169",
+    "retrieved": "2026-12-05",
+    "sha256": "6bd23120aff99114c879657058555fd3419bcb4d44017cb0af698c6fa31e2d55",
+    "rows": [
+      {
+        "outside": 12.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "29101"
+      },
+      {
+        "outside": 15.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "29102"
+      },
+      {
+        "outside": 18.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "29103"
+      },
+      {
+        "outside": 22.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "29104"
+      },
+      {
+        "outside": 28.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "29105"
+      },
+      {
+        "outside": 35.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "29106"
+      },
+      {
+        "outside": 42.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "29107"
+      },
+      {
+        "outside": 54.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "29108"
+      },
+      {
+        "outside": 76.1,
+        "wall": 2.0,
+        "dn": null,
+        "article": "29159"
+      },
+      {
+        "outside": 88.9,
+        "wall": 2.0,
+        "dn": null,
+        "article": "29160"
+      },
+      {
+        "outside": 108.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "29161"
+      }
+    ]
+  },
+  {
+    "family": "mapress",
+    "variant": "Therm 1.4520",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_3207998",
+    "retrieved": "2026-12-05",
+    "sha256": "893fabd16ed8f0fadb0f25738e08b971f257761b4f1601b1a96cede91ae67cf5",
+    "rows": [
+      {
+        "outside": 15.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "49102"
+      },
+      {
+        "outside": 18.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "49103"
+      },
+      {
+        "outside": 22.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "49104"
+      },
+      {
+        "outside": 28.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "49105"
+      },
+      {
+        "outside": 35.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "49106"
+      },
+      {
+        "outside": 42.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "49107"
+      },
+      {
+        "outside": 54.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "49108"
+      },
+      {
+        "outside": 76.1,
+        "wall": 1.5,
+        "dn": null,
+        "article": "49609"
+      },
+      {
+        "outside": 88.9,
+        "wall": 1.5,
+        "dn": null,
+        "article": "49610"
+      },
+      {
+        "outside": 108.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "49611"
+      }
+    ]
+  },
+  {
+    "family": "flowfit",
+    "variant": "FlowFit ML",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_1446423",
+    "retrieved": "2026-12-05",
+    "sha256": "f8c059a286d91ff9074c42a776d4842bf50ae72b699526d4b10e950f9877b0f0",
+    "rows": [
+      {
+        "outside": 16.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "619.010.00.1"
+      },
+      {
+        "outside": 20.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "619.011.00.1"
+      },
+      {
+        "outside": 25.0,
+        "wall": 2.5,
+        "dn": null,
+        "article": "619.012.00.1"
+      },
+      {
+        "outside": 32.0,
+        "wall": 2.8,
+        "dn": null,
+        "article": "619.013.00.1"
+      },
+      {
+        "outside": 40.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "619.014.00.1"
+      },
+      {
+        "outside": 50.0,
+        "wall": 3.8,
+        "dn": null,
+        "article": "619.015.00.1"
+      },
+      {
+        "outside": 63.0,
+        "wall": 4.0,
+        "dn": null,
+        "article": "619.016.00.1"
+      },
+      {
+        "outside": 16.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "619.020.00.1"
+      },
+      {
+        "outside": 20.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "619.021.00.1"
+      },
+      {
+        "outside": 25.0,
+        "wall": 2.5,
+        "dn": null,
+        "article": "619.022.00.1"
+      },
+      {
+        "outside": 32.0,
+        "wall": 2.8,
+        "dn": null,
+        "article": "619.023.00.1"
+      },
+      {
+        "outside": 40.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "619.024.00.1"
+      },
+      {
+        "outside": 50.0,
+        "wall": 3.8,
+        "dn": null,
+        "article": "619.025.00.1"
+      },
+      {
+        "outside": 63.0,
+        "wall": 4.0,
+        "dn": null,
+        "article": "619.026.00.1"
+      },
+      {
+        "outside": 75.0,
+        "wall": 4.6,
+        "dn": null,
+        "article": "619.027.00.1"
+      }
+    ]
+  },
+  {
+    "family": "mepla-pushfit",
+    "variant": "Mepla ML",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_102821",
+    "retrieved": "2026-12-05",
+    "sha256": "b59d0afd123b3fa2675e5951231632dc244f27e25b96b433e2d50adabc7667f5",
+    "rows": [
+      {
+        "outside": 16.0,
+        "wall": 2.25,
+        "dn": null,
+        "article": "601.100.00.1"
+      },
+      {
+        "outside": 20.0,
+        "wall": 2.5,
+        "dn": null,
+        "article": "602.100.00.1"
+      },
+      {
+        "outside": 26.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "603.100.00.1"
+      },
+      {
+        "outside": 32.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "604.100.00.1"
+      },
+      {
+        "outside": 40.0,
+        "wall": 3.5,
+        "dn": null,
+        "article": "605.100.00.1"
+      },
+      {
+        "outside": 50.0,
+        "wall": 4.0,
+        "dn": null,
+        "article": "606.100.00.1"
+      },
+      {
+        "outside": 63.0,
+        "wall": 4.5,
+        "dn": null,
+        "article": "607.100.00.1"
+      },
+      {
+        "outside": 75.0,
+        "wall": 4.7,
+        "dn": null,
+        "article": "608.100.00.1"
+      }
+    ]
+  },
+  {
+    "family": "mepla-pushfit",
+    "variant": "PushFit ML",
+    "parser": "geberit",
+    "maxOutside": 25,
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_1446423",
+    "retrieved": "2026-12-05",
+    "sha256": "f8c059a286d91ff9074c42a776d4842bf50ae72b699526d4b10e950f9877b0f0",
+    "rows": [
+      {
+        "outside": 16.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "619.010.00.1"
+      },
+      {
+        "outside": 20.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "619.011.00.1"
+      },
+      {
+        "outside": 25.0,
+        "wall": 2.5,
+        "dn": null,
+        "article": "619.012.00.1"
+      },
+      {
+        "outside": 16.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "619.020.00.1"
+      },
+      {
+        "outside": 20.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "619.021.00.1"
+      },
+      {
+        "outside": 25.0,
+        "wall": 2.5,
+        "dn": null,
+        "article": "619.022.00.1"
+      }
+    ]
+  },
+  {
+    "family": "geberit-pe",
+    "variant": "Ablauf PE-HD",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_101538",
+    "retrieved": "2026-12-05",
+    "sha256": "6b94591fe1b57626a3aa57a1a2a79d0548be02d45acb098a3d2bb7f98a163549",
+    "rows": [
+      {
+        "outside": 32.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "379.000.16.0"
+      },
+      {
+        "outside": 40.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "360.000.16.0"
+      },
+      {
+        "outside": 50.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "361.000.16.0"
+      },
+      {
+        "outside": 56.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "363.000.16.0"
+      },
+      {
+        "outside": 63.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "364.000.16.0"
+      },
+      {
+        "outside": 75.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "365.000.16.0"
+      },
+      {
+        "outside": 90.0,
+        "wall": 3.5,
+        "dn": null,
+        "article": "366.000.16.0"
+      },
+      {
+        "outside": 110.0,
+        "wall": 4.3,
+        "dn": null,
+        "article": "367.000.16.0"
+      },
+      {
+        "outside": 125.0,
+        "wall": 4.9,
+        "dn": null,
+        "article": "368.000.16.0"
+      },
+      {
+        "outside": 160.0,
+        "wall": 6.2,
+        "dn": null,
+        "article": "369.000.16.0"
+      },
+      {
+        "outside": 200.0,
+        "wall": 6.2,
+        "dn": null,
+        "article": "370.000.16.0"
+      },
+      {
+        "outside": 250.0,
+        "wall": 7.8,
+        "dn": null,
+        "article": "371.000.16.0"
+      },
+      {
+        "outside": 315.0,
+        "wall": 9.8,
+        "dn": null,
+        "article": "372.000.16.0"
+      }
+    ]
+  },
+  {
+    "family": "geberit-pe",
+    "variant": "Ablauf PE-HD PN4",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_101539",
+    "retrieved": "2026-12-05",
+    "sha256": "a958e19fd9395d14aec91bbc7b4547643e255e5fdd8b41bc11ee9c55c18a490a",
+    "rows": [
+      {
+        "outside": 200.0,
+        "wall": 7.7,
+        "dn": null,
+        "article": "370.050.16.0"
+      },
+      {
+        "outside": 250.0,
+        "wall": 9.7,
+        "dn": null,
+        "article": "371.050.16.0"
+      },
+      {
+        "outside": 315.0,
+        "wall": 12.2,
+        "dn": null,
+        "article": "372.050.16.0"
+      }
+    ]
+  },
+  {
+    "family": "silent-db20",
+    "variant": "PE-S2",
+    "parser": "geberit",
+    "url": "https://catalog.geberit.ch/de-CH/product/PRO_101426",
+    "retrieved": "2026-12-05",
+    "sha256": "5add1654dce610a566eef85f2806da92b05b1b4a58dfb481169f4f0a1a0dbc11",
+    "rows": [
+      {
+        "outside": 56.0,
+        "wall": 3.2,
+        "dn": null,
+        "article": "305.000.14.1"
+      },
+      {
+        "outside": 63.0,
+        "wall": 3.2,
+        "dn": null,
+        "article": "306.000.14.1"
+      },
+      {
+        "outside": 75.0,
+        "wall": 3.6,
+        "dn": null,
+        "article": "307.000.14.1"
+      },
+      {
+        "outside": 90.0,
+        "wall": 5.5,
+        "dn": null,
+        "article": "308.000.14.1"
+      },
+      {
+        "outside": 110.0,
+        "wall": 6.0,
+        "dn": null,
+        "article": "310.000.14.1"
+      },
+      {
+        "outside": 135.0,
+        "wall": 6.0,
+        "dn": null,
+        "article": "312.000.14.1"
+      },
+      {
+        "outside": 160.0,
+        "wall": 7.0,
+        "dn": null,
+        "article": "315.001.14.1"
+      }
+    ]
+  },
+  {
+    "family": "optipress",
+    "variant": "Aquaplus 1.4401/1.4404",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optipress/rohre/rohre/81080-optipress-edelstahlrohr-1-4401-1-4404-7341914950024130565.html",
+    "retrieved": "2026-12-05",
+    "sha256": "bd0a715aff2bbf3d68d8f1701fa570a21e8905bfa915ca4591f2bf203463aa60",
+    "rows": [
+      {
+        "outside": 15.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "81080.22"
+      },
+      {
+        "outside": 18.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "81080.23"
+      },
+      {
+        "outside": 22.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "81080.24"
+      },
+      {
+        "outside": 28.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "81080.25"
+      },
+      {
+        "outside": 35.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "81080.26"
+      },
+      {
+        "outside": 42.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "81080.27"
+      },
+      {
+        "outside": 54.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "81080.28"
+      },
+      {
+        "outside": 64.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "81080.32"
+      },
+      {
+        "outside": 76.1,
+        "wall": 2.0,
+        "dn": null,
+        "article": "81080.29"
+      },
+      {
+        "outside": 88.9,
+        "wall": 2.0,
+        "dn": null,
+        "article": "81080.30"
+      },
+      {
+        "outside": 108.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "81080.31"
+      }
+    ]
+  },
+  {
+    "family": "optiflex",
+    "variant": "PE-Xc flexibel",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optiflex/rohre/rohre/87133-optiflex-rohr-pe-xc-flexibel-7341915004141446521.html",
+    "retrieved": "2026-12-05",
+    "sha256": "727973339123e4d0e1319119d679f87f6227e9ecf449736cc16a3c33691d3a6c",
+    "rows": [
+      {
+        "outside": 16.0,
+        "wall": 2.2,
+        "dn": null,
+        "article": "87133.21"
+      },
+      {
+        "outside": 20.0,
+        "wall": 2.8,
+        "dn": null,
+        "article": "87133.22"
+      }
+    ]
+  },
+  {
+    "family": "optiflex",
+    "variant": "Flowpress formstabil",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optiflex-flowpress/rohre/rohre/87157-optiflex-flowpress-rohr-formstabil-7341915024363991844.html",
+    "retrieved": "2026-12-05",
+    "sha256": "0a9dd0195d032f1870c5b36b549b8c5886e905e19377dd1683086b2fa86d8426",
+    "rows": [
+      {
+        "outside": 16.0,
+        "wall": 2.2,
+        "dn": null,
+        "article": "87157.21"
+      },
+      {
+        "outside": 20.0,
+        "wall": 2.8,
+        "dn": null,
+        "article": "87157.22"
+      },
+      {
+        "outside": 25.0,
+        "wall": 2.7,
+        "dn": null,
+        "article": "87157.23"
+      },
+      {
+        "outside": 32.0,
+        "wall": 3.2,
+        "dn": null,
+        "article": "87157.24"
+      },
+      {
+        "outside": 40.0,
+        "wall": 3.5,
+        "dn": null,
+        "article": "87157.25"
+      },
+      {
+        "outside": 50.0,
+        "wall": 4.0,
+        "dn": null,
+        "article": "87157.26"
+      },
+      {
+        "outside": 63.0,
+        "wall": 4.5,
+        "dn": null,
+        "article": "87157.27"
+      }
+    ]
+  },
+  {
+    "family": "optiflex",
+    "variant": "PB flexibel",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optiflex/rohre/rohre/87143-optiflex-rohr-pb-flexibel-7341915003038446521.html",
+    "retrieved": "2026-12-05",
+    "sha256": "3976127ed178ed958073b2b97996863e77f3d7f35b89ca05b65b187da5bd28bf",
+    "rows": [
+      {
+        "outside": 16.0,
+        "wall": 2.2,
+        "dn": null,
+        "article": "87143.21"
+      },
+      {
+        "outside": 20.0,
+        "wall": 2.8,
+        "dn": null,
+        "article": "87143.22"
+      },
+      {
+        "outside": 25.0,
+        "wall": 2.7,
+        "dn": null,
+        "article": "87143.23"
+      },
+      {
+        "outside": 32.0,
+        "wall": 3.2,
+        "dn": null,
+        "article": "87143.24"
+      }
+    ]
+  },
+  {
+    "family": "optiflex",
+    "variant": "PE-RT 1-LU",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optiflex/rohre/rohre/87120-optiflex-rohr-pe-rt-flexibel-7341915004154446521.html",
+    "retrieved": "2026-12-05",
+    "sha256": "2ad1975aed451847ea0a35223e3e56883a9fa44755103e3f85cf9a6f0e76d213",
+    "rows": [
+      {
+        "outside": 16.0,
+        "wall": 3.8,
+        "dn": null,
+        "article": "87120.31"
+      }
+    ]
+  },
+  {
+    "family": "optipress",
+    "variant": "Therm 1.0034",
+    "parser": "nussbaum",
+    "url": "https://www.nussbaum.ch/de/r/installationstechnik/optipress-therm/rohre/rohre/55080-optipress-therm-rohr-7341914991481470623.html",
+    "retrieved": "2026-12-05",
+    "sha256": "a7923a7a0290e4ab3f5f4bc2955fc27da72fd1436c86e6803941b325110ae93e",
+    "rows": [
+      {
+        "outside": 15.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "55080.22"
+      },
+      {
+        "outside": 18.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "55080.23"
+      },
+      {
+        "outside": 22.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "55080.24"
+      },
+      {
+        "outside": 28.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "55080.25"
+      },
+      {
+        "outside": 35.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "55080.26"
+      },
+      {
+        "outside": 42.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "55080.27"
+      },
+      {
+        "outside": 54.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "55080.28"
+      },
+      {
+        "outside": 64.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "55080.32"
+      },
+      {
+        "outside": 76.1,
+        "wall": 2.0,
+        "dn": null,
+        "article": "55080.29"
+      },
+      {
+        "outside": 88.9,
+        "wall": 2.0,
+        "dn": null,
+        "article": "55080.30"
+      },
+      {
+        "outside": 108.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "55080.31"
+      }
+    ]
+  },
+  {
+    "family": "copper",
+    "variant": "Wieland SANCO EN 1057",
+    "parser": "wieland-pdf",
+    "url": "https://www.wieland.com/de/content/download/24160/file/WIE_Prospekt_Markenkupferrohre_Dez_2021_RZ.pdf?inLanguage=de-DE",
+    "retrieved": "2026-12-05",
+    "sha256": "9b585926cb14c09dc7cb5daade9fd24a971f5bae98e3a7b2e99dd0141466ee8e",
+    "rows": [
+      {
+        "outside": 6.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "431800100"
+      },
+      {
+        "outside": 8.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "431800200"
+      },
+      {
+        "outside": 10.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "433410100"
+      },
+      {
+        "outside": 12.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "433612101"
+      },
+      {
+        "outside": 15.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "433615101"
+      },
+      {
+        "outside": 18.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "433618101"
+      },
+      {
+        "outside": 22.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "433622101"
+      },
+      {
+        "outside": 28.0,
+        "wall": 1.0,
+        "dn": null,
+        "article": "433628101"
+      },
+      {
+        "outside": 35.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "433435121"
+      },
+      {
+        "outside": 42.0,
+        "wall": 1.2,
+        "dn": null,
+        "article": "433442121"
+      },
+      {
+        "outside": 54.0,
+        "wall": 1.5,
+        "dn": null,
+        "article": "433454151"
+      },
+      {
+        "outside": 64.0,
+        "wall": 2.0,
+        "dn": null,
+        "article": "433464200"
+      },
+      {
+        "outside": 76.1,
+        "wall": 2.0,
+        "dn": null,
+        "article": "433476120"
+      },
+      {
+        "outside": 88.9,
+        "wall": 2.0,
+        "dn": null,
+        "article": "433488920"
+      },
+      {
+        "outside": 108.0,
+        "wall": 2.5,
+        "dn": null,
+        "article": "433410825"
+      },
+      {
+        "outside": 133.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "433413330"
+      },
+      {
+        "outside": 159.0,
+        "wall": 3.0,
+        "dn": null,
+        "article": "433415930"
+      }
+    ]
+  },
+  {
+    "family": "pe-sole",
+    "variant": "HakaGerodur GEROtherm DUPLEX",
+    "parser": "hakagerodur",
+    "url": "https://www.hakagerodur.ch/de/gerotherm-duplex/",
+    "retrieved": "2026-12-05",
+    "sha256": "321477313e4fdf0a75349d807d89501ccb745f1c66d7f3f778feef8cc1603f5e",
+    "rows": [
+      {
+        "outside": 32.0,
+        "wall": 3.0,
+        "sdr": 11,
+        "dn": null,
+        "article": null
+      },
+      {
+        "outside": 40.0,
+        "wall": 3.7,
+        "sdr": 11,
+        "dn": null,
+        "article": null
+      },
+      {
+        "outside": 40.0,
+        "wall": 4.5,
+        "sdr": 9,
+        "dn": null,
+        "article": null
+      },
+      {
+        "outside": 50.0,
+        "wall": 4.6,
+        "sdr": 11,
+        "dn": null,
+        "article": null
+      },
+      {
+        "outside": 50.0,
+        "wall": 5.6,
+        "sdr": 9,
+        "dn": null,
+        "article": null
+      }
+    ]
+  }
+]

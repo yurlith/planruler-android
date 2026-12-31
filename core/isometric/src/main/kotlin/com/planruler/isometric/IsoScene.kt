@@ -113,7 +113,7 @@ object DefaultIsoLabeler : IsoLabeler {
     override fun length(mm: Double): String = String.format(Locale.US, "%.0f", mm)
     override fun elevation(mm: Double): String =
         (if (mm >= 0) "+" else "−") + String.format(Locale.US, "%.3f", abs(mm) / 1_000.0)
-    override fun pipeTag(spec: IsoPipeSpec): String? = spec.nominalDiameter?.let { "DN$it" }
+    override fun pipeTag(spec: IsoPipeSpec): String? = spec.nominalDiameter?.let { "DN$it" } ?: spec.outsideDiameterMm?.let { "Ø${it.toString().removeSuffix(".0")}" }
 }
 
 data class IsoSelection(
@@ -172,17 +172,20 @@ object IsoSceneBuilder {
             P2(points.sumOf { it.x } / points.size, points.sumOf { it.y } / points.size)
         } ?: P2.ZERO
 
+        val crossings = IsoCrossings.of(sheet)
         sheet.pipes.forEach { pipe ->
             val a = projected[pipe.from] ?: return@forEach
             val b = projected[pipe.to] ?: return@forEach
+            IsoCrossings.visibleRanges(pipe.id, a.distanceTo(b), crossings) { style.textHeightMm * .7 }.forEach { (from, to) ->
             strokes += IsoStroke(
-                points = listOf(a, b),
+                points = listOf(a + (b - a) * from, a + (b - a) * to),
                 colorArgb = if (pipe.id in selection.pipeIds) style.selectionArgb else IsoSystemStyle.colorOf(pipe.spec),
                 weight = IsoWeight.THICK,
                 role = IsoRole.PIPE,
                 dashed = IsoSystemStyle.dashed(pipe.spec.system),
                 pipeId = pipe.id,
             )
+            }
         }
         // Symbols are laid out first so that every annotation is placed around them; they are
         // still painted after the dimensions and tags, as on a drawing.

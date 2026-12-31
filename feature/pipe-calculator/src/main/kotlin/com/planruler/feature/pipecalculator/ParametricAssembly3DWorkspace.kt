@@ -74,7 +74,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 
 @Composable
-internal fun ParametricAssembly3DCard(
+internal fun SingleAssembly3DCard(
     result: FlangedOffsetAssemblyResult,
     language: AppLanguage,
     engine: Fabrication3DEngine,
@@ -85,7 +85,12 @@ internal fun ParametricAssembly3DCard(
     showAdvancedControls: Boolean = true,
     /** Lets the advice under a failed offset switch the fitter's elbow angle in one tap. */
     onInstallerAngle: ((Double) -> Unit)? = null,
+    sceneIndex: Int? = null,
+    sceneReady: Boolean = true,
+    sceneLayers: List<SceneLayer3D> = emptyList(),
+    onSelectRun: (Int) -> Unit = {},
 ) {
+    var showSceneControls by rememberSaveable { mutableStateOf(false) }
     val text = remember(language) { Workspace3DText(language) }
     val messages = remember(language) { Fabrication3DMessages(language) }
     val viewModel: Assembly3DViewModel = viewModel(
@@ -120,7 +125,10 @@ internal fun ParametricAssembly3DCard(
     val elbowPosition = remember(result.input.dn) { elbowCatalogPosition(result.input.dn) }
     val teePosition = remember(result.input.dn) { teeCatalogPosition(result.input.dn) }
 
-    LaunchedEffect(result, installerRequest?.taskType) { viewModel.bind(result, savedPlan) }
+    LaunchedEffect(result, installerRequest?.taskType) {
+        viewModel.bind(result, savedPlan, if (sceneIndex == null) null else engine.limits.maxElbows)
+        if (sceneIndex != null) viewModel.setMode(AssemblyWorkspaceMode3D.MANUAL)
+    }
 
     val overrides = AssemblyProfileOverrides3D(
         elbowRadiusMode = runCatching { ElbowRadiusMode3D.valueOf(radiusMode) }
@@ -190,7 +198,7 @@ internal fun ParametricAssembly3DCard(
     ) {
         ElevatedCard(
             Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(8.dp),
             colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -221,13 +229,20 @@ internal fun ParametricAssembly3DCard(
                         onAngle = onInstallerAngle,
                     )
                 } else {
-                    ModeSelector(
+                    if (sceneIndex == null) ModeSelector(
                         mode = state.mode,
                         onMode = viewModel::setMode,
                         label = text::mode,
                     )
 
-                    WorkspaceSection(title = text.sectionTitle(state.mode)) {
+                    if (sceneIndex != null) OutlinedButton(onClick = { showSceneControls = !showSceneControls }) {
+                        Text(when (language) {
+                            AppLanguage.POLISH -> "Elementy i wymiary"
+                            AppLanguage.GERMAN -> "Bauteile und Maße"
+                            else -> "Parts and dimensions"
+                        })
+                    }
+                    if (sceneIndex == null || showSceneControls) WorkspaceSection(title = text.sectionTitle(state.mode)) {
                         when (state.mode) {
                         AssemblyWorkspaceMode3D.VERIFIED -> VerifiedAssemblySummary(
                             result = result,
@@ -302,16 +317,26 @@ internal fun ParametricAssembly3DCard(
                 }
             }
         }
-        val assembly = state.shownAssembly
+        val assembly = remember(state.shownAssembly, sceneLayers, sceneIndex) {
+            state.shownAssembly?.let { if (sceneIndex == null) it else mergeSceneAssembly(it, sceneIndex, sceneLayers) }
+        }
+        val sceneMesh = remember(state.mesh, sceneLayers) { state.mesh?.let { mergeSceneMesh(it, sceneLayers, sceneIndex) } }
         if (assembly != null) {
+            if (sceneIndex != null && !showSceneControls) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = viewModel::undo, modifier = Modifier.testTag(PipeCalculatorTags.Assembly3DUndo)) { Text(text.undo) }
+                OutlinedButton(onClick = viewModel::redo, modifier = Modifier.testTag(PipeCalculatorTags.Assembly3DRedo)) { Text(text.redo) }
+            }
             AssemblyStatsSummary(assembly, text)
             Assembly3DViewerCard(
                 assembly = assembly,
-                mesh = state.mesh,
+                mesh = sceneMesh.takeIf { sceneReady },
                 language = language,
                 dimensionTarget = dimensionTarget,
                 selectedPartId = state.selectedPartId,
-                onSelectPart = viewModel::selectPart,
+                onSelectPart = { id ->
+                    val other = id.takeIf { it.startsWith("run") }?.substringBefore("/")?.removePrefix("run")?.toIntOrNull()
+                    if (other != null) onSelectRun(other) else viewModel.selectPart(id)
+                },
                 editor = state.editor.takeIf { state.mode == AssemblyWorkspaceMode3D.MANUAL },
                 canAddAtOpenEnd = state.editor?.canAppendTo(state.activeBranch) == true,
                 onPreview = viewModel::preview,
@@ -559,7 +584,7 @@ internal fun OffsetAdviceCard(
     language: AppLanguage,
     onAngle: ((Double) -> Unit)?,
 ) {
-    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+    ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
         Column(Modifier.padding(16.dp)) {
             OffsetAdvice(advice.request, advice.profile, language, onAngle)
         }
@@ -584,7 +609,7 @@ internal fun routeCutName(topology: RouteTopology3D, index: Int, count: Int, lan
 @Composable
 private fun WorkspaceSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -691,7 +716,7 @@ private fun AssemblyStatsSummary(assembly: ParametricAssembly3D, text: Workspace
         maximumSupportSpanM(assembly.metadata.nominalDiameter.toDouble(), PipeSupportMaterial.STEEL).maximumSpanM
     }
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         modifier = Modifier.fillMaxWidth().testTag(PipeCalculatorTags.Assembly3DMassSummary),
     ) {
@@ -1212,7 +1237,7 @@ private fun SolutionSummary(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().testTag(PipeCalculatorTags.Assembly3DSolverResult),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
