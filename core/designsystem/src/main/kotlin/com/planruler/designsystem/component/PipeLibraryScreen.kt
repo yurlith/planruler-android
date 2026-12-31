@@ -112,8 +112,8 @@ fun PipeLibraryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 PipeIllustration(Modifier.size(42.dp), Color(item.colorArgb))
                                 Column(Modifier.weight(1f)) {
-                                    Text(words.sizes.family(item.id), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(words.subtitle(item), style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    Text(words.sizes.family(item.id), style = MaterialTheme.typography.labelLarge)
+                                    Text(words.subtitle(item), style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -182,7 +182,7 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box {
                 OutlinedButton({ menu = true }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
-                    Text(words.sizes.variant(variant), Modifier.weight(1f), maxLines = 2); Text("⌄")
+                    Text(words.sizes.variant(variant), Modifier.weight(1f)); Text("⌄")
                 }
                 DropdownMenu(menu, { menu = false }) { family.variants.forEach { value ->
                     DropdownMenuItem(text = { Text(words.sizes.variant(value)) }, onClick = {

@@ -1082,7 +1082,7 @@ fun IsometricEditorScreen(
             Text(words.selected, style = MaterialTheme.typography.titleLarge)
             when (val current = pick) {
                 is IsoPick.Pipe -> network.pipesById[current.id]?.let { pipe ->
-                    Text(pipe.spec.material ?: text.isoSystemName(pipe.spec.system), style = MaterialTheme.typography.bodySmall)
+                    Text(pipe.spec.material?.let(sizeText::material) ?: text.isoSystemName(pipe.spec.system), style = MaterialTheme.typography.bodySmall)
                     TextButton({ showSelection = false; lengthEdit = pipe.id.value }) { Text("L ${labeler.editableLength(network.length(pipe))} ${sizeText.mm}") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(pipe.from to words.fromStart, pipe.to to words.fromEnd).forEach { (id, label) ->

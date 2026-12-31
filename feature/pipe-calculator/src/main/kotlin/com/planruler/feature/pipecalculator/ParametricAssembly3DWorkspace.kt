@@ -494,7 +494,7 @@ private fun OffsetSetOutPanel(setOut: OffsetSetOut, leadCutMm: Double, language:
 private fun SetOutRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(value, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+        Text(measured(value), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -513,7 +513,7 @@ private fun OffsetAdvice(
     val angle = request.preferredAngleDeg ?: 45.0
     val setOut = offsetSetOut(request, profile, angle)
     val fitting = remember(request, profile) { fittingOffsetAngles(request, profile) }
-    val angleText = "${editableInstallerNumber(angle)}°"
+    val angleText = measured("${editableInstallerNumber(angle)}°")
     Column(
         Modifier.fillMaxWidth().testTag(PipeCalculatorTags.InstallerOffsetAdvice),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -563,7 +563,7 @@ private fun OffsetAdvice(
                     FilterChip(
                         selected = false,
                         onClick = { onAngle(candidate) },
-                        label = { Text("${editableInstallerNumber(candidate)}°") },
+                        label = { Text(measured("${editableInstallerNumber(candidate)}°")) },
                     )
                 }
             }

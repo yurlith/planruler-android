@@ -3,6 +3,7 @@ package com.planruler.feature.workspace
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.planruler.designsystem.localization.measured
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -255,16 +256,16 @@ private fun OffsetAngles(angle: Double, onSelect: (Double) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(45.0, 90.0).forEach { candidate ->
-            FilterChip(angle == candidate, { onSelect(candidate) }, { Text("${isoWorkbenchNumber(candidate)}°") },
+            FilterChip(angle == candidate, { onSelect(candidate) }, { Text(measured("${isoWorkbenchNumber(candidate)}°")) },
                 Modifier.testTag("iso-offset-angle-${candidate.toInt()}"))
         }
         Box {
             val other = angle != 45.0 && angle != 90.0
-            FilterChip(other, { expanded = true }, { Text(if (other) "${isoWorkbenchNumber(angle)}°" else "…") },
+            FilterChip(other, { expanded = true }, { Text(if (other) measured("${isoWorkbenchNumber(angle)}°") else "…") },
                 Modifier.testTag("iso-offset-angles"))
             DropdownMenu(expanded, { expanded = false }) {
                 STANDARD_OFFSET_ANGLES.forEach { candidate ->
-                    DropdownMenuItem(text = { Text("${isoWorkbenchNumber(candidate)}°") },
+                    DropdownMenuItem(text = { Text(measured("${isoWorkbenchNumber(candidate)}°")) },
                         onClick = { onSelect(candidate); expanded = false })
                 }
             }

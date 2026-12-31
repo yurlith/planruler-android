@@ -162,7 +162,7 @@ fun isoBomLines(bom: IsoBillOfMaterials, text: Wt, language: AppLanguage): List<
             text.isoPipe + vertical,
             system(pipe.system),
             size(pipe.nominalDiameter),
-            pipe.material.orEmpty(),
+            pipe.material?.let(sizes::material).orEmpty(),
             number(pipe.lengthMm / 1_000.0, 2),
             metre,
         )
@@ -185,7 +185,7 @@ fun isoBomLines(bom: IsoBillOfMaterials, text: Wt, language: AppLanguage): List<
             "$tag · $detail",
             system(spec.system),
             entry?.let(sizes::physical) ?: spec.outsideDiameterMm?.let { "Ø${labeler.editableLength(it)}" } ?: size(spec.nominalDiameter),
-            entry?.let(sizes::series) ?: spec.material.orEmpty(),
+            entry?.let(sizes::series) ?: spec.material?.let(sizes::material).orEmpty(),
             length?.let(labeler::editableLength) ?: "—",
             if (length != null) sizes.mm else "",
         )
@@ -212,13 +212,13 @@ fun isoBomLines(bom: IsoBillOfMaterials, text: Wt, language: AppLanguage): List<
     }
     bom.fittings.forEach { fitting ->
         val angle = fitting.standardAngleDeg ?: fitting.specialAngleDeg
-        val item = text.isoFitting(fitting.kind) + if (fitting.kind == IsoFittingKind.ELBOW && angle != null) " $angle°" else ""
+        val item = text.isoFitting(fitting.kind) + if (fitting.kind == IsoFittingKind.ELBOW && angle != null) localizedMeasure(language, " $angle°") else ""
         lines += IsoBomLine(
             text.isoFittings,
             item,
             system(fitting.system),
-            fitting.physicalSizeLabel ?: size(fitting.nominalDiameter, fitting.branchDiameter),
-            fitting.material.orEmpty(),
+            fitting.physicalSizeLabel?.let { localizedMeasure(language, it) } ?: size(fitting.nominalDiameter, fitting.branchDiameter),
+            fitting.material?.let(sizes::material).orEmpty(),
             fitting.count.toString(),
             pieces,
         )
