@@ -33,10 +33,12 @@ def geberit(html, dimension='Z'):
 
         # L and Z are different. Only the published Z is a centre-to-pipe-end deduction.
         # Butt-welded PE bends have no socket: their leg X runs from the axis intersection to
-        # the welded face. Bends with a second, different leg (X1) have no single deduction.
-        if dimension == 'X' and any(key.startswith('X') and key != 'X' for key in attrs):
-            raise ValueError(f"Two different legs for {article['id']}")
-        yield article['id'], read('d, ø', 'mm'), read('arc', '°'), round(10 * read(dimension, 'cm'), 5)
+        # the welded face. Silent-db20 has a long leg X and a short leg X1: both are kept, because
+        # the deduction depends on which leg faces the pipe.
+        legs = dimension.split('/')
+        if legs[0] == 'X' and {key for key in attrs if key.startswith('X')} != set(legs):
+            raise ValueError(f"Unexpected legs for {article['id']}")
+        yield (article['id'], read('d, ø', 'mm'), read('arc', '°'), *(round(10 * read(leg, 'cm'), 5) for leg in legs))
 
 
 def nussbaum(html):
@@ -63,10 +65,15 @@ def parse(source, offline):
     rows = []
     html = data.decode('utf-8')
     table = geberit(html, source.get('dimension', 'Z')) if url.startswith('https://catalog.geberit.ch/') else nussbaum(html)
-    for article, outside, angle, z in table:
+    for article, outside, angle, z, *other in table:
         if not (0 < angle <= 90 and 0 < z < 1000 and 0 < outside <= 500):
             raise ValueError((url, article, outside, angle, z))
-        rows.append(dict(article=article, outsideMm=outside, angleDeg=angle, zMm=z))
+        row = dict(article=article, outsideMm=outside, angleDeg=angle, zMm=z)
+        if other and other[0] != z:
+            if not 0 < other[0] < z:
+                raise ValueError((url, article, 'short leg', other[0], z))
+            row['shortZMm'] = other[0]
+        rows.append(row)
     if not rows:
         raise ValueError(f"No rows in {url}")
     return dict(**source, sha256=hashlib.sha256(data).hexdigest(), rows=rows)
@@ -98,7 +105,8 @@ def main():
                 raise ValueError(f"Ambiguous fitting {key}")
             keys.add(key)
             args_text = ', '.join(json.dumps(v, ensure_ascii=False) for v in (*key, row['zMm'], row['article']))
-            lines.append(f'    ElbowDimension({args_text}, source{i}),')
+            short = f", shortZMm = {row['shortZMm']}" if 'shortZMm' in row else ''
+            lines.append(f'    ElbowDimension({args_text}, source{i}{short}),')
     lines.append(')')
     OUTPUT.write_text('\n'.join(lines) + '\n', encoding='utf8', newline='\n')
     if not args.from_evidence:

@@ -76,10 +76,11 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
     var pipeKey by rememberSaveable {
         mutableStateOf(SwissPipeLibrary.catalog.singleOrNull { it.familyId == "steel" && it.dn == dn }?.key)
     }
+    var leg by rememberSaveable { mutableStateOf<ElbowLeg?>(null) }
     val pipe = SwissPipeLibrary.entry(pipeKey)
     val sizes = PipeSizeCopy(language)
     val rightAngle = rightAngleFor(pipe)
-    val form = OffsetForm(mode, offset, second, advance, angle, fittings, dn, takeout, gap, takeoutAngleDeg, pipeKey)
+    val form = OffsetForm(mode, offset, second, advance, angle, fittings, dn, takeout, gap, takeoutAngleDeg, pipeKey, leg)
     fun changePipe(next: PipeCatalogSize) {
         val sameSeries = next.familyId == pipe?.familyId && next.variant == pipe.variant
         if (angle == rightAngleFor(pipe)) angle = rightAngleFor(next)
@@ -111,13 +112,17 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
     val result = (outcome as? OffsetOutcome.Ready)?.result
     val manualTakeout = result?.let { form.manualTakeoutAt(it.angleDeg) }.orEmpty()
     val catalogueElbow = result?.let { ElbowCatalog.find(pipe, it.angleDeg) }
+    val twoLegged = result?.let { ElbowCatalog.findTwoLegged(pipe, it.angleDeg) }
     val fittingLabel = when (fittings) {
         null -> text.chooseElbows
         OffsetFittings.WELDED_3D -> {
             val radius = (outcome as? OffsetOutcome.Ready)?.radiusMm?.let { "R" + sizes.number(it) }.orEmpty()
             "3D $radius · ${sizes.jointGap} ${gap.ifBlank { "?" }} ${text.unit}"
         }
-        OffsetFittings.CATALOGUE -> catalogueElbow?.let { sizes.fitting(it) } ?: sizes.manual
+        OffsetFittings.CATALOGUE -> catalogueElbow?.let { sizes.fitting(it) }
+            ?: twoLegged?.let { elbow -> if (leg == null) sizes.forCut
+                else sizes.fitting(if (leg == ElbowLeg.SHORT) elbow.copy(zMm = requireNotNull(elbow.shortZMm)) else elbow) }
+            ?: sizes.manual
         OffsetFittings.CUSTOM -> if (result != null && invalid == OffsetField.TAKEOUT) {
             "Z · ${degrees(result.angleDeg)}° = ?"
         } else "Z = ${manualTakeout.ifEmpty { "—" }} ${text.unit}"
@@ -196,7 +201,9 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
             onTable = { open(OffsetPanel.TABLE) },
             onDetails = { open(OffsetPanel.DETAILS) },
             onSpecify = {
-                if (invalid != OffsetField.GAP && catalogueElbow == null &&
+                if (invalid != OffsetField.GAP && twoLegged != null) {
+                    fittings = OffsetFittings.CATALOGUE
+                } else if (invalid != OffsetField.GAP && catalogueElbow == null &&
                     pipe?.familyId != "steel" && fittings != OffsetFittings.CUSTOM) {
                     fittings = OffsetFittings.CUSTOM
                     gap = "0"
@@ -277,7 +284,7 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                         val kinds = buildList {
                             add(null)
                             if (pipe == null || pipe.familyId == "steel") add(OffsetFittings.WELDED_3D)
-                            if (catalogueElbow != null) add(OffsetFittings.CATALOGUE)
+                            if (catalogueElbow != null || twoLegged != null) add(OffsetFittings.CATALOGUE)
                             add(OffsetFittings.CUSTOM)
                         }
                         kinds.forEach { kind ->
@@ -309,7 +316,15 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                                 }
                             }
                         } else if (fittings == OffsetFittings.CATALOGUE) {
-                            if (catalogueElbow == null) Text(sizes.missing, style = MaterialTheme.typography.bodyMedium)
+                            if (twoLegged != null) {
+                                Text(text.whichLeg + " · " + twoLegged.article, style = MaterialTheme.typography.bodyMedium)
+                                ElbowLeg.entries.forEach { side ->
+                                    val z = if (side == ElbowLeg.SHORT) requireNotNull(twoLegged.shortZMm) else twoLegged.zMm
+                                    FilterChip(leg == side, { leg = side },
+                                        label = { Text("${text.leg(side)} · Z ${sizes.number(z)} ${sizes.mm}") },
+                                        modifier = Modifier.fillMaxWidth().testTag("quick-leg-${side.name}"))
+                                }
+                            } else if (catalogueElbow == null) Text(sizes.missing, style = MaterialTheme.typography.bodyMedium)
                             else if (FittingCatalog.forElbow(catalogueElbow) == null) {
                                 // Drainage bends are not in the supply fitting reference; the article is enough to order.
                                 Text(sizes.fitting(catalogueElbow), Modifier.testTag("quick-fitting-article"),
@@ -341,7 +356,8 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                         Text(listOfNotNull(pipe?.let { sizes.series(it) + " " + sizes.dimension(it) },
                             fittingLabel.takeIf { fittings != null }).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
                         val ready = outcome as? OffsetOutcome.Ready
-                        if (!geometryOnly && ready != null) Text(text.smallest(mm(ready.smallestOffsetMm)),
+                        if (!geometryOnly && ready != null) Text(ready.smallestOffsetMm?.let { text.smallest(mm(it)) } ?: text.noMinimum,
+                            Modifier.testTag("offset-smallest"),
                             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         OffsetTable(remember(form) { (if (geometryOnly) form.copy(fittings = null) else form).table() }, text,
                             showCut = !geometryOnly, selected = offset.takeIf { mode == OffsetMode.PLAIN }) { value ->
@@ -403,10 +419,11 @@ private fun QuickOffsetResult(
     val result = (outcome as? OffsetOutcome.Ready)?.result
     val error = when {
         outcome is OffsetOutcome.Invalid -> text.invalid(outcome.field)
-        !geometryOnly && result != null && !result.hasDisplayableCut -> text.tooSmall(mm(result.minimumOffsetMm))
+        !geometryOnly && result != null && !result.hasDisplayableCut ->
+            text.tooSmall((outcome as OffsetOutcome.Ready).smallestOffsetMm?.let(::mm))
         !geometryOnly && outcome is OffsetOutcome.Ready && outcome.belowMinimum ->
             text.belowPressMinimum(mm(outcome.result.cutLengthMm), mm(requireNotNull(outcome.minimumCutMm))) +
-                " " + text.smallest(mm(outcome.smallestOffsetMm))
+                " " + text.smallest(mm(requireNotNull(outcome.smallestOffsetMm)))
         else -> null
     }
     Surface(
@@ -499,7 +516,7 @@ private fun OffsetResultCard(
             } else {
                 Text(
                     if (result.hasDisplayableCut) text.belowPressMinimum(mm(result.cutLengthMm), mm(requireNotNull(outcome.minimumCutMm)))
-                    else text.tooSmall(mm(result.minimumOffsetMm)),
+                    else text.tooSmall(outcome.smallestOffsetMm?.let(::mm)),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onErrorContainer,
@@ -521,7 +538,8 @@ private fun OffsetResultCard(
                     "${mm(result.takeoutMm)} ${text.unit}" + (outcome.radiusMm?.let { " (R ${mm(it)})" } ?: ""),
                 )
                 OffsetMetric(text.gapEach, "${mm(result.jointGapMm)} ${text.unit}")
-                OffsetMetric(text.minimum, "${mm(outcome.smallestOffsetMm)} ${text.unit}")
+                outcome.smallestOffsetMm?.let { OffsetMetric(text.minimum, "${mm(it)} ${text.unit}") }
+                    ?: Text(text.noMinimum, style = MaterialTheme.typography.bodySmall)
             }
             outcome.nearestStockAngle?.let { stock ->
                 if (abs(stock - result.angleDeg) > 0.05) {
@@ -828,6 +846,21 @@ private class OffsetText(private val language: AppLanguage) {
         PipeBrand.GEBERIT -> "Geberit"
         PipeBrand.STEEL -> six("Сварная сталь", "Weld steel", "Schweissstahl", "Stal spawana", "Acier soudé", "Acciaio sald.")
     }
+    val noMinimum get() = six(
+        "Наименьшая длина трубы между отводами для этой системы неизвестна. Короткие отрезки проверьте по инструкции.",
+        "The shortest pipe between elbows is not known for this system. Check short pieces in the manual.",
+        "Die kleinste Rohrlänge zwischen den Bögen ist für dieses System nicht bekannt. Kurze Stücke in der Anleitung prüfen.",
+        "Najmniejsza długość rury między kolanami dla tego systemu nie jest znana. Krótkie odcinki sprawdź w instrukcji.",
+        "La longueur minimale du tube entre les coudes est inconnue pour ce système. Vérifiez les tubes courts dans la notice.",
+        "La lunghezza minima del tubo tra le curve non è nota per questo sistema. Verificare i pezzi corti nelle istruzioni.",
+    )
+    val whichLeg get() = six("Какой стороной отвод стоит к отрезку трубы?", "Which leg faces the cut pipe?",
+        "Welcher Schenkel zeigt zum Rohrstück?", "Którym ramieniem kolano jest zwrócone do odcinka rury?",
+        "Quel côté du coude est tourné vers le tube coupé ?", "Quale lato della curva è rivolto al tubo tagliato?")
+    fun leg(side: ElbowLeg) = when (side) {
+        ElbowLeg.SHORT -> six("Короткая сторона", "Short leg", "Kurzer Schenkel", "Krótkie ramię", "Côté court", "Lato corto")
+        ElbowLeg.LONG -> six("Длинная сторона", "Long leg", "Langer Schenkel", "Długie ramię", "Côté long", "Lato lungo")
+    }
     val table get() = six("Таблица", "Table", "Tabelle", "Tabela", "Tableau", "Tabella")
     val shortCut get() = six("Рез", "Cut", "Zuschnitt", "Cięcie", "Coupe", "Taglio")
     val shortTravel get() = six("По осям", "Centres", "Achsmass", "W osi", "Entraxe", "Interasse")
@@ -859,7 +892,14 @@ private class OffsetText(private val language: AppLanguage) {
         "L = T / sin α; X = T / tan α; C = L − 2Z − 2g; per curve a saldare 3D Z = R × tan(α/2). Verificare Z sulle proprie curve prima di tagliare.",
     )
 
-    fun tooSmall(minimum: String) = t(
+    fun tooSmall(minimum: String?) = if (minimum == null) six(
+        "Отступ слишком мал: между отводами не остаётся места для трубы. Возьмите угол поменьше или отводы меньшего размера.",
+        "The offset is too small: there is no room for a pipe between the elbows. Use a smaller angle or smaller elbows.",
+        "Die Etage ist zu klein: Zwischen den Bögen bleibt kein Platz für ein Rohr. Kleineren Winkel oder kleinere Bögen wählen.",
+        "Odsadzka jest za mała: między kolanami nie ma miejsca na rurę. Użyj mniejszego kąta lub mniejszych kolan.",
+        "La baïonnette est trop petite : il ne reste pas de place pour un tube entre les coudes. Prenez un angle ou des coudes plus petits.",
+        "Lo sfalsamento è troppo piccolo: tra le curve non resta spazio per un tubo. Usare un angolo o curve più piccoli.",
+    ) else t(
         "Этаж слишком мал для этих отводов — минимум %s мм. Возьмите угол поменьше или отводы меньшего размера.",
         "The offset is too small for these elbows — at least %s mm. Use a smaller angle or smaller elbows.",
     ).format(minimum)

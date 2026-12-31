@@ -79,6 +79,20 @@ class OffsetScreenshotTest {
         shot("offset-6-too-short")
     }
 
+    @Test fun silentAsksForTheLeg() {
+        show()
+        tap("quick-pipe-system")
+        compose.onNodeWithTag("quick-pipe-series-silent-db20-0").performScrollTo().performClick()
+        compose.onNodeWithTag("quick-pipe-choose-110.0-6.0").performScrollTo().performClick()
+        compose.onNodeWithTag(PipeCalculatorTags.OffsetCutLength).assertDoesNotExist()
+        tap("quick-specify-fitting")
+        compose.onNodeWithTag("quick-leg-SHORT").performScrollTo().performClick()
+        shot("offset-10-silent-leg")
+        compose.onNodeWithTag(PipeCalculatorTags.OffsetConfirm).performScrollTo().performClick()
+        cut("587.1 мм")
+        shot("offset-11-silent")
+    }
+
     @Test fun rollingOffset() {
         show()
         tap(PipeCalculatorTags.OffsetModePicker)

@@ -24,6 +24,9 @@ internal enum class OffsetFittings { WELDED_3D, CUSTOM, CATALOGUE }
 
 internal enum class OffsetField { OFFSET, SECOND, ADVANCE, ANGLE, TAKEOUT, GAP }
 
+/** Which leg of an elbow with two different legs faces the piece to cut. */
+internal enum class ElbowLeg { SHORT, LONG }
+
 internal const val OFFSET_WELD_GAP_MM = "2"
 internal val OFFSET_DIAMETERS: List<Int> = ELBOW_45_3D_CATALOG.map { it.dn }
 
@@ -44,7 +47,17 @@ internal data class OffsetForm(
     val gap: String = OFFSET_WELD_GAP_MM,
     val takeoutAngleDeg: Double? = null,
     val pipeKey: String? = null,
+    val leg: ElbowLeg? = null,
 ) {
+    private fun legZ(pipe: PipeCatalogSize?, angleDeg: Double): Double? =
+        ElbowCatalog.findTwoLegged(pipe, angleDeg)?.let { elbow ->
+            when (leg) {
+                ElbowLeg.SHORT -> elbow.shortZMm
+                ElbowLeg.LONG -> elbow.zMm
+                null -> null
+            }
+        }
+
     /** Switching the fitting kind also switches the usual joint allowance. */
     fun withFittings(kind: OffsetFittings): OffsetForm =
         if (kind == fittings) this else copy(fittings = kind, gap = if (kind == OffsetFittings.WELDED_3D) OFFSET_WELD_GAP_MM else "0")
@@ -73,7 +86,9 @@ internal data class OffsetForm(
             takeoutMm = result.takeoutMm.takeIf { fittings == OffsetFittings.CUSTOM || fittings == OffsetFittings.CATALOGUE },
             gapMm = result.jointGapMm,
             pipeKey = pipeKey,
-            useCatalogueZ = fittings == OffsetFittings.CATALOGUE,
+            // The drawing cannot look up which leg was meant, so that Z travels as a plain number.
+            useCatalogueZ = fittings == OffsetFittings.CATALOGUE &&
+                ElbowCatalog.find(SwissPipeLibrary.entry(pipeKey), result.angleDeg) != null,
         )
     }
 
@@ -110,7 +125,7 @@ internal data class OffsetForm(
         val takeoutMm = when {
             fittings == null -> 0.0
             radius != null -> bendTakeoutMm(radius, angleDeg)
-            fittings == OffsetFittings.CATALOGUE -> ElbowCatalog.find(pipe, angleDeg)?.zMm
+            fittings == OffsetFittings.CATALOGUE -> ElbowCatalog.find(pipe, angleDeg)?.zMm ?: legZ(pipe, angleDeg)
                 ?: return OffsetOutcome.Invalid(OffsetField.TAKEOUT)
             else -> number(manualTakeoutAt(angleDeg))?.takeIf { it > 0.0 }
                 ?: return OffsetOutcome.Invalid(OffsetField.TAKEOUT)
@@ -184,9 +199,13 @@ internal sealed interface OffsetOutcome {
         val minimumCutMm: Double? = null,
     ) : OffsetOutcome {
         val belowMinimum: Boolean get() = minimumCutMm != null && result.cutLengthMm + 1e-8 < minimumCutMm
-        /** Smallest offset whose piece still exists and can be pressed: (2Z + 2g + shortest piece) × sin α. */
-        val smallestOffsetMm: Double get() = result.minimumOffsetMm +
-            (minimumCutMm ?: 0.0) * sin(Math.toRadians(result.angleDeg))
+        /**
+         * Smallest offset that can be pressed: (2Z + 2g + shortest piece) × sin α. Null when no shortest
+         * piece is published: a zero-length pipe is geometry, not something that can be built.
+         */
+        val smallestOffsetMm: Double? get() = minimumCutMm?.let {
+            result.minimumOffsetMm + it * sin(Math.toRadians(result.angleDeg))
+        }
         /** A cut may be shown only when the piece exists and can actually be pressed. */
         val hasUsableCut: Boolean get() = result.hasDisplayableCut && !belowMinimum
     }

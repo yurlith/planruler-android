@@ -5,7 +5,7 @@
       "family": "mepla-pushfit",
       "variant": "PushFit ML",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_102710",
-      "sha256": "a5aefd7b0242ae4706100ce2fc7f50df2502eca015f275c58c6a3145dc2a219c",
+      "sha256": "3d584192baa131142a049ef4f4c392645008648ac81679606e7133fcb269c908",
       "rows": [
         {
           "article": "650.270.00.1",
@@ -31,7 +31,7 @@
       "family": "mepla-pushfit",
       "variant": "Mepla ML",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_102840",
-      "sha256": "15eb770fa3745c267acd6c1e8aaaf136d474e50ff89d74596817c6627a31dad3",
+      "sha256": "0f1775cf02e2090e46b355fa3ac18cb9da2ce4266f7f47d0198761f3afbf9b4e",
       "rows": [
         {
           "article": "623.245.00.5",
@@ -123,7 +123,7 @@
       "family": "mapress",
       "variant": "Edelstahl 1.4401",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_103025",
-      "sha256": "162e4975a084571914ab649bfae6cc6ed30b601420cc0fd842816e94a3b98e0a",
+      "sha256": "99cd9b2c9b6ef9fd8435ff5cbdbbfb4246854b1c72dfd0506f39f7de7412deee",
       "rows": [
         {
           "article": "36101",
@@ -425,7 +425,7 @@
       "family": "mapress",
       "variant": "C-Stahl aussen verzinkt",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_103184",
-      "sha256": "932a6a43c479d1331788edfe139fe65b1867e5791e2034575329a191431f6941",
+      "sha256": "e422e1fdea92cadf717da7413bda22755198997241c056a192f656dcb22480d5",
       "rows": [
         {
           "article": "20601",
@@ -565,7 +565,7 @@
       "family": "flowfit",
       "variant": "FlowFit ML",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_528398",
-      "sha256": "1a2733236e2c9b52ea4487e9a608844a0f64015d0742a9307831c62630f4aebf",
+      "sha256": "4cc6cac155cea5e2165e75d7382fd3a95375bfcf67c27e15e84839a8dba4a370",
       "rows": [
         {
           "article": "620.061.00.1",
@@ -663,7 +663,7 @@
       "family": "mapress",
       "variant": "Therm 1.4520",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_3207561",
-      "sha256": "676d41496b8af5294febfef65ca760b31b0977d0b7e4abeecf6137989a5ea038",
+      "sha256": "5aaeaee4e52e88c160214a69af259afdfe9096b8b9a6d82555b206bb9c9867c3",
       "rows": [
         {
           "article": "42802",
@@ -1204,7 +1204,7 @@
       "variant": "Ablauf PE-HD",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_101543",
       "dimension": "X",
-      "sha256": "335e1a8ad1cb9c81fb3c121fb67236e53b7a45623ed9dbb02283750c4b76ba3b",
+      "sha256": "a3c04faf67005f643a1a23efd395ed3c093a6b0c96b8fe8aae9c3e4a6cefb2b6",
       "rows": [
         {
           "article": "360.045.16.1",
@@ -1313,6 +1313,206 @@
           "outsideMm": 160.0,
           "angleDeg": 88.5,
           "zMm": 120.0
+        }
+      ]
+    },
+    {
+      "family": "silent-db20",
+      "variant": "PE-S2",
+      "url": "https://catalog.geberit.ch/de-CH/product/PRO_101430",
+      "dimension": "X/X1",
+      "sha256": "d4b043fe23ca0b7437d5dfc1006c7593bf054d1f0cff7648dd32fd9665cfc7e8",
+      "rows": [
+        {
+          "article": "305.150.14.1",
+          "outsideMm": 56.0,
+          "angleDeg": 15.0,
+          "zMm": 75.0,
+          "shortZMm": 45.0
+        },
+        {
+          "article": "306.150.14.1",
+          "outsideMm": 63.0,
+          "angleDeg": 15.0,
+          "zMm": 75.0,
+          "shortZMm": 50.0
+        },
+        {
+          "article": "307.150.14.1",
+          "outsideMm": 75.0,
+          "angleDeg": 15.0,
+          "zMm": 80.0,
+          "shortZMm": 50.0
+        },
+        {
+          "article": "308.150.14.1",
+          "outsideMm": 90.0,
+          "angleDeg": 15.0,
+          "zMm": 100.0,
+          "shortZMm": 55.0
+        },
+        {
+          "article": "310.150.14.1",
+          "outsideMm": 110.0,
+          "angleDeg": 15.0,
+          "zMm": 100.0,
+          "shortZMm": 60.0
+        },
+        {
+          "article": "312.150.14.1",
+          "outsideMm": 135.0,
+          "angleDeg": 15.0,
+          "zMm": 115.0,
+          "shortZMm": 65.0
+        },
+        {
+          "article": "315.150.14.1",
+          "outsideMm": 160.0,
+          "angleDeg": 15.0,
+          "zMm": 130.0,
+          "shortZMm": 75.0
+        },
+        {
+          "article": "305.300.14.1",
+          "outsideMm": 56.0,
+          "angleDeg": 30.0,
+          "zMm": 75.0,
+          "shortZMm": 45.0
+        },
+        {
+          "article": "306.300.14.1",
+          "outsideMm": 63.0,
+          "angleDeg": 30.0,
+          "zMm": 75.0,
+          "shortZMm": 50.0
+        },
+        {
+          "article": "307.300.14.1",
+          "outsideMm": 75.0,
+          "angleDeg": 30.0,
+          "zMm": 80.0,
+          "shortZMm": 50.0
+        },
+        {
+          "article": "308.300.14.1",
+          "outsideMm": 90.0,
+          "angleDeg": 30.0,
+          "zMm": 100.0,
+          "shortZMm": 65.0
+        },
+        {
+          "article": "310.300.14.1",
+          "outsideMm": 110.0,
+          "angleDeg": 30.0,
+          "zMm": 100.0,
+          "shortZMm": 60.0
+        },
+        {
+          "article": "312.300.14.1",
+          "outsideMm": 135.0,
+          "angleDeg": 30.0,
+          "zMm": 115.0,
+          "shortZMm": 65.0
+        },
+        {
+          "article": "315.300.14.1",
+          "outsideMm": 160.0,
+          "angleDeg": 30.0,
+          "zMm": 157.0
+        },
+        {
+          "article": "305.450.14.1",
+          "outsideMm": 56.0,
+          "angleDeg": 45.0,
+          "zMm": 75.0,
+          "shortZMm": 45.0
+        },
+        {
+          "article": "306.450.14.1",
+          "outsideMm": 63.0,
+          "angleDeg": 45.0,
+          "zMm": 75.0,
+          "shortZMm": 50.0
+        },
+        {
+          "article": "307.450.14.1",
+          "outsideMm": 75.0,
+          "angleDeg": 45.0,
+          "zMm": 80.0,
+          "shortZMm": 50.0
+        },
+        {
+          "article": "308.450.14.1",
+          "outsideMm": 90.0,
+          "angleDeg": 45.0,
+          "zMm": 100.0,
+          "shortZMm": 55.0
+        },
+        {
+          "article": "310.450.14.1",
+          "outsideMm": 110.0,
+          "angleDeg": 45.0,
+          "zMm": 100.0,
+          "shortZMm": 60.0
+        },
+        {
+          "article": "312.450.14.1",
+          "outsideMm": 135.0,
+          "angleDeg": 45.0,
+          "zMm": 115.0,
+          "shortZMm": 77.0
+        },
+        {
+          "article": "315.450.14.1",
+          "outsideMm": 160.0,
+          "angleDeg": 45.0,
+          "zMm": 155.0,
+          "shortZMm": 95.0
+        }
+      ]
+    },
+    {
+      "family": "silent-db20",
+      "variant": "PE-S2",
+      "url": "https://catalog.geberit.ch/de-CH/product/PRO_101434",
+      "dimension": "X",
+      "sha256": "08e70ddd74d06a2a19d1246eb560363ec10c9a939affe264861067156721b8b6",
+      "rows": [
+        {
+          "article": "305.880.14.1",
+          "outsideMm": 56.0,
+          "angleDeg": 88.5,
+          "zMm": 65.0
+        },
+        {
+          "article": "306.880.14.1",
+          "outsideMm": 63.0,
+          "angleDeg": 88.5,
+          "zMm": 70.0
+        },
+        {
+          "article": "307.880.14.1",
+          "outsideMm": 75.0,
+          "angleDeg": 88.5,
+          "zMm": 75.0
+        },
+        {
+          "article": "308.880.14.1",
+          "outsideMm": 90.0,
+          "angleDeg": 88.5,
+          "zMm": 80.0
+        },
+        {
+          "article": "310.880.14.1",
+          "outsideMm": 110.0,
+          "angleDeg": 88.5,
+          "zMm": 95.0
+        },
+        {
+          "article": "312.880.14.1",
+          "outsideMm": 135.0,
+          "angleDeg": 88.5,
+          "zMm": 115.0
         }
       ]
     }

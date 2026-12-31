@@ -12,5 +12,7 @@
   {"family":"optiflex","variant":"Flowpress formstabil","url":"https://www.nussbaum.ch/de/r/installationstechnik/optiflex-flowpress/fittings/bogen-und-winkel/84240-optiflex-flowpress-bogen-90-7341915024399186151.html"},
   {"family":"optiflex","variant":"Flowpress formstabil","url":"https://www.nussbaum.ch/de/r/installationstechnik/optiflex-flowpress/fittings/bogen-und-winkel/84241-optiflex-flowpress-bogen-45-7341915024400186151.html"},
   {"family":"optiflex","variant":"Profix","url":"https://www.nussbaum.ch/de/r/installationstechnik/optiflex-profix/fittings/bogen-und-winkel/85140-optiflex-profix-bogen-7341915012406995729.html","angleSource":"https://www.nyff.ch/fr-ch/shop/13323/13325/13208","compatibilitySource":"https://www.nussbaum.ch/de/t/systembeschrieb/optiflex/systemkomponenten/261-6.html"},
-  {"family":"geberit-pe","variant":"Ablauf PE-HD","url":"https://catalog.geberit.ch/de-CH/product/PRO_101543","dimension":"X"}
+  {"family":"geberit-pe","variant":"Ablauf PE-HD","url":"https://catalog.geberit.ch/de-CH/product/PRO_101543","dimension":"X"},
+  {"family":"silent-db20","variant":"PE-S2","url":"https://catalog.geberit.ch/de-CH/product/PRO_101430","dimension":"X/X1"},
+  {"family":"silent-db20","variant":"PE-S2","url":"https://catalog.geberit.ch/de-CH/product/PRO_101434","dimension":"X"}
 ]

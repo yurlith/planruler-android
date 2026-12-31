@@ -15,6 +15,8 @@ private const val source10 = "https://www.nussbaum.ch/de/r/installationstechnik/
 private const val source11 = "https://www.nussbaum.ch/de/r/installationstechnik/optiflex-flowpress/fittings/bogen-und-winkel/84241-optiflex-flowpress-bogen-45-7341915024400186151.html"
 private const val source12 = "https://www.nussbaum.ch/de/r/installationstechnik/optiflex-profix/fittings/bogen-und-winkel/85140-optiflex-profix-bogen-7341915012406995729.html"
 private const val source13 = "https://catalog.geberit.ch/de-CH/product/PRO_101543"
+private const val source14 = "https://catalog.geberit.ch/de-CH/product/PRO_101430"
+private const val source15 = "https://catalog.geberit.ch/de-CH/product/PRO_101434"
 
 internal val importedElbows = listOf(
     ElbowDimension("mepla-pushfit", "PushFit ML", 16.0, 90.0, 24.0, "650.270.00.1", source0),
@@ -217,4 +219,31 @@ internal val importedElbows = listOf(
     ElbowDimension("geberit-pe", "Ablauf PE-HD", 110.0, 88.5, 95.0, "367.088.16.1", source13),
     ElbowDimension("geberit-pe", "Ablauf PE-HD", 125.0, 88.5, 100.0, "368.088.16.1", source13),
     ElbowDimension("geberit-pe", "Ablauf PE-HD", 160.0, 88.5, 120.0, "369.088.16.1", source13),
+    ElbowDimension("silent-db20", "PE-S2", 56.0, 15.0, 75.0, "305.150.14.1", source14, shortZMm = 45.0),
+    ElbowDimension("silent-db20", "PE-S2", 63.0, 15.0, 75.0, "306.150.14.1", source14, shortZMm = 50.0),
+    ElbowDimension("silent-db20", "PE-S2", 75.0, 15.0, 80.0, "307.150.14.1", source14, shortZMm = 50.0),
+    ElbowDimension("silent-db20", "PE-S2", 90.0, 15.0, 100.0, "308.150.14.1", source14, shortZMm = 55.0),
+    ElbowDimension("silent-db20", "PE-S2", 110.0, 15.0, 100.0, "310.150.14.1", source14, shortZMm = 60.0),
+    ElbowDimension("silent-db20", "PE-S2", 135.0, 15.0, 115.0, "312.150.14.1", source14, shortZMm = 65.0),
+    ElbowDimension("silent-db20", "PE-S2", 160.0, 15.0, 130.0, "315.150.14.1", source14, shortZMm = 75.0),
+    ElbowDimension("silent-db20", "PE-S2", 56.0, 30.0, 75.0, "305.300.14.1", source14, shortZMm = 45.0),
+    ElbowDimension("silent-db20", "PE-S2", 63.0, 30.0, 75.0, "306.300.14.1", source14, shortZMm = 50.0),
+    ElbowDimension("silent-db20", "PE-S2", 75.0, 30.0, 80.0, "307.300.14.1", source14, shortZMm = 50.0),
+    ElbowDimension("silent-db20", "PE-S2", 90.0, 30.0, 100.0, "308.300.14.1", source14, shortZMm = 65.0),
+    ElbowDimension("silent-db20", "PE-S2", 110.0, 30.0, 100.0, "310.300.14.1", source14, shortZMm = 60.0),
+    ElbowDimension("silent-db20", "PE-S2", 135.0, 30.0, 115.0, "312.300.14.1", source14, shortZMm = 65.0),
+    ElbowDimension("silent-db20", "PE-S2", 160.0, 30.0, 157.0, "315.300.14.1", source14),
+    ElbowDimension("silent-db20", "PE-S2", 56.0, 45.0, 75.0, "305.450.14.1", source14, shortZMm = 45.0),
+    ElbowDimension("silent-db20", "PE-S2", 63.0, 45.0, 75.0, "306.450.14.1", source14, shortZMm = 50.0),
+    ElbowDimension("silent-db20", "PE-S2", 75.0, 45.0, 80.0, "307.450.14.1", source14, shortZMm = 50.0),
+    ElbowDimension("silent-db20", "PE-S2", 90.0, 45.0, 100.0, "308.450.14.1", source14, shortZMm = 55.0),
+    ElbowDimension("silent-db20", "PE-S2", 110.0, 45.0, 100.0, "310.450.14.1", source14, shortZMm = 60.0),
+    ElbowDimension("silent-db20", "PE-S2", 135.0, 45.0, 115.0, "312.450.14.1", source14, shortZMm = 77.0),
+    ElbowDimension("silent-db20", "PE-S2", 160.0, 45.0, 155.0, "315.450.14.1", source14, shortZMm = 95.0),
+    ElbowDimension("silent-db20", "PE-S2", 56.0, 88.5, 65.0, "305.880.14.1", source15),
+    ElbowDimension("silent-db20", "PE-S2", 63.0, 88.5, 70.0, "306.880.14.1", source15),
+    ElbowDimension("silent-db20", "PE-S2", 75.0, 88.5, 75.0, "307.880.14.1", source15),
+    ElbowDimension("silent-db20", "PE-S2", 90.0, 88.5, 80.0, "308.880.14.1", source15),
+    ElbowDimension("silent-db20", "PE-S2", 110.0, 88.5, 95.0, "310.880.14.1", source15),
+    ElbowDimension("silent-db20", "PE-S2", 135.0, 88.5, 115.0, "312.880.14.1", source15),
 )

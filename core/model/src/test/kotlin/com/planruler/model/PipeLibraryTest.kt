@@ -10,7 +10,11 @@ class PipeLibraryTest {
     @Test fun dimensionsMatchActualSeriesAndEveryFittingIsReachable() {
         val pipes = SwissPipeLibrary.catalog
         assertEquals(pipes.size, pipes.distinctBy { it.key }.size)
-        assertEquals(200, ElbowCatalog.entries.size)
+        assertEquals(207, ElbowCatalog.entries.size)
+        assertEquals(20, ElbowCatalog.twoLegged.size)
+        // Every Mapress, FlowFit and Mepla size has a published shortest pipe.
+        assertTrue(pipes.filter { it.familyId in setOf("mapress", "stainless", "flowfit") || it.variant == "Mepla ML" }
+            .all { PressSpacing.minimumMm(it) != null })
         assertEquals(ElbowCatalog.entries.toSet(), pipes.flatMap(ElbowCatalog::available).toSet())
         for (size in pipes) {
             assertEquals(size, SwissPipeLibrary.entry(size.key))
