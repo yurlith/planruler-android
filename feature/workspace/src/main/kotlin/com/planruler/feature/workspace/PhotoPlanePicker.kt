@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.planruler.document.api.RenderedPage
 import com.planruler.model.DocPoint
+import com.planruler.planscale.PhotoSegment
 
 private fun photoBounds(w: Float, h: Float, padding: Float, page: RenderedPage): Rect {
     val factor = minOf((w - padding * 2) / page.pixelWidth, (h - padding * 2) / page.pixelHeight).coerceAtLeast(.0001f)
@@ -42,6 +43,7 @@ internal fun PhotoPlanePicker(
     plane: PhotoPlane?,
     onChange: (List<DocPoint>) -> Unit,
     enabled: Boolean,
+    dimensions: List<PhotoSegment> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val image = remember(page) {
@@ -96,6 +98,15 @@ internal fun PhotoPlanePicker(
                 drawLine(blue.copy(alpha = .60f), bounds.screen(plane.sample(k, 0.0)), bounds.screen(plane.sample(k, 1.0)), 1.dp.toPx())
                 drawLine(blue.copy(alpha = .60f), bounds.screen(plane.sample(0.0, k)), bounds.screen(plane.sample(1.0, k)), 1.dp.toPx())
             }
+        }
+        val green = Color(0xFF00A651)
+        for (d in dimensions) {
+            val from = bounds.screen(d.from)
+            val to = bounds.screen(d.to)
+            drawLine(Color.White, from, to, 5.dp.toPx())
+            drawLine(green, from, to, 3.dp.toPx())
+            drawCircle(green, 3.5.dp.toPx(), from)
+            drawCircle(green, 3.5.dp.toPx(), to)
         }
         val markers = points.map(bounds::screen)
         markers.forEachIndexed { i, p ->

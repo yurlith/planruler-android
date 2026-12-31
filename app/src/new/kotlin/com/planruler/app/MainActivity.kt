@@ -38,6 +38,7 @@ import com.planruler.project.api.TrashedProject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 import java.util.Locale
 
@@ -94,6 +95,9 @@ private fun PlanRulerRoot(
     // A new drawing starts with a URI and resolves its project ID asynchronously.
     // Retain the original composition key so recreation can restore the open offset form.
     var workspaceKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(projectId ?: importUri) }
+    // The camera may push the app out of memory, so the target file is kept in the saved state.
+    var photoPath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var photographedUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var newPhotoId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var openIsometricInitially by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(preferences.getBoolean("isometric_open", false) && (projectId != null || importUri != null))
@@ -231,12 +235,40 @@ private fun PlanRulerRoot(
                 projectsInitialTab = ProjectsTab.PROJECTS
             }
         }
+        val photographer = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+            val file = photoPath?.let(::File)
+            photoPath = null
+            if (taken && file != null && file.length() > 0) {
+                val uri = android.net.Uri.fromFile(file).toString()
+                photographedUri = uri
+                importUri = uri
+                importMime = "image/jpeg"
+                workspaceKey = uri
+                projectsInitialTab = ProjectsTab.PROJECTS
+            } else {
+                file?.delete()
+            }
+        }
         ProjectsScreen(
             projects = projects,
             trashedProjects = trash,
             settings = settings,
             onSettings = onSettings,
             onImport = { importer.launch(arrayOf("application/pdf", "image/png", "image/jpeg")) },
+            onPhotograph = {
+                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(java.util.Date())
+                val file = context.filesDir.resolve("plan-photos/Plan $stamp.jpg")
+                file.parentFile?.mkdirs()
+                photoPath = file.path
+                val target = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
+                try {
+                    photographer.launch(target)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    // A tablet without a camera app can still open an existing picture.
+                    photoPath = null
+                    importer.launch(arrayOf("image/png", "image/jpeg"))
+                }
+            },
             onNewDrawing = {
                 openIsometricInitially = false
                 val uri = BlankDocument.uri(UUID.randomUUID().toString())
@@ -395,6 +427,7 @@ private fun PlanRulerRoot(
                     }
                 },
                 verifyNewCopy = newPhotoId == key,
+                scaleFromPhoto = photographedUri == key,
                 onOpenCopy = { id ->
                     newPhotoId = id.value
                     projectId = id.value

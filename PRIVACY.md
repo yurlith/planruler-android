@@ -11,6 +11,13 @@ The normalized depth array is not written to project JSON, CRM or backup and is
 released with the opened document. File, payload and pixel limits prevent an
 untrusted image from forcing unbounded memory allocation.
 
+## Photographed plans
+
+**Photograph a plan** opens the phone's own camera app. PlanRuler has no camera
+permission. The photo is written to PlanRuler's private folder and its
+dimensions are read on the device; nothing is uploaded. The camera app may keep
+its own copy, depending on its settings.
+
 ## Local CRM
 
 The optional CRM stores client names, phone numbers, emails, addresses and work-order

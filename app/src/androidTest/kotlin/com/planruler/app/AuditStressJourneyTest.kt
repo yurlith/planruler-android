@@ -109,7 +109,7 @@ class AuditStressJourneyTest {
         )
         open(original)
         compose.onNodeWithTag(Tags.IndicatorScale).performClick()
-        compose.onNodeWithText(if (estimate) "Выровнять фото" else "Straighten photo").performClick()
+        compose.onNodeWithText(if (estimate) "Масштаб по фото" else "Scale from photo").performClick()
         compose.onNodeWithTag("plane-create").assertIsNotEnabled()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("plane-sheet").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("plane-full").performClick()

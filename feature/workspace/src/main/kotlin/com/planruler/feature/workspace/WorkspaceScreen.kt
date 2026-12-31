@@ -91,6 +91,8 @@ fun WorkspaceScreen(
     onProjectResolved: (ProjectId) -> Unit,
     onOpenCopy: (ProjectId) -> Unit,
     verifyNewCopy: Boolean,
+    /** A plan was just photographed: start with the scale. */
+    scaleFromPhoto: Boolean = false,
     onBack: () -> Unit,
     onExport: (ExportFormat, ExportPageSelection, Int, Int) -> Unit,
     onImportRevision: () -> Unit,
@@ -103,8 +105,9 @@ fun WorkspaceScreen(
     onIsometricVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val text = remember(settings.language) { Wt(settings.language) }
+    val scaleWords = remember(settings.language) { PhotoScaleWords(settings.language) }
     val planeWords = remember(settings.language) { PlaneWords(settings.language) }
-    var editingPlane by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var editingPlane by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(scaleFromPhoto) }
     val ui by viewModel.ui.collectAsState()
     val engine by viewModel.engineState.collectAsState()
     val dimens = LocalPlanRulerDimens.current
@@ -958,7 +961,7 @@ fun WorkspaceScreen(
 
     if (editingPlane && page != null && !vectorPage) {
         PhotoPlaneDialog(
-            page, ui.document?.captureEvidence, planeWords, text, viewModel,
+            page, ui.document?.captureEvidence, planeWords, scaleWords, text, viewModel,
             onOpen = { id -> editingPlane = false; onOpenCopy(id) },
             onDismiss = { editingPlane = false; overlay = WorkspaceOverlay.CALIBRATION },
         )

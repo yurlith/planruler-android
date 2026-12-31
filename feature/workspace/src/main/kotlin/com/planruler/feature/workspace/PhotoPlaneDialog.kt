@@ -25,6 +25,8 @@ import com.planruler.document.api.CaptureEvidence
 import com.planruler.document.api.RenderedPage
 import com.planruler.model.DocPoint
 import com.planruler.model.ProjectId
+import com.planruler.planscale.DrawingUnit
+import com.planruler.planscale.PlanScaleSolver
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,6 +44,7 @@ internal fun PhotoPlaneDialog(
     page: RenderedPage,
     evidence: CaptureEvidence?,
     words: PlaneWords,
+    scaleWords: PhotoScaleWords,
     text: Wt,
     viewModel: WorkspaceViewModel,
     onOpen: (ProjectId) -> Unit,
@@ -52,13 +55,33 @@ internal fun PhotoPlaneDialog(
     var xy by rememberSaveable { mutableStateOf(frame(0.0)) }
     var edited by rememberSaveable { mutableStateOf(false) }
     var edges by remember(page) { mutableStateOf<DoubleArray?>(null) }
-    LaunchedEffect(page) {
-        val detected = withContext(Dispatchers.Default) { PhotoSheetEdges.detect(page) }
-        if (detected != null) {
-            val coordinates = detected.flatMap { listOf(it.x, it.y) }.toDoubleArray()
-            edges = coordinates
-            if (!edited) xy = coordinates
+    var reading by remember(page) { mutableStateOf<PhotoReading?>(null) }
+    var searching by remember(page) { mutableStateOf(true) }
+    var search by remember(page) { mutableIntStateOf(0) }
+    var excluded by remember(page) { mutableStateOf(emptySet<Int>()) }
+    var unit by remember(page) { mutableStateOf<DrawingUnit?>(null) }
+    var manual by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(page, search) {
+        searching = true
+        val flat = { list: List<DocPoint> -> list.flatMap { listOf(it.x, it.y) }.toDoubleArray() }
+        val frame = if (search > 0) {
+            List(4) { i -> DocPoint(xy[i * 2], xy[i * 2 + 1]) }
+        } else {
+            withContext(Dispatchers.Default) { PhotoSheetEdges.detect(page) }?.also { detected ->
+                edges = flat(detected)
+                if (!edited) xy = flat(detected)
+            }
         }
+        val result = viewModel.readPhoto(frame)
+        reading = result
+        excluded = emptySet()
+        unit = null
+        // The dimensions show which side is up. A frame the person has set stays as it is.
+        if (result != null && !edited) {
+            if (frame != null) edges = flat(result.corners)
+            xy = flat(result.corners)
+        }
+        searching = false
     }
     var w by rememberSaveable { mutableStateOf("") }
     var h by rememberSaveable { mutableStateOf("") }
@@ -69,11 +92,23 @@ internal fun PhotoPlaneDialog(
     val points = List(4) { i -> DocPoint(xy[i * 2], xy[i * 2 + 1]) }
     val plane = PhotoPlane.from(points)
     val aspect = if (evidence != null) plane?.aspectFromCamera(evidence) else null
+    val sheet = edges?.let { e -> xy.indices.all { kotlin.math.abs(e[it] - xy[it]) < .03 } } == true
+    val scale = remember(reading, xy, sheet, aspect, excluded, unit) {
+        reading?.let { r ->
+            PlanScaleSolver.best(points, sheet, aspect, r.plan, r.width, r.height, excluded, unit)
+        }
+    }
+    val automatic = scale != null && !manual
     val width = w.mmNumber()
     val estimate = if (aspect != null && width != null) width / aspect else null
     val height = if (autoHeight) estimate else h.mmNumber()
     val ratio = ratioText.mmNumber()?.takeIf { it in 1.0..1e6 }
-    val valid = plane != null && width != null && height != null && ratio != null &&
+    // With a printed ratio the copy keeps the paper size, otherwise it is a 1:1 image of the real area.
+    val autoRatio = scale?.ratio?.toDouble() ?: 1.0
+    val valid = if (automatic) {
+        plane != null && !searching && !requireNotNull(scale).unitUncertain &&
+            plane.output(scale.widthMm / autoRatio, scale.heightMm / autoRatio, autoRatio, page.pixelWidth, page.pixelHeight) != null
+    } else plane != null && width != null && height != null && ratio != null &&
         plane.output(width, height, ratio, page.pixelWidth, page.pixelHeight) != null
     val presets = listOf(210 to 297, 297 to 420, 420 to 594, 594 to 841, 841 to 1189)
     fun edge(i: Int, j: Int) = kotlin.math.hypot(
@@ -102,8 +137,17 @@ internal fun PhotoPlaneDialog(
                     PhotoPlanePicker(
                         page, points, plane,
                         { next -> edited = true; xy = next.flatMap { listOf(it.x, it.y) }.toDoubleArray() }, !busy,
+                        if (automatic) requireNotNull(scale).used.map { it.segment } else emptyList(),
                         Modifier.fillMaxWidth().height(preview),
                     )
+                    PhotoScalePanel(
+                        busy = searching, failed = !searching && scale == null, scale = scale.takeIf { automatic },
+                        reading = reading, excluded = excluded, unit = unit, words = scaleWords, enabled = !busy,
+                        onExclude = { excluded = it }, onUnit = { unit = it }, onAgain = { search++ },
+                    )
+                    if (scale != null) TextButton(
+                        { manual = !manual }, Modifier.testTag("photo-scale-manual"), enabled = !busy,
+                    ) { Text(if (manual) scaleWords.automatic else scaleWords.manual) }
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -119,7 +163,7 @@ internal fun PhotoPlaneDialog(
                             { edited = true; xy = frame(0.0); focus.clearFocus() }, Modifier.testTag("plane-full"), enabled = !busy,
                             contentPadding = PaddingValues(horizontal = 10.dp),
                         ) { Text(words.full) }
-                        presets.forEachIndexed { i, (short, long) ->
+                        if (!automatic) presets.forEachIndexed { i, (short, long) ->
                             val label = "A${4 - i}"
                             val x = if (landscape) long else short
                             val y = if (landscape) short else long
@@ -130,7 +174,7 @@ internal fun PhotoPlaneDialog(
                             )
                         }
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (!automatic) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         PlaneInput(w, { w = it }, "${words.width}, ${words.mm}", !busy, Modifier.weight(1f).testTag("plane-width"))
                         TextButton(
                             { val before = w; w = h; h = before }, Modifier.width(46.dp).testTag("plane-swap").semantics { contentDescription = words.swap },
@@ -139,11 +183,11 @@ internal fun PhotoPlaneDialog(
                         val display = if (autoHeight) estimate?.let { "≈ %.2f".format(Locale.getDefault(), it) }.orEmpty() else h
                         PlaneInput(display, { h = it }, "${words.height}, ${words.mm}", !busy, Modifier.weight(1f).testTag("plane-height"), readOnly = autoHeight)
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (!automatic) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         PlaneInput(ratioText, { ratioText = it }, words.scale, !busy, Modifier.width(126.dp).testTag("plane-ratio"), true)
                         Text(words.format, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     }
-                    if (aspect != null || autoHeight) {
+                    if (!automatic && (aspect != null || autoHeight)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilterChip(
                                 selected = autoHeight,
@@ -162,7 +206,7 @@ internal fun PhotoPlaneDialog(
                     val status = when {
                         error -> words.failed
                         plane == null -> words.invalid
-                        aspect == null -> words.needBoth
+                        aspect == null && !automatic -> words.needBoth
                         else -> null
                     }
                     if (status != null) Text(
@@ -175,7 +219,18 @@ internal fun PhotoPlaneDialog(
                             busy = true
                             error = false
                             scope.launch {
-                                val id = viewModel.rectifyPhoto(directory, plane, width, height, ratio, autoHeight, words.copy)
+                                val id = if (automatic) {
+                                    val s = requireNotNull(scale)
+                                    viewModel.rectifyPhoto(
+                                        directory, requireNotNull(plane), s.widthMm / autoRatio, s.heightMm / autoRatio,
+                                        autoRatio, false, words.copy, s,
+                                    )
+                                } else {
+                                    viewModel.rectifyPhoto(
+                                        directory, requireNotNull(plane), requireNotNull(width), requireNotNull(height),
+                                        requireNotNull(ratio), autoHeight, words.copy,
+                                    )
+                                }
                                 busy = false
                                 if (id == null) error = true else onOpen(id)
                             }

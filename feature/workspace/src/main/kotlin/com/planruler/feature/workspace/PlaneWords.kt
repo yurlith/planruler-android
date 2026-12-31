@@ -12,14 +12,14 @@ internal class PlaneWords(private val language: AppLanguage) {
         AppLanguage.ITALIAN -> it
     }
 
-    val title = tr("Выровнять фото", "Foto entzerren", "Wyprostuj zdjęcie", "Straighten photo", "Redresser la photo", "Raddrizza foto")
+    val title = tr("Масштаб по фото", "Massstab aus Foto", "Skala ze zdjęcia", "Scale from photo", "Échelle depuis la photo", "Scala dalla foto")
     val hint = tr(
-        "Для снимка под углом. Укажите четыре угла листа или плоского прямоугольника и его размеры.",
-        "Bei schräger Aufnahme vier Ecken und Masse eines Blatts oder ebenen Rechtecks angeben.",
-        "Dla zdjęcia pod kątem wskaż cztery rogi i wymiary kartki lub płaskiego prostokąta.",
-        "For angled photos, mark the four corners and dimensions of a sheet or flat rectangle.",
-        "Pour une vue oblique, indiquez les quatre coins et les dimensions d’un rectangle plat.",
-        "Per foto inclinate, indica i quattro angoli e le misure di un rettangolo piano.",
+        "Приложение прочитает размеры с плана, выровняет снимок и вычислит масштаб.",
+        "Die App liest die Masse vom Plan, entzerrt das Foto und berechnet den Massstab.",
+        "Aplikacja odczyta wymiary z planu, wyprostuje zdjęcie i obliczy skalę.",
+        "The app reads the dimensions on the plan, straightens the photo and works out the scale.",
+        "L’application lit les cotes du plan, redresse la photo et calcule l’échelle.",
+        "L’app legge le quote della planimetria, raddrizza la foto e calcola la scala.",
     )
     val drag = tr(
         "Совместите метки с углами. В копию попадёт только область внутри рамки.",
