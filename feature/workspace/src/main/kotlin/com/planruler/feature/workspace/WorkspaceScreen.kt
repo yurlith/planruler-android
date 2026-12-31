@@ -387,7 +387,6 @@ fun WorkspaceScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             AnimatedVisibility(!focusMode) {
@@ -832,6 +831,22 @@ fun WorkspaceScreen(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // Stacked above the bars, not in the Scaffold's slot: there a message
+                // covers their buttons and swallows taps for as long as it is shown.
+                SnackbarHost(snackbar)
+                coach?.let { key ->
+                    CoachTip(
+                        text = if (key == COACH_ZOOM) text.coachZoom else text.coachCalibration,
+                        onUnderstood = { coach = null },
+                        onNeverShow = {
+                            coach = null
+                            onSettings(settings.copy(coachSeen = settings.coachSeen + key))
+                        },
+                        understoodLabel = text.ok,
+                        neverLabel = text.neverShow,
+                        modifier = Modifier.padding(horizontal = Space.x4, vertical = Space.x2),
+                    )
+                }
                 if (tool == WorkspaceTool.NAVIGATE && !focusMode) {
                     Surface(
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
@@ -937,21 +952,6 @@ fun WorkspaceScreen(
                     { focusMode = false },
                     Modifier.align(Alignment.TopEnd).padding(Space.x2),
                 ) { Text(text.close) }
-            }
-            coach?.let { key ->
-                CoachTip(
-                    text = if (key == COACH_ZOOM) text.coachZoom else text.coachCalibration,
-                    onUnderstood = { coach = null },
-                    onNeverShow = {
-                        coach = null
-                        onSettings(settings.copy(coachSeen = settings.coachSeen + key))
-                    },
-                    understoodLabel = text.ok,
-                    neverLabel = text.neverShow,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(start = Space.x4, end = Space.x4, bottom = 84.dp),
-                )
             }
         }
     }

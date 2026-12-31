@@ -148,6 +148,43 @@ class PlanScaleScreenshotTest {
         assertEquals(5.0, lastMeters(), 0.005)
     }
 
+    /** A message may cover the plan, never the buttons under it: real taps must reach them. */
+    @Test
+    fun messageLeavesTheTemplateButtonFree() {
+        open(a1, a1.point(7.5, 4.0), zoom = 2.0)
+        applyRatio50()
+        tapText("Пропустить проверку")
+        assertClear("Калибровка сохранена", "Без шаблона", "message-01-template-bar")
+        tapText("Без шаблона")
+        assertTrue(exists(hasText("Шаблоны работ")))
+    }
+
+    @Test
+    fun messageLeavesTheSelectionButtonsFree() {
+        open(a1, a1.point(7.5, 4.0), zoom = 2.0)
+        applyRatio50()
+        tapText("Пропустить проверку")
+        measure(a1.point(5.0, 4.0), a1.point(10.0, 4.0), "message-02-measured")
+        compose.onNode(hasTestTag(PlanRulerTestTags.tool("SELECT"))).performClick()
+        settle()
+        canvas().performTouchInput { click(screen(a1.point(6.0, 4.0))) }
+        waitForText("Свойства")
+        // Calibrating again keeps the selection and shows the message over it.
+        applyRatio50()
+        tapText("Пропустить проверку")
+        assertClear("Калибровка сохранена", "Свойства", "message-03-selection-bar")
+        tapText("Свойства")
+        assertTrue(exists(hasText("Название") and hasSetTextAction()))
+    }
+
+    private fun assertClear(message: String, button: String, name: String) {
+        waitForText(message)
+        shot(name)
+        val above = compose.onNode(hasText(message)).fetchSemanticsNode().boundsInRoot
+        val below = compose.onNode(hasText(button)).fetchSemanticsNode().boundsInRoot
+        assertTrue("\"$message\" $above covers \"$button\" $below", above.bottom <= below.top)
+    }
+
     private val app get() = ApplicationProvider.getApplicationContext<PlanRulerApp>()
     private val projectId = ProjectId("scale-plan")
 
