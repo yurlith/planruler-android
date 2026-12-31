@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.planruler.designsystem.localization.localizedUi
+import com.planruler.designsystem.localization.measured
 import com.planruler.model.AppLanguage
 import com.planruler.model.IsoOffsetRequest
 import com.planruler.model.ElbowCatalog
@@ -169,12 +170,12 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("45", "90").forEach { value ->
                     FilterChip(angle == value, { focus.clearFocus(); angle = value },
-                        label = { Text("$value°", fontWeight = FontWeight.SemiBold) },
+                        label = { Text(measured("$value°"), fontWeight = FontWeight.SemiBold) },
                         modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.offsetAngle(value)))
                 }
                 val other = angle != "45" && angle != "90"
                 FilterChip(other, { open(OffsetPanel.ANGLE) },
-                    label = { Text(if (other) "$angle° ▾" else text.customAngle + " ▾",
+                    label = { Text(if (other) measured("$angle° ▾") else text.customAngle + " ▾",
                         style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.weight(1.65f).testTag("pipe_offset_other_angle"))
             }
@@ -250,7 +251,7 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                                 row.forEach { value ->
                                     val label = angleText(value)
                                     FilterChip(angle == label, { angle = label; panel = null },
-                                        label = { Text("$label°") }, modifier = Modifier.weight(1f).testTag("pipe_offset_preset_$label"))
+                                        label = { Text(measured("$label°")) }, modifier = Modifier.weight(1f).testTag("pipe_offset_preset_$label"))
                                 }
                             }
                         }
@@ -473,7 +474,7 @@ private fun OffsetResultCard(
             outcome.nearestStockAngle?.let { stock ->
                 if (abs(stock - result.angleDeg) > 0.05) {
                     TextButton(onClick = { onUseStockAngle(stock) }) {
-                        Text(text.useStockAngle(angleText(stock)))
+                        Text(text.useStockAngle(measured(angleText(stock))))
                     }
                 }
             }

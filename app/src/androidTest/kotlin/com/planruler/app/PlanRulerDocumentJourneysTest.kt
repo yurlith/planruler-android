@@ -115,7 +115,7 @@ class PlanRulerDocumentJourneysTest {
                 true
             }.getOrDefault(false)
         }
-        compose.onNodeWithText("Отопление — подача DN20").performClick()
+        compose.onNodeWithText("Heating — supply DN20").performClick()
         canvasTap(0.20f, 0.42f)
         canvasTap(0.45f, 0.42f)
         compose.onNodeWithTag(PlanRulerTestTags.ConfirmDraft).performClick()
