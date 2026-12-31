@@ -2,6 +2,7 @@ package com.planruler.feature.pipecalculator
 
 import com.planruler.model.IsoOffsetRequest
 import com.planruler.model.ElbowCatalog
+import com.planruler.model.PressSpacing
 import com.planruler.model.SwissPipeLibrary
 import com.planruler.pipecalculator.CalculationException
 import com.planruler.pipecalculator.ELBOW_45_3D_CATALOG
@@ -60,7 +61,7 @@ internal data class OffsetForm(
         } else 0.0
         if (result.offsetMm < 1.0 || result.angleDeg !in 1.0..90.0) return null
         // A drawing with cuts needs at least 1 mm of straight pipe on each of its three legs.
-        if (fittings != null && (result.cutLengthMm < 1.0 || result.takeoutMm + result.jointGapMm > 499_999.0)) return null
+        if (fittings != null && (result.cutLengthMm < 1.0 || solved.belowMinimum || result.takeoutMm + result.jointGapMm > 499_999.0)) return null
         return IsoOffsetRequest(
             heightMm = height,
             rollMm = roll,
@@ -122,6 +123,8 @@ internal data class OffsetForm(
         return OffsetOutcome.Ready(
             result = result,
             radiusMm = radius,
+            minimumCutMm = if (fittings == OffsetFittings.CATALOGUE || fittings == OffsetFittings.CUSTOM)
+                PressSpacing.minimumMm(pipe) else null,
             nearestStockAngle = nearestStandardOffsetAngle(angleDeg).takeIf { mode == OffsetMode.BY_ADVANCE },
         )
     }
@@ -142,7 +145,13 @@ internal sealed interface OffsetOutcome {
         val radiusMm: Double?,
         /** For an offset fitted to the room along the run: the stock angle closest to the exact one. */
         val nearestStockAngle: Double?,
-    ) : OffsetOutcome
+        /** Shortest piece the press tool can join at both ends, when the pipe system publishes one. */
+        val minimumCutMm: Double? = null,
+    ) : OffsetOutcome {
+        val belowMinimum: Boolean get() = minimumCutMm != null && result.cutLengthMm + 1e-8 < minimumCutMm
+        /** A cut may be shown only when the piece exists and can actually be pressed. */
+        val hasUsableCut: Boolean get() = result.hasDisplayableCut && !belowMinimum
+    }
 
     data class Invalid(val field: OffsetField) : OffsetOutcome
 }

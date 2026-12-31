@@ -25,6 +25,25 @@ class OffsetCalculatorFormTest {
         assertNull(form.copy(pipeKey = null).drawingRequest())
     }
 
+    /** Optipress d22 at 90°, Z 26: the piece is H − 52 and the press tool needs 46 mm between joints. */
+    @Test fun pressPieceShorterThanTheToolAllowsIsNotOfferedAsACut() {
+        val pipe = SwissPipeLibrary.sizes("optipress", "Aquaplus 1.4401/1.4404").single { it.size.outsideMm == 22.0 }
+        val form = OffsetForm(offset = "98", angle = "90", fittings = OffsetFittings.CATALOGUE, pipeKey = pipe.key, gap = "0")
+        val limit = ready(form)
+        assertEquals(46.0, limit.result.cutLengthMm, 1e-9)
+        assertEquals(46.0, limit.minimumCutMm!!, 0.0)
+        assertTrue(limit.hasUsableCut)
+        assertEquals(98.0, form.drawingRequest()!!.heightMm, 0.0)
+        val short = form.copy(offset = "80")
+        assertEquals(28.0, ready(short).result.cutLengthMm, 1e-9)
+        assertTrue(ready(short).belowMinimum)
+        assertFalse(ready(short).hasUsableCut)
+        assertNull(short.drawingRequest())
+        val manual = short.copy(fittings = OffsetFittings.CUSTOM, takeout = "26", takeoutAngleDeg = 90.0)
+        assertFalse(ready(manual).hasUsableCut)
+        assertNull(ready(OffsetForm()).minimumCutMm)
+    }
+
     private fun ready(form: OffsetForm): OffsetOutcome.Ready {
         val outcome = form.calculate()
         assertTrue("expected a result, got $outcome", outcome is OffsetOutcome.Ready)
