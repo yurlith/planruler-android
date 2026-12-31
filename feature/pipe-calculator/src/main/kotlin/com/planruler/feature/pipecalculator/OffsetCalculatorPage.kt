@@ -125,7 +125,7 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
 
     val diagram: @Composable (Modifier) -> Unit = { area ->
         if (result != null) {
-            val piece = result.cutLengthMm.takeIf { !geometryOnly && result.hasDisplayableCut }
+            val piece = result.cutLengthMm.takeIf { !geometryOnly && (outcome as? OffsetOutcome.Ready)?.hasUsableCut == true }
             val cut = piece?.let { "${mm(it)} ${text.unit}" }
             OutlinedCard(area.testTag(PipeCalculatorTags.OffsetSketch),
                 colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -339,7 +339,7 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                                 panel = null
                             })
                             OffsetSketch(outcome.result, pipe?.size?.outsideMm, text, Modifier.fillMaxWidth().height(224.dp),
-                                showCut = !geometryOnly && outcome.result.hasDisplayableCut, rolling = mode == OffsetMode.ROLLING)
+                                showCut = !geometryOnly && outcome.hasUsableCut, rolling = mode == OffsetMode.ROLLING)
                             Text(text.formula, style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -371,6 +371,8 @@ private fun QuickOffsetResult(
     val error = when {
         outcome is OffsetOutcome.Invalid -> text.invalid(outcome.field)
         !geometryOnly && result != null && !result.hasDisplayableCut -> text.tooSmall(mm(result.minimumOffsetMm))
+        !geometryOnly && outcome is OffsetOutcome.Ready && outcome.belowMinimum ->
+            text.belowPressMinimum(mm(outcome.result.cutLengthMm), mm(requireNotNull(outcome.minimumCutMm)))
         else -> null
     }
     Surface(
@@ -431,13 +433,13 @@ private fun OffsetResultCard(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.elevatedCardColors(
-            containerColor = if (geometryOnly || result.hasDisplayableCut) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+            containerColor = if (geometryOnly || outcome.hasUsableCut) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
         ),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (geometryOnly) {
                 Text(text.geometryOnly, style = MaterialTheme.typography.titleMedium)
-            } else if (result.hasDisplayableCut) {
+            } else if (outcome.hasUsableCut) {
                 Text(text.cutPiece, style = MaterialTheme.typography.labelLarge)
                 Text(
                     "${mm(result.cutLengthMm)} ${text.unit}",
@@ -446,7 +448,8 @@ private fun OffsetResultCard(
                 )
             } else {
                 Text(
-                    text.tooSmall(mm(result.minimumOffsetMm)),
+                    if (result.hasDisplayableCut) text.belowPressMinimum(mm(result.cutLengthMm), mm(requireNotNull(outcome.minimumCutMm)))
+                    else text.tooSmall(mm(result.minimumOffsetMm)),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onErrorContainer,
@@ -735,6 +738,15 @@ private class OffsetText(private val language: AppLanguage) {
         "Этаж слишком мал для этих отводов — минимум %s мм. Возьмите угол поменьше или отводы меньшего размера.",
         "The offset is too small for these elbows — at least %s mm. Use a smaller angle or smaller elbows.",
     ).format(minimum)
+
+    fun belowPressMinimum(cut: String, minimum: String) = when (language) {
+        AppLanguage.RUSSIAN -> "Отрезок $cut мм слишком короткий для пресс-инструмента: между двумя соединениями нужно не меньше $minimum мм."
+        AppLanguage.ENGLISH -> "A $cut mm piece is too short for the press tool: at least $minimum mm is needed between two joints."
+        AppLanguage.GERMAN -> "Das Rohrstück von $cut mm ist zu kurz zum Verpressen: Zwischen zwei Verbindungen sind mindestens $minimum mm nötig."
+        AppLanguage.POLISH -> "Odcinek $cut mm jest za krótki dla zaciskarki: między dwoma złączami potrzeba co najmniej $minimum mm."
+        AppLanguage.FRENCH -> "Un tube de $cut mm est trop court pour la pince : il faut au moins $minimum mm entre deux raccords."
+        AppLanguage.ITALIAN -> "Un tubo di $cut mm è troppo corto per la pressatrice: servono almeno $minimum mm tra due raccordi."
+    }
 
     fun useStockAngle(angle: String) = t("Взять стандартные отводы %s°", "Use stock %s° elbows").format(angle)
 

@@ -39,6 +39,14 @@ class IsometricOffsetDraftTest {
         assertEquals("400", large.tail)
     }
 
+    @Test fun pieceBetweenTwoPressElbowsRespectsThePublishedMinimum() {
+        val press = IsometricOffsetDraft(height = "98", angle = 90.0, takeout = "26")
+        assertEquals(46.0, press.calculate(true, 46.0).plan!!.cuts[1], 1e-9)
+        assertEquals(OffsetIssue.BELOW_MINIMUM, press.copy(height = "80").calculate(true, 46.0).issue)
+        assertEquals(28.0, press.copy(height = "80").calculate(true).plan!!.cuts[1], 1e-9)
+        assertNotNull(press.copy(height = "80").calculate(false, 46.0).plan)
+    }
+
     private val welded = IsometricOffsetDraft(radius = "76", gap = "2")
 
     @Test fun `45 degree offset distinguishes centre lengths from three cuts`() {
