@@ -14,7 +14,7 @@ DOCS = ROOT / 'docs/catalog'
 OUTPUT = ROOT / 'core/model/src/main/kotlin/com/planruler/model/ImportedElbows.kt'
 
 
-def geberit(html):
+def geberit(html, dimension='Z'):
     chunks = []
     for m in re.finditer(r'self\.__next_f\.push\((.*?)\)</script>', html):
         chunks.extend(x for x in json.loads(m[1]) if isinstance(x, str))
@@ -32,7 +32,13 @@ def geberit(html):
             return number(a['values'][0]['value'])
 
         # L and Z are different. Only the published Z is a centre-to-pipe-end deduction.
-        yield article['id'], read('d, ø', 'mm'), read('arc', '°'), round(10 * read('Z', 'cm'), 5)
+        # Butt-welded PE bends have no socket: their leg X runs from the axis intersection to
+        # the welded face. Silent-db20 has a long leg X and a short leg X1: both are kept, because
+        # the deduction depends on which leg faces the pipe.
+        legs = dimension.split('/')
+        if legs[0] == 'X' and {key for key in attrs if key.startswith('X')} != set(legs):
+            raise ValueError(f"Unexpected legs for {article['id']}")
+        yield (article['id'], read('d, ø', 'mm'), read('arc', '°'), *(round(10 * read(leg, 'cm'), 5) for leg in legs))
 
 
 def nussbaum(html):
@@ -57,11 +63,17 @@ def parse(source, offline):
             file.write_bytes(response.read())
     data = file.read_bytes()
     rows = []
-    extractor = geberit if url.startswith('https://catalog.geberit.ch/') else nussbaum
-    for article, outside, angle, z in extractor(data.decode('utf-8')):
+    html = data.decode('utf-8')
+    table = geberit(html, source.get('dimension', 'Z')) if url.startswith('https://catalog.geberit.ch/') else nussbaum(html)
+    for article, outside, angle, z, *other in table:
         if not (0 < angle <= 90 and 0 < z < 1000 and 0 < outside <= 500):
             raise ValueError((url, article, outside, angle, z))
-        rows.append(dict(article=article, outsideMm=outside, angleDeg=angle, zMm=z))
+        row = dict(article=article, outsideMm=outside, angleDeg=angle, zMm=z)
+        if other and other[0] != z:
+            if not 0 < other[0] < z:
+                raise ValueError((url, article, 'short leg', other[0], z))
+            row['shortZMm'] = other[0]
+        rows.append(row)
     if not rows:
         raise ValueError(f"No rows in {url}")
     return dict(**source, sha256=hashlib.sha256(data).hexdigest(), rows=rows)
@@ -93,7 +105,8 @@ def main():
                 raise ValueError(f"Ambiguous fitting {key}")
             keys.add(key)
             args_text = ', '.join(json.dumps(v, ensure_ascii=False) for v in (*key, row['zMm'], row['article']))
-            lines.append(f'    ElbowDimension({args_text}, source{i}),')
+            short = f", shortZMm = {row['shortZMm']}" if 'shortZMm' in row else ''
+            lines.append(f'    ElbowDimension({args_text}, source{i}{short}),')
     lines.append(')')
     OUTPUT.write_text('\n'.join(lines) + '\n', encoding='utf8', newline='\n')
     if not args.from_evidence:

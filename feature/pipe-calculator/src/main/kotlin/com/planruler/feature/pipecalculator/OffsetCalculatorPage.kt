@@ -2,6 +2,8 @@ package com.planruler.feature.pipecalculator
 
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,8 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import com.planruler.designsystem.component.OffsetPipeProfile
 import com.planruler.designsystem.component.drawPipeMouth
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,6 +41,7 @@ import com.planruler.designsystem.localization.localizedUi
 import com.planruler.model.AppLanguage
 import com.planruler.model.IsoOffsetRequest
 import com.planruler.model.ElbowCatalog
+import com.planruler.model.FittingCatalog
 import com.planruler.model.PipeCatalogSize
 import com.planruler.model.SwissPipeLibrary
 import com.planruler.designsystem.component.OffsetPipeBar
@@ -51,7 +54,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-private enum class OffsetPanel { MODE, ANGLE, ELBOWS, DETAILS }
+private enum class OffsetPanel { MODE, ANGLE, ELBOWS, DETAILS, TABLE }
 
 /** Start with a visible, fully specified DN 50 welded example. Never guess an unknown fitting. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,11 +76,14 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
     var pipeKey by rememberSaveable {
         mutableStateOf(SwissPipeLibrary.catalog.singleOrNull { it.familyId == "steel" && it.dn == dn }?.key)
     }
+    var leg by rememberSaveable { mutableStateOf<ElbowLeg?>(null) }
     val pipe = SwissPipeLibrary.entry(pipeKey)
     val sizes = PipeSizeCopy(language)
-    val form = OffsetForm(mode, offset, second, advance, angle, fittings, dn, takeout, gap, takeoutAngleDeg, pipeKey)
+    val rightAngle = rightAngleFor(pipe)
+    val form = OffsetForm(mode, offset, second, advance, angle, fittings, dn, takeout, gap, takeoutAngleDeg, pipeKey, leg)
     fun changePipe(next: PipeCatalogSize) {
         val sameSeries = next.familyId == pipe?.familyId && next.variant == pipe.variant
+        if (angle == rightAngleFor(pipe)) angle = rightAngleFor(next)
         pipeKey = next.key
         takeout = ""
         takeoutAngleDeg = null
@@ -106,16 +112,20 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
     val result = (outcome as? OffsetOutcome.Ready)?.result
     val manualTakeout = result?.let { form.manualTakeoutAt(it.angleDeg) }.orEmpty()
     val catalogueElbow = result?.let { ElbowCatalog.find(pipe, it.angleDeg) }
+    val twoLegged = result?.let { ElbowCatalog.findTwoLegged(pipe, it.angleDeg) }
     val fittingLabel = when (fittings) {
         null -> text.chooseElbows
         OffsetFittings.WELDED_3D -> {
             val radius = (outcome as? OffsetOutcome.Ready)?.radiusMm?.let { "R" + sizes.number(it) }.orEmpty()
             "3D $radius · ${sizes.jointGap} ${gap.ifBlank { "?" }} ${text.unit}"
         }
-        OffsetFittings.CATALOGUE -> catalogueElbow?.let { sizes.fitting(it) } ?: sizes.manual
+        OffsetFittings.CATALOGUE -> catalogueElbow?.let { sizes.fitting(it) }
+            ?: twoLegged?.let { elbow -> if (leg == null) sizes.forCut
+                else sizes.fitting(if (leg == ElbowLeg.SHORT) elbow.copy(zMm = requireNotNull(elbow.shortZMm)) else elbow) }
+            ?: sizes.manual
         OffsetFittings.CUSTOM -> if (result != null && invalid == OffsetField.TAKEOUT) {
-            "A (Z) · ${degrees(result.angleDeg)}° = ?"
-        } else "A = ${manualTakeout.ifEmpty { "—" }} ${text.unit}"
+            "Z · ${degrees(result.angleDeg)}° = ?"
+        } else "Z = ${manualTakeout.ifEmpty { "—" }} ${text.unit}"
     }
 
     fun open(next: OffsetPanel) {
@@ -126,12 +136,8 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
     val diagram: @Composable (Modifier) -> Unit = { area ->
         if (result != null) {
             val piece = result.cutLengthMm.takeIf { !geometryOnly && (outcome as? OffsetOutcome.Ready)?.hasUsableCut == true }
-            val cut = piece?.let { "${mm(it)} ${text.unit}" }
-            OutlinedCard(area.testTag(PipeCalculatorTags.OffsetSketch),
-                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                OffsetPipeProfile(Modifier.fillMaxSize().padding(4.dp), result.angleDeg, pipe?.size?.outsideMm,
-                    piece?.div(result.travelMm), cut, if (cut != null) "${text.cutPiece} $cut" else sizes.forCut)
-            }
+            OffsetSketch(result, pipe?.size?.outsideMm, text, area.testTag(PipeCalculatorTags.OffsetSketch),
+                showCut = piece != null, rolling = mode == OffsetMode.ROLLING)
         } else {
             Box(area, contentAlignment = Alignment.Center) {
                 Text(text.modeHint(mode), style = MaterialTheme.typography.bodySmall,
@@ -140,6 +146,16 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
         }
     }
     val settings: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PipeBrand.entries.forEach { brand ->
+                val active = PipeBrand.of(pipe) == brand
+                FilterChip(active, { focus.clearFocus(); if (!active) changePipe(brand.closestTo(pipe)) },
+                    label = { Text(text.brand(brand), Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.weight(if (brand == PipeBrand.STEEL) 1.35f else 1f).testTag("quick-brand-${brand.name}"))
+            }
+        }
         OffsetPipeBar(language, pipe, "quick-pipe", onSelect = ::changePipe)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -167,12 +183,12 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
         }
         if (mode != OffsetMode.BY_ADVANCE) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("45", "90").forEach { value ->
+                listOf("45", rightAngle).forEach { value ->
                     FilterChip(angle == value, { focus.clearFocus(); angle = value },
                         label = { Text("$value°", fontWeight = FontWeight.SemiBold) },
                         modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.offsetAngle(value)))
                 }
-                val other = angle != "45" && angle != "90"
+                val other = angle != "45" && angle != rightAngle
                 FilterChip(other, { open(OffsetPanel.ANGLE) },
                     label = { Text(if (other) "$angle° ▾" else text.customAngle + " ▾",
                         style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -180,11 +196,14 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
             }
         }
     }
-    val summary: @Composable () -> Unit = {
-        QuickOffsetResult(outcome, mode, text, geometryOnly,
+    val summary: @Composable (Boolean) -> Unit = { showFacts ->
+        QuickOffsetResult(outcome, mode, text, geometryOnly, showFacts,
+            onTable = { open(OffsetPanel.TABLE) },
             onDetails = { open(OffsetPanel.DETAILS) },
             onSpecify = {
-                if (invalid != OffsetField.GAP && catalogueElbow == null &&
+                if (invalid != OffsetField.GAP && twoLegged != null) {
+                    fittings = OffsetFittings.CATALOGUE
+                } else if (invalid != OffsetField.GAP && catalogueElbow == null &&
                     pipe?.familyId != "steel" && fittings != OffsetFittings.CUSTOM) {
                     fittings = OffsetFittings.CUSTOM
                     gap = "0"
@@ -199,6 +218,7 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
         val wide = maxWidth >= 480.dp && maxWidth > maxHeight
         val showSettings = maxHeight >= 300.dp
         val showDiagram = maxHeight >= 260.dp
+        val showFacts = maxHeight >= if (wide) 330.dp else 430.dp
         if (wide) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 diagram(Modifier.weight(1f).fillMaxHeight().padding(vertical = 4.dp))
@@ -207,7 +227,7 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                         measures()
                         settings()
                     }
-                    summary()
+                    summary(showFacts)
                 }
             }
         } else {
@@ -219,7 +239,7 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                     measures()
                     if (!showSettings) settings()
                 }
-                summary()
+                summary(showFacts)
             }
         }
     }
@@ -245,7 +265,8 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                     }
                     OffsetPanel.ANGLE -> {
                         Text(text.elbowAngle, style = MaterialTheme.typography.titleLarge)
-                        STANDARD_OFFSET_ANGLES.chunked(3).forEach { row ->
+                        // Every stock angle, and those this very pipe is sold with, such as 88.5° in drainage.
+                        (STANDARD_OFFSET_ANGLES + ElbowCatalog.available(pipe).map { it.angleDeg }).distinct().sorted().chunked(3).forEach { row ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 row.forEach { value ->
                                     val label = angleText(value)
@@ -263,7 +284,7 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                         val kinds = buildList {
                             add(null)
                             if (pipe == null || pipe.familyId == "steel") add(OffsetFittings.WELDED_3D)
-                            if (catalogueElbow != null) add(OffsetFittings.CATALOGUE)
+                            if (catalogueElbow != null || twoLegged != null) add(OffsetFittings.CATALOGUE)
                             add(OffsetFittings.CUSTOM)
                         }
                         kinds.forEach { kind ->
@@ -295,8 +316,20 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                                 }
                             }
                         } else if (fittings == OffsetFittings.CATALOGUE) {
-                            if (catalogueElbow == null) Text(sizes.missing, style = MaterialTheme.typography.bodyMedium)
-                            else {
+                            if (twoLegged != null) {
+                                Text(text.whichLeg + " · " + twoLegged.article, style = MaterialTheme.typography.bodyMedium)
+                                ElbowLeg.entries.forEach { side ->
+                                    val z = if (side == ElbowLeg.SHORT) requireNotNull(twoLegged.shortZMm) else twoLegged.zMm
+                                    FilterChip(leg == side, { leg = side },
+                                        label = { Text("${text.leg(side)} · Z ${sizes.number(z)} ${sizes.mm}") },
+                                        modifier = Modifier.fillMaxWidth().testTag("quick-leg-${side.name}"))
+                                }
+                            } else if (catalogueElbow == null) Text(sizes.missing, style = MaterialTheme.typography.bodyMedium)
+                            else if (FittingCatalog.forElbow(catalogueElbow) == null) {
+                                // Drainage bends are not in the supply fitting reference; the article is enough to order.
+                                Text(sizes.fitting(catalogueElbow), Modifier.testTag("quick-fitting-article"),
+                                    style = MaterialTheme.typography.titleMedium)
+                            } else {
                                 OutlinedButton({ focus.clearFocus(); readingFitting = true },
                                     Modifier.fillMaxWidth().testTag("quick-fitting-details"), shape = MaterialTheme.shapes.medium) {
                                     Text(sizes.fitting(catalogueElbow) + "   ›")
@@ -313,9 +346,23 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                             OffsetNumberField(gap, { gap = it }, text.gap, invalid == OffsetField.GAP,
                                 PipeCalculatorTags.OffsetGap, Modifier.fillMaxWidth())
                             if (invalid != null && !(fittings == OffsetFittings.CATALOGUE && invalid == OffsetField.TAKEOUT)) {
-                                val limit = if (invalid == OffsetField.TAKEOUT) " A (Z) > 0 ${text.unit}" else ""
+                                val limit = if (invalid == OffsetField.TAKEOUT) " Z > 0 ${text.unit}" else ""
                                 Text(text.invalid(invalid) + limit, color = MaterialTheme.colorScheme.error)
                             }
+                        }
+                    }
+                    OffsetPanel.TABLE -> {
+                        Text("${text.table} · ${angle}°", style = MaterialTheme.typography.titleLarge)
+                        Text(listOfNotNull(pipe?.let { sizes.series(it) + " " + sizes.dimension(it) },
+                            fittingLabel.takeIf { fittings != null }).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                        val ready = outcome as? OffsetOutcome.Ready
+                        if (!geometryOnly && ready != null) Text(ready.smallestOffsetMm?.let { text.smallest(mm(it)) } ?: text.noMinimum,
+                            Modifier.testTag("offset-smallest"),
+                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        OffsetTable(remember(form) { (if (geometryOnly) form.copy(fittings = null) else form).table() }, text,
+                            showCut = !geometryOnly, selected = offset.takeIf { mode == OffsetMode.PLAIN }) { value ->
+                            // In two planes the row gives the true offset T, so it cannot be typed back into H.
+                            if (mode == OffsetMode.PLAIN) { offset = value.toString(); panel = null }
                         }
                     }
                     OffsetPanel.DETAILS -> {
@@ -363,6 +410,8 @@ private fun QuickOffsetResult(
     mode: OffsetMode,
     text: OffsetText,
     geometryOnly: Boolean,
+    showFacts: Boolean,
+    onTable: () -> Unit,
     onDetails: () -> Unit,
     onSpecify: () -> Unit,
     action: String,
@@ -370,9 +419,11 @@ private fun QuickOffsetResult(
     val result = (outcome as? OffsetOutcome.Ready)?.result
     val error = when {
         outcome is OffsetOutcome.Invalid -> text.invalid(outcome.field)
-        !geometryOnly && result != null && !result.hasDisplayableCut -> text.tooSmall(mm(result.minimumOffsetMm))
+        !geometryOnly && result != null && !result.hasDisplayableCut ->
+            text.tooSmall((outcome as OffsetOutcome.Ready).smallestOffsetMm?.let(::mm))
         !geometryOnly && outcome is OffsetOutcome.Ready && outcome.belowMinimum ->
-            text.belowPressMinimum(mm(outcome.result.cutLengthMm), mm(requireNotNull(outcome.minimumCutMm)))
+            text.belowPressMinimum(mm(outcome.result.cutLengthMm), mm(requireNotNull(outcome.minimumCutMm))) +
+                " " + text.smallest(mm(requireNotNull(outcome.smallestOffsetMm)))
         else -> null
     }
     Surface(
@@ -395,7 +446,23 @@ private fun QuickOffsetResult(
                         Text("${mm(result.cutLengthMm)} ${text.unit}", modifier = Modifier.testTag(PipeCalculatorTags.OffsetCutLength),
                             style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     }
-                    TextButton(onDetails, modifier = Modifier.testTag(PipeCalculatorTags.OffsetDetails)) { Text(text.details + " ›") }
+                    if (mode != OffsetMode.BY_ADVANCE) TextButton(onTable, Modifier.testTag("quick-offset-table"),
+                        contentPadding = PaddingValues(horizontal = 6.dp)) { Text(text.table) }
+                    TextButton(onDetails, Modifier.testTag(PipeCalculatorTags.OffsetDetails),
+                        contentPadding = PaddingValues(horizontal = 6.dp)) { Text(text.details + " ›") }
+                }
+                if (showFacts) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOfNotNull(
+                        Triple("L", text.shortTravel, result.travelMm),
+                        Triple("X", text.shortAdvance, result.advanceMm),
+                        if (geometryOnly) null else Triple("Z", text.shortTakeout, result.takeoutMm),
+                    ).forEach { (key, label, value) ->
+                        Column(Modifier.weight(1f)) {
+                            Text("$label $key", style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${mm(value)} ${text.unit}", Modifier.testTag("quick-fact-$key"),
+                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
                 val extra = when (mode) {
                     OffsetMode.PLAIN -> ""
@@ -449,7 +516,7 @@ private fun OffsetResultCard(
             } else {
                 Text(
                     if (result.hasDisplayableCut) text.belowPressMinimum(mm(result.cutLengthMm), mm(requireNotNull(outcome.minimumCutMm)))
-                    else text.tooSmall(mm(result.minimumOffsetMm)),
+                    else text.tooSmall(outcome.smallestOffsetMm?.let(::mm)),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onErrorContainer,
@@ -471,7 +538,8 @@ private fun OffsetResultCard(
                     "${mm(result.takeoutMm)} ${text.unit}" + (outcome.radiusMm?.let { " (R ${mm(it)})" } ?: ""),
                 )
                 OffsetMetric(text.gapEach, "${mm(result.jointGapMm)} ${text.unit}")
-                OffsetMetric(text.minimum, "${mm(result.minimumOffsetMm)} ${text.unit}")
+                outcome.smallestOffsetMm?.let { OffsetMetric(text.minimum, "${mm(it)} ${text.unit}") }
+                    ?: Text(text.noMinimum, style = MaterialTheme.typography.bodySmall)
             }
             outcome.nearestStockAngle?.let { stock ->
                 if (abs(stock - result.angleDeg) > 0.05) {
@@ -480,6 +548,29 @@ private fun OffsetResultCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun OffsetTable(rows: List<OffsetTableRow>, text: OffsetText, showCut: Boolean, selected: String?, onPick: (Int) -> Unit) {
+    @Composable fun line(cells: List<String>, bold: Boolean, modifier: Modifier) {
+        Row(modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            cells.forEachIndexed { index, cell ->
+                Text(cell, Modifier.weight(1f), textAlign = if (index == 0) TextAlign.Start else TextAlign.End,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (bold || index == 0 || (showCut && index == cells.lastIndex)) FontWeight.Bold else null)
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().testTag("offset-table")) {
+        line(listOfNotNull(if (selected == null) "T" else "H", "L", "X", text.shortCut.takeIf { showCut }), true, Modifier)
+        rows.forEach { row ->
+            HorizontalDivider()
+            line(listOfNotNull(row.offsetMm.toString(), mm(row.travelMm), mm(row.advanceMm),
+                (row.cutMm?.let(::mm) ?: "—").takeIf { showCut }), false,
+                Modifier.background(if (selected == row.offsetMm.toString()) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .clickable(enabled = selected != null) { onPick(row.offsetMm) }.testTag("offset-table-${row.offsetMm}"))
         }
     }
 }
@@ -529,9 +620,10 @@ private fun OffsetSketch(result: PipeOffsetResult, pipeOutsideDiameterMm: Double
                     travel = "L = ${mm(result.travelMm)}",
                     advance = "X = ${mm(result.advanceMm)}",
                     angle = "${degrees(result.angleDeg)}°",
+                    takeout = "Z = ${mm(result.takeoutMm)}".takeIf { result.takeoutMm > 0.0 },
                 ),
             )
-            drawOffsetDiagram(diagram, paint, pipeColor, cutColor, dimensionColor, labelBackdrop)
+            drawOffsetDiagram(diagram, paint, pipeColor, cutColor, dimensionColor, labelBackdrop, labelColor)
         }
     }
 }
@@ -543,9 +635,12 @@ private fun DrawScope.drawOffsetDiagram(
     cutColor: Color,
     dimensionColor: Color,
     labelBackdrop: Color,
+    labelColor: Color,
 ) {
     fun DiagramPoint.offset() = Offset(x, y)
     val pipe = diagram.pipeWidthPx.coerceAtLeast(minOf(8.dp.toPx(), size.height * .18f))
+    // The bend is drawn inside the elbow when its length is known, so that the tinted elbow covers it.
+    val bend = if (diagram.takeoutPx > 0f) minOf(pipe * 1.25f, diagram.takeoutPx) else pipe * 1.25f
     val body = Path().apply {
         val nodes = listOf(diagram.runIn.a, diagram.sloped.a, diagram.sloped.b, diagram.runOut.b).map { it.offset() }
         moveTo(nodes.first().x, nodes.first().y)
@@ -553,7 +648,7 @@ private fun DrawScope.drawOffsetDiagram(
             val p = nodes[i]
             val a = nodes[i - 1] - p
             val b = nodes[i + 1] - p
-            val trim = minOf(pipe * 1.25f, a.getDistance() * .32f, b.getDistance() * .32f)
+            val trim = minOf(bend, a.getDistance() * .32f, b.getDistance() * .32f)
             val from = p + a * (trim / a.getDistance().coerceAtLeast(1f))
             val to = p + b * (trim / b.getDistance().coerceAtLeast(1f))
             lineTo(from.x, from.y)
@@ -565,6 +660,27 @@ private fun DrawScope.drawOffsetDiagram(
     val end = diagram.runOut.b.offset()
     drawPath(body, dimensionColor, style = Stroke(pipe + 2.dp.toPx()))
     drawPath(body, labelBackdrop, style = Stroke(pipe))
+    // The two elbows, to scale, so that it is clear what Z covers and where the pipe begins.
+    if (diagram.takeoutPx > 0f) {
+        val corners = listOf(diagram.runIn.a, diagram.sloped.a, diagram.sloped.b, diagram.runOut.b).map { it.offset() }
+        for (i in 1..2) {
+            val p = corners[i]
+            val a = corners[i - 1] - p
+            val b = corners[i + 1] - p
+            val from = p + a * (minOf(diagram.takeoutPx, a.getDistance() * .95f) / a.getDistance().coerceAtLeast(1f))
+            val to = p + b * (minOf(diagram.takeoutPx, b.getDistance() * .5f) / b.getDistance().coerceAtLeast(1f))
+            val trim = minOf(bend, a.getDistance() * .32f, b.getDistance() * .32f)
+            val bendFrom = p + a * (trim / a.getDistance().coerceAtLeast(1f))
+            val bendTo = p + b * (trim / b.getDistance().coerceAtLeast(1f))
+            val elbow = Path().apply {
+                moveTo(from.x, from.y)
+                lineTo(bendFrom.x, bendFrom.y)
+                quadraticBezierTo(p.x, p.y, bendTo.x, bendTo.y)
+                lineTo(to.x, to.y)
+            }
+            drawPath(elbow, pipeColor, style = Stroke(pipe))
+        }
+    }
     drawPipeMouth(start, Offset(-1f, 0f), pipe, pipeColor)
     drawPipeMouth(end, Offset(1f, 0f), pipe, pipeColor)
     diagram.cut?.let { piece ->
@@ -592,8 +708,10 @@ private fun DrawScope.drawOffsetDiagram(
         val a = dimension.line.a.offset()
         val b = dimension.line.b.offset()
         drawLine(dimensionColor, a, b, strokeWidth = 1.5.dp.toPx())
-        drawArrowHead(a, b, dimensionColor)
-        drawArrowHead(b, a, dimensionColor)
+        if (!dimension.ticks) {
+            drawArrowHead(a, b, dimensionColor)
+            drawArrowHead(b, a, dimensionColor)
+        }
     }
     diagram.labels.forEach { label ->
         drawRoundRect(
@@ -604,6 +722,7 @@ private fun DrawScope.drawOffsetDiagram(
         )
         val baseline = label.top + (label.height - (paint.fontMetrics.descent - paint.fontMetrics.ascent)) / 2f - paint.fontMetrics.ascent
         paint.isFakeBoldText = label.kind == DiagramLabelKind.CUT
+        paint.color = (if (label.kind == DiagramLabelKind.CUT) cutColor else labelColor).toArgb()
         drawContext.canvas.nativeCanvas.drawText(
             label.text,
             label.left + (label.width - paint.measureText(label.text)) / 2f,
@@ -636,6 +755,14 @@ private fun degrees(value: Double): String =
 private class OffsetText(private val language: AppLanguage) {
     val unit = PipeSizeCopy(language).mm
     private fun t(russian: String, english: String) = localizedUi(language, russian, english)
+    private fun six(ru: String, en: String, de: String, pl: String, fr: String, it: String) = when (language) {
+        AppLanguage.RUSSIAN -> ru
+        AppLanguage.ENGLISH -> en
+        AppLanguage.GERMAN -> de
+        AppLanguage.POLISH -> pl
+        AppLanguage.FRENCH -> fr
+        AppLanguage.ITALIAN -> it
+    }
 
     fun mode(mode: OffsetMode) = when (mode) {
         OffsetMode.PLAIN -> when (language) {
@@ -710,10 +837,37 @@ private class OffsetText(private val language: AppLanguage) {
     fun fittings(kind: OffsetFittings) = when (kind) {
         OffsetFittings.CATALOGUE -> PipeSizeCopy(language).catalogue
         OffsetFittings.WELDED_3D -> t("Сварные 3D", "Welded 3D")
-        OffsetFittings.CUSTOM -> t("Свой размер A", "Own take-out A")
+        OffsetFittings.CUSTOM -> six("Свой размер Z", "Own Z", "Eigenes Z-Mass", "Własny wymiar Z", "Cote Z personnalisée", "Quota Z propria")
     }
 
-    val takeout get() = t("Размер отвода A (Z), мм", "Elbow take-out A (Z), mm")
+    val takeout get() = six("Размер отвода Z, мм", "Elbow Z, mm", "Z-Mass des Bogens, mm", "Wymiar Z kolana, mm", "Cote Z du coude, mm", "Quota Z della curva, mm")
+    fun brand(brand: PipeBrand) = when (brand) {
+        PipeBrand.NUSSBAUM -> "Nussbaum"
+        PipeBrand.GEBERIT -> "Geberit"
+        PipeBrand.STEEL -> six("Сварная сталь", "Weld steel", "Schweissstahl", "Stal spawana", "Acier soudé", "Acciaio sald.")
+    }
+    val noMinimum get() = six(
+        "Наименьшая длина трубы между отводами для этой системы неизвестна. Короткие отрезки проверьте по инструкции.",
+        "The shortest pipe between elbows is not known for this system. Check short pieces in the manual.",
+        "Die kleinste Rohrlänge zwischen den Bögen ist für dieses System nicht bekannt. Kurze Stücke in der Anleitung prüfen.",
+        "Najmniejsza długość rury między kolanami dla tego systemu nie jest znana. Krótkie odcinki sprawdź w instrukcji.",
+        "La longueur minimale du tube entre les coudes est inconnue pour ce système. Vérifiez les tubes courts dans la notice.",
+        "La lunghezza minima del tubo tra le curve non è nota per questo sistema. Verificare i pezzi corti nelle istruzioni.",
+    )
+    val whichLeg get() = six("Какой стороной отвод стоит к отрезку трубы?", "Which leg faces the cut pipe?",
+        "Welcher Schenkel zeigt zum Rohrstück?", "Którym ramieniem kolano jest zwrócone do odcinka rury?",
+        "Quel côté du coude est tourné vers le tube coupé ?", "Quale lato della curva è rivolto al tubo tagliato?")
+    fun leg(side: ElbowLeg) = when (side) {
+        ElbowLeg.SHORT -> six("Короткая сторона", "Short leg", "Kurzer Schenkel", "Krótkie ramię", "Côté court", "Lato corto")
+        ElbowLeg.LONG -> six("Длинная сторона", "Long leg", "Langer Schenkel", "Długie ramię", "Côté long", "Lato lungo")
+    }
+    val table get() = six("Таблица", "Table", "Tabelle", "Tabela", "Tableau", "Tabella")
+    val shortCut get() = six("Рез", "Cut", "Zuschnitt", "Cięcie", "Coupe", "Taglio")
+    val shortTravel get() = six("По осям", "Centres", "Achsmass", "W osi", "Entraxe", "Interasse")
+    val shortAdvance get() = six("Вдоль трассы", "Along run", "Länge", "Wzdłuż", "Avancée", "Lungo")
+    val shortTakeout get() = six("Отвод", "Elbow", "Bogen", "Kolano", "Coude", "Curva")
+    fun smallest(value: String) = six("Наименьший отступ: $value мм.", "Smallest offset: $value mm.", "Kleinste Etage: $value mm.",
+        "Najmniejsza odsadzka: $value mm.", "Plus petite baïonnette : $value mm.", "Sfalsamento minimo: $value mm.")
     val gap get() = t("Зазор на стык, мм", "Gap per joint, mm")
     val cutPiece get() = PipeSizeCopy(language).cutLength
     val trueOffset get() = t("Истинное смещение T", "True offset T")
@@ -722,19 +876,30 @@ private class OffsetText(private val language: AppLanguage) {
     val travel get() = t("Между центрами отводов L", "Elbow centre to centre L")
     val advance get() = t("Сдвиг вдоль трассы X", "Advance along the run X")
     val faceToFace get() = t("Между торцами отводов F", "Between elbow ends F")
-    val takeoutEach get() = t("Размер одного отвода A", "Take-out of one elbow A")
+    val takeoutEach get() = six("Размер одного отвода Z", "Z of one elbow", "Z-Mass eines Bogens", "Wymiar Z jednego kolana", "Cote Z d’un coude", "Quota Z di una curva")
     val gapEach get() = t("Зазор на стык g", "Gap per joint g")
     val minimum get() = t("Минимальный этаж с этими отводами", "Smallest offset with these elbows")
     val sketchDescription get() = t(
         "Схема этажа в масштабе: вставка C, смещение H, между центрами L и сдвиг X.",
         "Offset sketch to scale: piece C, offset H, centre to centre L and advance X.",
     )
-    val formula get() = t(
-        "L = T / sin α; X = T / tan α; C = L − 2A − 2g; для сварных 3D-отводов A = R × tan(α/2). Перед резкой сверьте размер A с вашими отводами.",
-        "L = T / sin α; X = T / tan α; C = L − 2A − 2g; for welded 3D elbows A = R × tan(α/2). Check A against your actual elbows before cutting.",
+    val formula get() = six(
+        "L = T / sin α; X = T / tan α; C = L − 2Z − 2g; для сварных 3D-отводов Z = R × tan(α/2). Перед резкой сверьте Z с вашими отводами.",
+        "L = T / sin α; X = T / tan α; C = L − 2Z − 2g; for welded 3D elbows Z = R × tan(α/2). Check Z against your actual elbows before cutting.",
+        "L = T / sin α; X = T / tan α; C = L − 2Z − 2g; bei 3D-Schweissbögen Z = R × tan(α/2). Z vor dem Zuschnitt an den eigenen Bögen prüfen.",
+        "L = T / sin α; X = T / tan α; C = L − 2Z − 2g; dla kolan spawanych 3D Z = R × tan(α/2). Przed cięciem sprawdź wymiar Z swoich kolan.",
+        "L = T / sin α ; X = T / tan α ; C = L − 2Z − 2g ; pour des coudes à souder 3D, Z = R × tan(α/2). Vérifiez Z sur vos coudes avant de couper.",
+        "L = T / sin α; X = T / tan α; C = L − 2Z − 2g; per curve a saldare 3D Z = R × tan(α/2). Verificare Z sulle proprie curve prima di tagliare.",
     )
 
-    fun tooSmall(minimum: String) = t(
+    fun tooSmall(minimum: String?) = if (minimum == null) six(
+        "Отступ слишком мал: между отводами не остаётся места для трубы. Возьмите угол поменьше или отводы меньшего размера.",
+        "The offset is too small: there is no room for a pipe between the elbows. Use a smaller angle or smaller elbows.",
+        "Die Etage ist zu klein: Zwischen den Bögen bleibt kein Platz für ein Rohr. Kleineren Winkel oder kleinere Bögen wählen.",
+        "Odsadzka jest za mała: między kolanami nie ma miejsca na rurę. Użyj mniejszego kąta lub mniejszych kolan.",
+        "La baïonnette est trop petite : il ne reste pas de place pour un tube entre les coudes. Prenez un angle ou des coudes plus petits.",
+        "Lo sfalsamento è troppo piccolo: tra le curve non resta spazio per un tubo. Usare un angolo o curve più piccoli.",
+    ) else t(
         "Этаж слишком мал для этих отводов — минимум %s мм. Возьмите угол поменьше или отводы меньшего размера.",
         "The offset is too small for these elbows — at least %s mm. Use a smaller angle or smaller elbows.",
     ).format(minimum)
@@ -758,7 +923,7 @@ private class OffsetText(private val language: AppLanguage) {
             "Enter the room along the run X. A very long X needs an angle under 1°.",
         )
         OffsetField.ANGLE -> t("Угол отводов — от 1 до 90°.", "The elbow angle must be 1 to 90°.")
-        OffsetField.TAKEOUT -> t("Введите размер отвода A.", "Enter the elbow take-out A.")
+        OffsetField.TAKEOUT -> six("Введите размер отвода Z.", "Enter the elbow Z.", "Z-Mass des Bogens eingeben.", "Wpisz wymiar Z kolana.", "Saisissez la cote Z du coude.", "Inserire la quota Z della curva.")
         OffsetField.GAP -> t("Введите зазор на стык (0, если зазора нет).", "Enter the gap per joint (0 if there is none).")
     }
 }

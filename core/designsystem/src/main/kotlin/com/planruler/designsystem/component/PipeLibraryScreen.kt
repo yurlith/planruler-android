@@ -256,7 +256,11 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
             if (elbows.isNotEmpty()) {
                 Text(words.elbows, style = MaterialTheme.typography.titleSmall)
                 elbows.forEach { elbow ->
-                    OutlinedButton({ article = elbow.article; browser = true },
+                    OutlinedButton({
+                        // Drainage bends are not in the supply fitting reference: open the manufacturer's page.
+                        if (FittingCatalog.forElbow(elbow) == null) runCatching { uri.openUri(elbow.source) }
+                        else { article = elbow.article; browser = true }
+                    },
                         modifier = Modifier.fillMaxWidth().testTag("library-z-${elbow.angleDeg}"),
                         shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 8.dp)) {
                         Text("${words.sizes.number(elbow.angleDeg)}°", fontWeight = FontWeight.Bold)
