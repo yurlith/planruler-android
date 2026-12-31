@@ -127,7 +127,7 @@ dependencies {
     testDebugImplementation(libs.androidx.test.junit)
     testDebugImplementation(platform(libs.compose.bom))
     testDebugImplementation(libs.compose.ui.test.junit4)
-    testDebugImplementation(libs.pdfbox)
+    testDebugImplementation(project(":testing:host-pdf"))
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.junit)

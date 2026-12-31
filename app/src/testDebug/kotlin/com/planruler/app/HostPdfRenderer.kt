@@ -5,19 +5,13 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
-import org.apache.pdfbox.Loader
-import org.apache.pdfbox.pdmodel.PDDocument
-import org.apache.pdfbox.rendering.PDFRenderer
+import com.planruler.testing.pdf.HostPdf
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.annotation.RealObject
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.util.ReflectionHelpers.ClassParameter
-import java.awt.Color
-import java.awt.RenderingHints
-import java.awt.geom.AffineTransform
-import java.awt.image.BufferedImage
 import java.io.FileInputStream
 
 /**
@@ -28,15 +22,15 @@ import java.io.FileInputStream
 @Implements(PdfRenderer::class)
 class HostPdfRenderer {
     @RealObject lateinit var real: PdfRenderer
-    lateinit var document: PDDocument
+    lateinit var document: HostPdf
 
     @Implementation
     fun __constructor__(input: ParcelFileDescriptor) {
-        document = Loader.loadPDF(FileInputStream(input.fileDescriptor).readBytes())
+        document = HostPdf(FileInputStream(input.fileDescriptor).readBytes())
     }
 
     @Implementation
-    fun getPageCount(): Int = document.numberOfPages
+    fun getPageCount(): Int = document.pageCount
 
     @Implementation
     fun openPage(index: Int): PdfRenderer.Page = ReflectionHelpers.callConstructor(
@@ -51,7 +45,7 @@ class HostPdfRenderer {
 
 @Implements(PdfRenderer.Page::class)
 class HostPdfPage {
-    private lateinit var document: PDDocument
+    private lateinit var document: HostPdf
     private var pageIndex = 0
 
     @Implementation
@@ -64,24 +58,16 @@ class HostPdfPage {
     fun getIndex(): Int = pageIndex
 
     @Implementation
-    fun getWidth(): Int = document.getPage(pageIndex).cropBox.width.toInt()
+    fun getWidth(): Int = document.width(pageIndex)
 
     @Implementation
-    fun getHeight(): Int = document.getPage(pageIndex).cropBox.height.toInt()
+    fun getHeight(): Int = document.height(pageIndex)
 
     @Implementation
     fun render(destination: Bitmap, clip: Rect?, transform: Matrix?, mode: Int) {
-        val image = BufferedImage(destination.width, destination.height, BufferedImage.TYPE_INT_ARGB)
-        val graphics = image.createGraphics()
-        graphics.color = Color.WHITE
-        graphics.fillRect(0, 0, image.width, image.height)
-        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-        val m = FloatArray(9).also { requireNotNull(transform).getValues(it) }
-        graphics.transform(AffineTransform(m[0], m[3], m[1], m[4], m[2], m[5]))
-        PDFRenderer(document).renderPageToGraphics(pageIndex, graphics)
-        graphics.dispose()
-        val pixels = image.getRGB(0, 0, image.width, image.height, null, 0, image.width)
-        destination.setPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        val matrix = FloatArray(9).also { requireNotNull(transform).getValues(it) }
+        val pixels = document.render(pageIndex, destination.width, destination.height, matrix)
+        destination.setPixels(pixels, 0, destination.width, 0, 0, destination.width, destination.height)
     }
 
     @Implementation

@@ -482,6 +482,8 @@ fun PlanCanvas(
                 density = density,
                 hiddenLayers = hiddenLayers,
                 visibleMeasurementIds = visibleMeasurementIds,
+                tiles = tileImages,
+                calibrationPoints = calibrationPoints,
             )
         }
     }
@@ -504,27 +506,18 @@ private fun MeasurementMagnifier(
     density: Density,
     hiddenLayers: Set<LayerId>,
     visibleMeasurementIds: Set<MeasurementId>,
+    tiles: List<Pair<RenderedTile, ImageBitmap>>,
+    calibrationPoints: List<DocPoint>,
 ) {
     val sizePx = with(density) { windowSize.toPx() }
     val offsetPx = with(density) { windowOffset.toPx() }
     val transform = ViewportTransform(canvasSize.width.toDouble(), canvasSize.height.toDouble(), viewport)
     val focusScreen = transform.documentToScreen(focus)
-    val left = when (placement) {
-        MagnifierPlacement.LEFT -> focusScreen.x - sizePx - offsetPx / 2
-        MagnifierPlacement.RIGHT -> focusScreen.x + offsetPx / 2
-        MagnifierPlacement.TOP -> focusScreen.x - sizePx / 2
-        MagnifierPlacement.AUTO -> if (focusScreen.x > canvasSize.width / 2.0) {
-            focusScreen.x - sizePx - offsetPx / 2
-        } else {
-            focusScreen.x + offsetPx / 2
-        }
-    }.coerceIn(0.0, (canvasSize.width - sizePx).toDouble().coerceAtLeast(0.0))
-    val top = (focusScreen.y - sizePx - offsetPx / 2)
-        .coerceIn(0.0, (canvasSize.height - sizePx).toDouble().coerceAtLeast(0.0))
+    val corner = magnifierCorner(focusScreen, canvasSize, sizePx, offsetPx / 2, placement)
 
     Canvas(
         Modifier
-            .offset { IntOffset(left.roundToInt(), top.roundToInt()) }
+            .offset { corner }
             .size(windowSize)
             .clip(RoundedCornerShape(8.dp))
             .background(colors.backdrop),
@@ -550,7 +543,9 @@ private fun MeasurementMagnifier(
             valueOf = { "" },
             segmentsOf = { emptyList() },
             hiddenLayers = hiddenLayers,
-            tiles = emptyList(),
+            // The sharp viewport tiles, not only the capped page render: without them the
+            // magnified plan lines were a blur.
+            tiles = tiles,
             visibleMeasurementIds = visibleMeasurementIds,
             revisionOverlay = null,
             revisionOverlayBitmap = null,
@@ -558,9 +553,27 @@ private fun MeasurementMagnifier(
             revisionOverlayOpacity = 0f,
             editable = false,
         )
+        if (calibrationPoints.size == 2) {
+            drawLine(
+                colors.snapAccent,
+                magnifierTransform.documentToScreen(calibrationPoints[0]).offset(),
+                magnifierTransform.documentToScreen(calibrationPoints[1]).offset(),
+                strokeWidth = 3f,
+            )
+        }
+        // A ring and short marks on the frame: a crosshair lies exactly on the horizontal and
+        // vertical lines people measure and hides them.
         val center = Offset(size.width / 2f, size.height / 2f)
-        drawLine(colors.selection, Offset(center.x, 0f), Offset(center.x, size.height), strokeWidth = 1.5f)
-        drawLine(colors.selection, Offset(0f, center.y), Offset(size.width, center.y), strokeWidth = 1.5f)
+        val ring = size.minDimension * 0.16f
+        drawCircle(Color.White, ring, center, style = Stroke(4f))
+        drawCircle(colors.selection, ring, center, style = Stroke(2f))
+        val mark = size.minDimension * 0.07f
+        listOf(
+            Offset(center.x, 0f) to Offset(center.x, mark),
+            Offset(center.x, size.height) to Offset(center.x, size.height - mark),
+            Offset(0f, center.y) to Offset(mark, center.y),
+            Offset(size.width, center.y) to Offset(size.width - mark, center.y),
+        ).forEach { (from, to) -> drawLine(colors.selection, from, to, strokeWidth = 2f) }
         snapResult?.let {
             val point = magnifierTransform.documentToScreen(it.point).offset()
             drawCircle(colors.snapAccent, 11f, point, style = Stroke(3f))
@@ -570,6 +583,33 @@ private fun MeasurementMagnifier(
 }
 
 private const val MAGNIFICATION = 2.5
+
+/**
+ * Top left corner of the magnifier: above the finger, or below it when there is no room above.
+ * Clamping to the top edge instead would put the window over the line being drawn.
+ */
+internal fun magnifierCorner(
+    focus: ScreenPoint,
+    canvas: IntSize,
+    window: Float,
+    gap: Float,
+    placement: MagnifierPlacement,
+): IntOffset {
+    val leftSide = focus.x - window - gap
+    val rightSide = focus.x + gap
+    val left = when (placement) {
+        MagnifierPlacement.LEFT -> leftSide
+        MagnifierPlacement.RIGHT -> rightSide
+        MagnifierPlacement.TOP -> focus.x - window / 2
+        MagnifierPlacement.AUTO -> if (focus.x > canvas.width / 2.0) leftSide else rightSide
+    }
+    val above = focus.y - window - gap
+    val top = if (above >= 0.0) above else focus.y + gap
+    return IntOffset(
+        left.coerceIn(0.0, (canvas.width - window).toDouble().coerceAtLeast(0.0)).roundToInt(),
+        top.coerceIn(0.0, (canvas.height - window).toDouble().coerceAtLeast(0.0)).roundToInt(),
+    )
+}
 
 private fun DrawScope.drawAlignedRevision(
     bitmap: Bitmap,

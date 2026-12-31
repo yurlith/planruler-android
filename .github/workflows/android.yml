@@ -46,14 +46,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        line: [v2, pr7]
+        include:
+          - {line: v2, ref: claude/app-plans-modules-3d-j0m2u4}
+          - {line: before, ref: f5acc06f46ddcaf1a74fe3b6824cacdb3bd0fa8d}
+          - {line: fix, ref: ""}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
-        if: matrix.line == 'v2'
+        if: matrix.ref != ''
         with:
-          ref: claude/app-plans-modules-3d-j0m2u4
-          path: v2
+          ref: ${{ matrix.ref }}
+          path: other
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -61,18 +64,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Scenarios
         run: |
-          if [ "${{ matrix.line }}" = v2 ]; then
-            rm -rf v2/app/src/test
-            cp -r app/src/testDebug v2/app/src/
-            printf '\ndependencies { testDebugImplementation("org.apache.pdfbox:pdfbox:3.0.5") }\n' >> v2/app/build.gradle.kts
-            cd v2
+          if [ -d other ]; then
+            rm -rf other/app/src/test
+            cp -r app/src/testDebug other/app/src/
+            cp -r testing other/
+            printf '\ninclude(":testing:host-pdf")\n' >> other/settings.gradle.kts
+            if [ "${{ matrix.line }}" = v2 ]; then
+              sed -i 's/^\[plugins\]/pdfbox = { module = "org.apache.pdfbox:pdfbox", version = "3.0.5" }\n\n[plugins]/' other/gradle/libs.versions.toml
+              printf '\ndependencies { testDebugImplementation(project(":testing:host-pdf")) }\n' >> other/app/build.gradle.kts
+            else
+              cp gradle/libs.versions.toml other/gradle/
+              cp app/build.gradle.kts other/app/
+            fi
+            cd other
           fi
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest --tests '*PlanScaleScreenshotTest*'
       - name: Results
         if: always()
         run: |
-          [ "${{ matrix.line }}" = v2 ] && cd v2
+          if [ -d other ]; then cd other; fi
           python3 - <<'P'
           import glob, xml.etree.ElementTree as E
           for f in glob.glob('app/build/test-results/testDebugUnitTest/*PlanScale*.xml'):

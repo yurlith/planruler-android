@@ -39,4 +39,5 @@ include(
     ":feature:settings",
     ":feature:pipe-calculator",
     ":feature:crm",
+    ":testing:host-pdf",
 )
