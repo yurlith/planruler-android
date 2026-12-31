@@ -2,19 +2,18 @@ package com.planruler.app
 
 import android.os.Looper
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
@@ -201,8 +200,9 @@ class PlanScaleScreenshotTest {
 
     private fun measure(from: DocPoint, to: DocPoint, name: String) {
         settle { !exists(hasTestTag(PlanRulerTestTags.CalibrationSheet)) }
-        // A touch here is taken for a long press by the hand-driven clock and opens "More".
-        compose.onNode(hasTestTag(PlanRulerTestTags.tool("DISTANCE"))).performSemanticsAction(SemanticsActions.OnClick)
+        // Tapping the tool that is already active opens its settings instead.
+        val distance = hasTestTag(PlanRulerTestTags.tool("DISTANCE"))
+        if (!exists(distance and isSelected())) compose.onNode(distance).performClick()
         settle()
         drag(from, to, "$name-magnifier")
         settle { stored()?.measurements?.isNotEmpty() == true }
