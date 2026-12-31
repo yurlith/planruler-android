@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.planruler.designsystem.localization.localizedMeasure
 import com.planruler.model.AppLanguage
 import com.planruler.model.ElbowDimension
 import com.planruler.model.PipeCatalogSize
@@ -170,6 +171,7 @@ class PipeSizeCopy(private val language: AppLanguage) {
         else -> SwissPipeLibrary.family(id)?.name.orEmpty()
     }
     fun variant(raw: String): String = when (raw) {
+        "EN 10220 · ŽP" -> "EN 10220"
         "Edelstahl 1.4401" -> family("stainless") + " 1.4401"
         "C-Stahl aussen verzinkt" -> t("Сталь с наружной оцинковкой", raw, "Stal ocynkowana zewnętrznie", "Externally galvanised steel", "Acier zingué extérieur", "Acciaio zincato esterno")
         "PE-Xc flexibel" -> "PE-Xc"
@@ -178,6 +180,20 @@ class PipeSizeCopy(private val language: AppLanguage) {
         "Ablauf PE-HD" -> "PE-HD"
         "Ablauf PE-HD PN4" -> "PE-HD PN4"
         else -> raw
+    }
+    /**
+     * Library pipes are saved as "Stahl · EN 10220 · ŽP · Ø22.0 × 1.2 mm". Shows such a name in the
+     * user's language; a material the user typed is returned as it is.
+     */
+    fun material(saved: String): String = saved.split(" / ").joinToString(" / ") { part ->
+        val family = SwissPipeLibrary.families
+            .filter { part.startsWith(it.name + " · ") }
+            .maxByOrNull { it.name.length } ?: return@joinToString part
+        val rest = part.removePrefix(family.name + " · ")
+        val variant = rest.substringBeforeLast(" · Ø", "")
+        if (variant !in family.variants) return@joinToString part
+        val size = rest.substringAfterLast(" · Ø").replace(Regex("""\.0(?!\d)"""), "")
+        "${family(family.id)} · ${variant(variant)} · Ø${localizedMeasure(language, size)}"
     }
     fun series(entry: PipeCatalogSize): String = when (entry.familyId) {
         "steel" -> family("steel") + " EN 10220"

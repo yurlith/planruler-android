@@ -152,4 +152,23 @@ class AssemblyDrawingProjectionTest {
         assertEquals(assembly.parts.size - assembly.pipeCount(), summary.fittingCounts.values.sum())
         assertTrue(summary.label(AppLanguage.ENGLISH).contains("Pipe:"))
     }
+
+    @Test fun `drawing and cut list speak the interface language`() {
+        val english = Regex("\\b(CUT|CLR|RUN|BR|PCD|TEE|ECC|PIPE|ELBOW|FLANGE|REDUCER)\\b")
+        AppLanguage.entries.filterNot { it == AppLanguage.ENGLISH }.forEach { language ->
+            val drawing = AssemblyDrawingGenerator.generate(
+                assembly,
+                AssemblyDrawingView.ISOMETRIC,
+                AssemblyDrawingLayer.ALL,
+                language,
+            )
+            val csv = AssemblyFieldCsvWriter.csvText(assembly, "Test", language, null, null)
+            val rows = buildAssemblyPartFieldRows(assembly, language)
+            val texts = drawing.dimensions.map { it.label } + drawing.labels.map { it.text } + csv +
+                rows.map { it.title + it.primaryValue + it.specification } +
+                assembly.parts.map { it.drawingDescription(language) }
+            texts.forEach { text -> assertFalse("$language: $text", english.containsMatchIn(text)) }
+            if (language != AppLanguage.RUSSIAN) assertFalse(texts.any { Regex("[а-яА-Я]").containsMatchIn(it) })
+        }
+    }
 }

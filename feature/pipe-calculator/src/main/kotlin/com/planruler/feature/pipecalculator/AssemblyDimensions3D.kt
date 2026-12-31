@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.planruler.designsystem.localization.measured
 import com.planruler.fabrication3d.ParametricAssembly3D
 import com.planruler.fabrication3d.Vec3
 import com.planruler.model.AppLanguage
@@ -94,7 +95,7 @@ internal fun AssemblyDimensionsPanel3D(
 
 @Composable
 private fun DimensionValue(value: String) =
-    Text(value, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
+    Text(measured(value), fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
 
 private fun heightTitle(language: AppLanguage) = when (language) {
     AppLanguage.POLISH -> "Między osiami: wysokość H, odległość D"

@@ -313,6 +313,7 @@ class AndroidExportGateway(context: Context) : ExportGateway {
                         sourceIndex,
                         width.toFloat() / metadata.width.toFloat(),
                         height.toFloat() / metadata.height.toFloat(),
+                        request.labels,
                     )
                 } finally {
                     document.finishPage(page)
@@ -356,6 +357,7 @@ class AndroidExportGateway(context: Context) : ExportGateway {
         pageIndex: Int,
         scaleX: Float,
         scaleY: Float,
+        labels: ExportLabels,
     ) {
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         project.measurements.filter { it.pageIndex == pageIndex }.forEach { measurement ->
@@ -376,7 +378,7 @@ class AndroidExportGateway(context: Context) : ExportGateway {
                         project.calibration,
                         measurement.displayUnit ?: project.displayUnit,
                     ).label
-                    val label = listOf(calculated, measurement.label.orEmpty())
+                    val label = listOf(labels.measure(calculated), measurement.label.orEmpty())
                         .filter(String::isNotBlank)
                         .joinToString(" • ")
                     if (label.isNotBlank()) {
@@ -416,7 +418,7 @@ class AndroidExportGateway(context: Context) : ExportGateway {
         val lines = mutableListOf(
             InfoLine("${labels.project}: ${project.name}"),
             InfoLine(
-                "${labels.exportedAt}: ${timestamp(request.exportedAtEpochMs)} · ${labels.units}: ${unit.symbol}",
+                "${labels.exportedAt}: ${timestamp(request.exportedAtEpochMs)} · ${labels.units}: ${labels.measure(unit.symbol)}",
             ),
         )
         if (request.includeScale) {
@@ -426,7 +428,7 @@ class AndroidExportGateway(context: Context) : ExportGateway {
                     "${labels.scale}: ${labels.notCalibrated}"
                 } else {
                     "${labels.scale}: ${calibration.description} · 1 → " +
-                        "${formatNumber(unit.fromMeters(calibration.metersPerDocumentUnit))} ${unit.symbol}"
+                        labels.measure("${formatNumber(unit.fromMeters(calibration.metersPerDocumentUnit))} ${unit.symbol}")
                 },
             )
             calibration?.audit?.let { audit ->
@@ -440,7 +442,7 @@ class AndroidExportGateway(context: Context) : ExportGateway {
                     Calibration.Method.REFERENCE -> {
                         val entered = audit.enteredLength?.let { value ->
                             val unit = audit.enteredUnit?.symbol.orEmpty()
-                            " · ${formatNumber(value)} $unit"
+                            labels.measure(" · ${formatNumber(value)} $unit")
                         }.orEmpty()
                         "${labels.referenceMethod}$entered"
                     }
@@ -453,9 +455,10 @@ class AndroidExportGateway(context: Context) : ExportGateway {
                 audit.verification?.let { verification ->
                     lines += InfoLine(
                         "${labels.verification}: ${labels.expected} " +
-                            "${formatNumber(verification.expectedLength)} ${verification.unit.symbol} · " +
-                            "${labels.measured} ${formatNumber(verification.measuredLength)} ${verification.unit.symbol} · " +
-                            "Δ ${formatNumber(verification.relativeError * 100.0)}%",
+                            labels.measure("${formatNumber(verification.expectedLength)} ${verification.unit.symbol} · ") +
+                            "${labels.measured} " +
+                            labels.measure("${formatNumber(verification.measuredLength)} ${verification.unit.symbol} · ") +
+                            labels.measure("Δ ${formatNumber(verification.relativeError * 100.0)}%"),
                     )
                 }
             }
@@ -576,10 +579,10 @@ class AndroidExportGateway(context: Context) : ExportGateway {
 
     private fun totalPair(base: Double, adjusted: Double, suffix: String, labels: ExportLabels): String =
         if (abs(base - adjusted) < 0.000_001) {
-            "${formatNumber(base)} $suffix"
+            labels.measure("${formatNumber(base)} $suffix")
         } else {
-            "${labels.baseQuantity} ${formatNumber(base)} → " +
-                "${labels.withWaste} ${formatNumber(adjusted)} $suffix"
+            "${labels.baseQuantity} ${labels.measure(formatNumber(base))} → " +
+                "${labels.withWaste} ${labels.measure("${formatNumber(adjusted)} $suffix")}"
         }
 
     private fun nonZero(value: Double) = if (abs(value) < 0.000_001) "" else formatNumber(value)

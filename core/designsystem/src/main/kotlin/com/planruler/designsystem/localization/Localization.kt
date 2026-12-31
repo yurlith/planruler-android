@@ -7,25 +7,28 @@ import com.planruler.model.AppLanguage
  * English is the stable key because it is already present at every call site.
  */
 fun localizedUi(language: AppLanguage, russian: String, english: String): String = when (language) {
-    AppLanguage.POLISH -> polishUi[english] ?: dynamicPolish(english) ?: english
+    AppLanguage.POLISH -> polishUi[english] ?: addedPolishUi[english] ?: dynamicPolish(english) ?: english
     AppLanguage.ENGLISH -> english
-    AppLanguage.GERMAN -> germanUi[english] ?: dynamicGerman(english) ?: english
-    AppLanguage.FRENCH -> frenchUi[english] ?: dynamicFrench(english) ?: english
-    AppLanguage.ITALIAN -> italianUi[english] ?: dynamicItalian(english) ?: english
-    AppLanguage.RUSSIAN -> russian
+    AppLanguage.GERMAN -> swissGerman(germanUi[english] ?: addedGermanUi[english] ?: dynamicGerman(english) ?: english)
+    AppLanguage.FRENCH -> frenchUi[english] ?: addedFrenchUi[english] ?: dynamicFrench(english) ?: english
+    AppLanguage.ITALIAN -> italianUi[english] ?: addedItalianUi[english] ?: dynamicItalian(english) ?: english
+    AppLanguage.RUSSIAN -> russianMeasureUnits(russian)
 }
 
+/** The app formats German as de-CH, where ß is always written ss. */
+internal fun swissGerman(text: String): String = text.replace("ß", "ss")
+
 internal fun missingPolish(keys: Set<String>): Set<String> =
-    keys.filterNotTo(linkedSetOf()) { it in polishUi || dynamicEnglishKeys.any(it::matches) }
+    keys.filterNotTo(linkedSetOf()) { it in polishUi || it in addedPolishUi || dynamicEnglishKeys.any(it::matches) }
 
 internal fun missingGerman(keys: Set<String>): Set<String> =
-    keys.filterNotTo(linkedSetOf()) { it in germanUi || dynamicEnglishKeys.any(it::matches) }
+    keys.filterNotTo(linkedSetOf()) { it in germanUi || it in addedGermanUi || dynamicEnglishKeys.any(it::matches) }
 
 internal fun missingFrench(keys: Set<String>): Set<String> =
-    keys.filterNotTo(linkedSetOf()) { it in frenchUi || dynamicEnglishKeys.any(it::matches) }
+    keys.filterNotTo(linkedSetOf()) { it in frenchUi || it in addedFrenchUi || dynamicEnglishKeys.any(it::matches) }
 
 internal fun missingItalian(keys: Set<String>): Set<String> =
-    keys.filterNotTo(linkedSetOf()) { it in italianUi || dynamicEnglishKeys.any(it::matches) }
+    keys.filterNotTo(linkedSetOf()) { it in italianUi || it in addedItalianUi || dynamicEnglishKeys.any(it::matches) }
 
 private val dynamicEnglishKeys = listOf(
     Regex("Preview: 1 .+ = .+ m"),

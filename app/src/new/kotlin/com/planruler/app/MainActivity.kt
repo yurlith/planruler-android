@@ -16,6 +16,7 @@ import com.planruler.app.di.AppGraph
 import com.planruler.backup.BackupTrashEntry
 import com.planruler.backup.EncryptedBackupCodec
 import com.planruler.backup.PlanRulerBackupPayload
+import com.planruler.designsystem.localization.technicalMessage
 import com.planruler.designsystem.theme.PlanRulerTheme
 import com.planruler.designsystem.localization.localizedUi
 import com.planruler.document.api.BlankDocument
@@ -149,10 +150,11 @@ private fun PlanRulerRoot(
                         encoded.fill(0)
                     }
                 }.onSuccess {
-                    backupStatus = localizedUi(settings.language, "Backup сохранён на устройстве", "Backup saved on device")
+                    backupStatus = localizedUi(settings.language, "Резервная копия сохранена на устройстве", "Backup saved on device")
                 }.onFailure {
                     password.fill('\u0000')
-                    backupStatus = localizedUi(settings.language, "Ошибка backup", "Backup failed") + ": ${it.message.orEmpty()}"
+                    backupStatus = localizedUi(settings.language, "Не удалось создать резервную копию", "Backup failed") +
+                        technicalMessage(settings.language, it.message)?.let { reason -> ": $reason" }.orEmpty()
                 }
             }
         }
@@ -194,10 +196,11 @@ private fun PlanRulerRoot(
                     }
                 }.onSuccess {
                     refresh++
-                    backupStatus = localizedUi(settings.language, "Backup восстановлен", "Backup restored")
+                    backupStatus = localizedUi(settings.language, "Резервная копия восстановлена", "Backup restored")
                 }.onFailure {
                     password.fill('\u0000')
-                    backupStatus = localizedUi(settings.language, "Ошибка восстановления", "Restore failed") + ": ${it.message.orEmpty()}"
+                    backupStatus = localizedUi(settings.language, "Ошибка восстановления", "Restore failed") +
+                        technicalMessage(settings.language, it.message)?.let { reason -> ": $reason" }.orEmpty()
                 }
             }
         }

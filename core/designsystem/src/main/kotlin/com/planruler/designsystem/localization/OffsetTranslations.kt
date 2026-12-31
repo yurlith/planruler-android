@@ -6,7 +6,7 @@ package com.planruler.designsystem.localization
 internal val offsetGermanUi: Map<String, String> = mapOf(
     "Offset" to "Etage",
     "Rolling offset" to "Etage in zwei Ebenen",
-    "Angle from the run" to "Winkel aus dem Platz",
+    "Angle from the run" to "Winkel nach Platz",
     "Offset H between the axes of two parallel pipes. For pipes of one size you can measure top to top or bottom to bottom." to "Versatz H zwischen den Achsen zweier paralleler Rohre. Bei Rohren gleicher Größe kann auch Oberkante zu Oberkante oder Unterkante zu Unterkante gemessen werden.",
     "The pipe moves up and sideways at once: both offsets add up to the true offset, and the roll of the elbows is shown." to "Das Rohr versetzt gleichzeitig nach oben und zur Seite: beide Versätze ergeben den wahren Versatz, die Verdrehung der Bögen wird angezeigt.",
     "The offset and the room along the run are known: the elbow angle is worked out." to "Versatz und Platz entlang der Leitung sind bekannt: Der Bogenwinkel wird berechnet.",
@@ -57,7 +57,7 @@ internal val offsetGermanUi: Map<String, String> = mapOf(
 internal val offsetPolishUi: Map<String, String> = mapOf(
     "Offset" to "Odsadzka",
     "Rolling offset" to "Odsadzka w dwóch płaszczyznach",
-    "Angle from the run" to "Kąt z miejsca",
+    "Angle from the run" to "Kąt według dostępnego miejsca",
     "Offset H between the axes of two parallel pipes. For pipes of one size you can measure top to top or bottom to bottom." to "Przesunięcie H między osiami dwóch równoległych rur. Przy rurach tej samej średnicy można mierzyć góra–góra lub dół–dół.",
     "The pipe moves up and sideways at once: both offsets add up to the true offset, and the roll of the elbows is shown." to "Rura przesuwa się jednocześnie w górę i w bok: oba przesunięcia dają przesunięcie rzeczywiste, a aplikacja pokazuje obrót kolan.",
     "The offset and the room along the run are known: the elbow angle is worked out." to "Znane są przesunięcie i miejsce wzdłuż trasy: aplikacja dobierze kąt kolan.",
@@ -159,7 +159,7 @@ internal val offsetFrenchUi: Map<String, String> = mapOf(
 internal val offsetItalianUi: Map<String, String> = mapOf(
     "Offset" to "Sfalsamento",
     "Rolling offset" to "Sfalsamento su due piani",
-    "Angle from the run" to "Angolo dallo spazio",
+    "Angle from the run" to "Angolo secondo lo spazio disponibile",
     "Offset H between the axes of two parallel pipes. For pipes of one size you can measure top to top or bottom to bottom." to "Spostamento H tra gli assi di due tubi paralleli. Per tubi dello stesso diametro si può misurare sopra-sopra o sotto-sotto.",
     "The pipe moves up and sideways at once: both offsets add up to the true offset, and the roll of the elbows is shown." to "Il tubo sale e si sposta di lato insieme: i due spostamenti danno lo spostamento reale e viene indicata la rotazione delle curve.",
     "The offset and the room along the run are known: the elbow angle is worked out." to "Spostamento e spazio lungo il percorso sono noti: l’angolo delle curve viene calcolato.",

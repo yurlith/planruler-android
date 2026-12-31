@@ -445,7 +445,7 @@ private fun HomeDashboard(
                     AppLanguage.ITALIAN -> "Tubi su griglia isometrica"
                 },
                 body = when (language) {
-                    AppLanguage.RUSSIAN -> "Рисуйте трассу, задавайте длины и собирайте этаж из двух отводов."
+                    AppLanguage.RUSSIAN -> "Рисуйте трассу, задавайте длины и собирайте отступ из двух отводов."
                     AppLanguage.ENGLISH -> "Draw runs, enter lengths and add a two-elbow offset."
                     AppLanguage.GERMAN -> "Leitungen zeichnen, Längen eingeben und eine Etage mit zwei Bögen einfügen."
                     AppLanguage.POLISH -> "Rysuj trasy, wpisuj długości i dodaj odsadzkę z dwóch kolan."
@@ -898,14 +898,14 @@ class Pt(private val language: AppLanguage) {
     val deleteProject get() = t("Удалить проект?", "Delete project?")
 
     fun deleteMessage(name: String) = t(
-        "Проект «$name» будет перемещён в корзину. Его можно восстановить.",
-        "“$name” will be moved to the recycle bin and can be restored.",
-    )
+        "Проект «%s» будет перемещён в корзину. Его можно восстановить.",
+        "“%s” will be moved to the recycle bin and can be restored.",
+    ).format(name)
 
     fun deletePermanentlyMessage(name: String) = t(
-        "Проект «$name» и сохранённые локальные версии будут уничтожены без возможности восстановления. Внешний backup не удаляется.",
-        "“$name” and its local saved versions will be destroyed and cannot be restored. External backups are not deleted.",
-    )
+        "Проект «%s» и сохранённые локальные версии будут уничтожены без возможности восстановления. Внешние резервные копии не удаляются.",
+        "“%s” and its local saved versions will be destroyed and cannot be restored. External backups are not deleted.",
+    ).format(name)
 
     fun tab(tab: ProjectsTab) = when (tab) {
         ProjectsTab.HOME -> uiText(language, UiTextKey.NAV_HOME)

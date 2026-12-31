@@ -3,6 +3,7 @@ package com.planruler.feature.workspace
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.planruler.designsystem.localization.measured
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -265,16 +266,16 @@ private fun OffsetAngles(angle: Double, onSelect: (Double) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(45.0, 90.0).forEach { candidate ->
-            FilterChip(angle == candidate, { onSelect(candidate) }, { Text("${isoWorkbenchNumber(candidate)}°") },
+            FilterChip(angle == candidate, { onSelect(candidate) }, { Text(measured("${isoWorkbenchNumber(candidate)}°")) },
                 Modifier.testTag("iso-offset-angle-${candidate.toInt()}"))
         }
         Box {
             val other = angle != 45.0 && angle != 90.0
-            FilterChip(other, { expanded = true }, { Text(if (other) "${isoWorkbenchNumber(angle)}°" else "…") },
+            FilterChip(other, { expanded = true }, { Text(if (other) measured("${isoWorkbenchNumber(angle)}°") else "…") },
                 Modifier.testTag("iso-offset-angles"))
             DropdownMenu(expanded, { expanded = false }) {
                 STANDARD_OFFSET_ANGLES.forEach { candidate ->
-                    DropdownMenuItem(text = { Text("${isoWorkbenchNumber(candidate)}°") },
+                    DropdownMenuItem(text = { Text(measured("${isoWorkbenchNumber(candidate)}°")) },
                         onClick = { onSelect(candidate); expanded = false })
                 }
             }
@@ -332,19 +333,19 @@ private class OffsetSheetText(private val language: AppLanguage) {
         AppLanguage.ITALIAN -> it
     }
 
-    val close get() = t("Закрыть", "Close", "Schließen", "Zamknij", "Fermer", "Chiudi")
+    val close get() = t("Закрыть", "Close", "Schliessen", "Zamknij", "Fermer", "Chiudi")
     val geometry get() = t("Геометрия", "Geometry", "Geometrie", "Geometria", "Géométrie", "Geometria")
     val side get() = t("Вбок", "Side", "Seitlich", "W bok", "Latéral", "Laterale")
     val cuts get() = t("Размеры реза", "Cut lengths", "Zuschnitte", "Cięcie", "Coupes", "Tagli")
     val details get() = t("Размеры", "Dimensions", "Masse", "Wymiary", "Cotes", "Quote")
     val centres get() = t("По осям L", "Centre to centre L", "Achsabstand L", "Rozstaw osi L", "Entraxe L", "Interasse L")
     val straights get() = t("Прямые", "Straight runs", "Geraden", "Proste", "Droites", "Tratti diritti")
-    val z get() = t("Размер Z", "Takeout Z", "Z-Maß", "Wymiar Z", "Cote Z", "Quota Z")
+    val z get() = t("Размер Z", "Takeout Z", "Z-Mass", "Wymiar Z", "Cote Z", "Quota Z")
     val r get() = t("Радиус R", "Radius R", "Radius R", "Promień R", "Rayon R", "Raggio R")
     val gap get() = t("Зазор, мм", "Gap, mm", "Spalt, mm", "Luz, mm", "Jeu, mm", "Gioco, mm")
     val zHint get() = t("Z — монтажный размер одного отвода выбранного угла. Зазор указан на одно соединение.",
         "Use the actual Z of one elbow at this angle. Gap applies to each joint.",
-        "Z-Maß eines Bogens für diesen Winkel eingeben. Spalt je Verbindung.",
+        "Z-Mass eines Bogens für diesen Winkel eingeben. Spalt je Verbindung.",
         "Podaj wymiar Z jednego kolana dla wybranego kąta. Luz na złącze.",
         "Saisissez la cote Z d’un coude à cet angle. Jeu par raccord.",
         "Inserisci la quota Z di una curva a questo angolo. Gioco per giunto.")

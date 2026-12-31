@@ -46,7 +46,7 @@ internal fun ColumnScope.FittingDetail(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(back, Modifier.testTag("fitting-detail-back")) { Icon(PlanRulerIcons.Back, words.back) }
         Column(Modifier.weight(1f)) {
-            Text(series, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(series, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("Art. " + row.article, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                 modifier = Modifier.testTag("fitting-article"))
         }
@@ -78,7 +78,7 @@ internal fun ColumnScope.FittingDetail(
                                 else -> words.symbol(symbol, row)
                             }
                             Text(symbol + if (caption.isEmpty()) "" else " · " + caption,
-                                style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(number(row.dimensions.getValue(symbol)) + " " + mm, fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("fitting-metric-$symbol"))
                         }

@@ -2,6 +2,7 @@ package com.planruler.feature.workspace
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.planruler.designsystem.localization.localizedMeasure
 import com.planruler.document.api.*
 import com.planruler.engine.api.*
 import com.planruler.export.api.*
@@ -121,6 +122,9 @@ class WorkspaceViewModel(
     fun applySettings(settings: AppSettings) {
         this.settings = settings
         engine.setDisplayFormat(settings.decimals, settings.showUnits)
+        ui.value.project?.let { project ->
+            mutableUi.value = ui.value.copy(project = project.withLocalizedStarterTemplates(settings.language))
+        }
     }
 
     private suspend fun createProject(uri: String, mime: String) {
@@ -148,7 +152,7 @@ class WorkspaceViewModel(
                     pages = opened.value.pages,
                     displayUnit = settings.defaultUnit,
                     calibration = blankCalibration,
-                )
+                ).withLocalizedStarterTemplates(settings.language)
                 when (projects.save(project)) {
                     is ProjectResult.Ok -> {
                         // restore rather than setDisplayUnit: a fresh project must not start with an undo step.
@@ -247,7 +251,7 @@ class WorkspaceViewModel(
                         "$suffix · $widthMm × $heightMm mm · 1:$ratio" + if (cameraHeight) " · ≈ EXIF" else ""
                     }, audit,
                 ),
-            )
+            ).withLocalizedStarterTemplates(settings.language)
             // Do not delete the PNG if the dialog is torn down while the JSON commit is in flight.
             withContext(NonCancellable) { saved = projects.save(copy) is ProjectResult.Ok }
             return id.takeIf { saved }
@@ -283,7 +287,9 @@ class WorkspaceViewModel(
             is ProjectResult.Ok -> {
                 engine.restore(loaded.value.calibration, loaded.value.displayUnit, loaded.value.measurements)
                 isometric.attach(loaded.value.isometrics, loaded.value.activeIsometricId)
-                mutableUi.value = WorkspaceUiState(project = loaded.value)
+                mutableUi.value = WorkspaceUiState(
+                    project = loaded.value.withLocalizedStarterTemplates(settings.language),
+                )
                 render(loaded.value.selectedPage)
             }
         }
@@ -779,7 +785,7 @@ class WorkspaceViewModel(
         (rawValue(measurement) as? MeasureValue.Length)
             ?.segmentsMeters
             ?.takeIf { it.size > 1 }
-            ?.map { engine.format(MeasureValue.Length(it), measurement.displayUnit) }
+            ?.map { localizedMeasure(settings.language, engine.format(MeasureValue.Length(it), measurement.displayUnit)) }
             .orEmpty()
     fun add(point: DocPoint) { report(engine.addPoint(point)) }
     fun updateLast(point: DocPoint) { report(engine.updateLastPoint(point)) }
@@ -959,7 +965,7 @@ class WorkspaceViewModel(
     fun setUnit(unit: LengthUnit) { engine.setDisplayUnit(unit); persistCriticalChange() }
     fun value(measurement: Measurement): String =
         (engine.evaluate(measurement) as? EngineResult.Ok)
-            ?.let { engine.format(it.value, measurement.displayUnit) }
+            ?.let { localizedMeasure(settings.language, engine.format(it.value, measurement.displayUnit)) }
             .orEmpty()
     fun rawValue(measurement: Measurement): MeasureValue? =
         (engine.evaluate(measurement) as? EngineResult.Ok)?.value

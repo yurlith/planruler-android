@@ -31,7 +31,8 @@ class WorkshopTranslationsTest {
     fun `workshop copy is what localizedUi returns`() {
         workshopMaps.forEach { (language, map) ->
             map.forEach { (english, translated) ->
-                assertEquals("$language: $english", translated, localizedUi(language, "", english))
+                val expected = if (language == AppLanguage.GERMAN) swissGerman(translated) else translated
+                assertEquals("$language: $english", expected, localizedUi(language, "", english))
             }
         }
     }
@@ -71,14 +72,14 @@ class WorkshopTranslationsTest {
     @Test
     fun `workshop trade words follow the offset copy`() {
         val offsetDoesNotFit = "The offset does not fit"
-        assertEquals("Die Etage passt nicht", localizedUi(AppLanguage.GERMAN, "Этаж не помещается", offsetDoesNotFit))
-        assertEquals("Odsadzka się nie mieści", localizedUi(AppLanguage.POLISH, "Этаж не помещается", offsetDoesNotFit))
-        assertEquals("La baïonnette ne passe pas", localizedUi(AppLanguage.FRENCH, "Этаж не помещается", offsetDoesNotFit))
-        assertEquals("Lo sfalsamento non ci sta", localizedUi(AppLanguage.ITALIAN, "Этаж не помещается", offsetDoesNotFit))
+        assertEquals("Die Etage passt nicht", localizedUi(AppLanguage.GERMAN, "Отступ не помещается", offsetDoesNotFit))
+        assertEquals("Odsadzka się nie mieści", localizedUi(AppLanguage.POLISH, "Отступ не помещается", offsetDoesNotFit))
+        assertEquals("La baïonnette ne passe pas", localizedUi(AppLanguage.FRENCH, "Отступ не помещается", offsetDoesNotFit))
+        assertEquals("Lo sfalsamento non ci sta", localizedUi(AppLanguage.ITALIAN, "Отступ не помещается", offsetDoesNotFit))
         assertEquals("Baugruppe", localizedUi(AppLanguage.GERMAN, "Монтажный узел", "Installation job"))
         assertEquals("Zespół montażowy", localizedUi(AppLanguage.POLISH, "Монтажный узел", "Installation job"))
-        assertEquals("Anreißmaße ab Startpunkt", localizedUi(AppLanguage.GERMAN, "", "Set-out from the start point"))
-        assertEquals("Schweißspalt", localizedUi(AppLanguage.GERMAN, "Зазор", "Weld gap"))
+        assertEquals("Anreissmasse ab Startpunkt", localizedUi(AppLanguage.GERMAN, "", "Set-out from the start point"))
+        assertEquals("Schweissspalt", localizedUi(AppLanguage.GERMAN, "Зазор", "Weld gap"))
         assertEquals(
             "Przy 45° potrzeba co najmniej 820 mm wzdłuż trasy, teraz jest 600.0 mm.",
             localizedUi(AppLanguage.POLISH, "", "At %1\$s the run needs at least %2\$s mm, now %3\$s mm.")
