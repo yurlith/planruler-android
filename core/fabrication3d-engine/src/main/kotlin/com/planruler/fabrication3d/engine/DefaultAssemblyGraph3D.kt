@@ -196,6 +196,7 @@ internal class DefaultAssemblyGraph3D(
         val neighbours = assembly.connections
             .flatMap { listOf(it.first.partId to it.second.partId, it.second.partId to it.first.partId) }
             .toSet()
+        val partsBeside = neighbours.groupBy({ it.first }, { it.second }).mapValues { it.value.toSet() }
         val segments = assembly.parts.flatMap(Centerline3D::of)
         val issues = mutableListOf<AssemblyIssue3D>()
         for (i in segments.indices) {
@@ -204,6 +205,9 @@ internal class DefaultAssemblyGraph3D(
                 val second = segments[j]
                 if (first.partId == second.partId) continue
                 if ((first.partId to second.partId) in neighbours) continue
+                // Parts on both sides of one small elbow or short pipe are closer than a diameter by
+                // design: the run turns away between them, it does not cross itself.
+                if (partsBeside[first.partId].orEmpty().any { it in partsBeside[second.partId].orEmpty() }) continue
                 val required = first.outerRadiusMm + second.outerRadiusMm + clearanceMm
                 val distance = Centerline3D.distance(first.start, first.end, second.start, second.end)
                 if (distance < required - CLEARANCE_EPSILON_MM) {

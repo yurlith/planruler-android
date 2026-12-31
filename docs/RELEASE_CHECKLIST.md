@@ -21,16 +21,16 @@ this review stay open and are marked "reported". The previous checklist, for the
 - [x] README, F-Droid recipe, store description and release notes updated to 1.16.0;
       store release notes are within 500 characters
 
-## Checked on an API 35 emulator, before the last changes in PR 13 and 14
+## Checked on an API 35 emulator with test builds
 
-- [x] Cuts, Z dimensions, 45° offsets, a 5 m wall on a 1:50 PDF and the photo scale on synthetic photos
-- [x] Translation coverage and `verifyOfflinePrivacy` Gradle tasks
-- [x] Debug and preview APK build, install and run without crashes
-- [ ] Full UI test suite: 80 of 89 passed; the two plan failures were fixed later, and six of the
-      other seven also fail without these changes (some look for screens removed in 1.7.0)
+- [x] Cuts, Z dimensions, height and angles in the 3D editor, isometry, drawings and PDF (Russian, German)
+- [x] 45° offsets, a 5 m wall on a 1:50 PDF, the photo scale on synthetic photos
+- [x] Unit tests, translation coverage and `verifyOfflinePrivacy`
 - [x] Backup from 2.3.0 (`com.planruler.field`) restores in 1.16.0: projects, scale, measurements, 3D job
-- [ ] "Locate file" reconnects a restored project to its PDF or photo
-- [ ] Same checks on the final commit, including Z, height and angles in the 3D editor
+- [x] "Locate file" reconnects a restored project to its PDF or photo; a different file needs confirmation
+- [x] Unsaved 3D sizes survive rotation; a point tapped right after calibration is placed
+- [ ] Full UI test suite: 83 of 90 passed. Two failures were fixed later and pass; the other five
+      look for screens or controls that changed in 1.7.0 and need rewriting
 
 ## Reported in PR 7, not repeated here
 
@@ -42,7 +42,7 @@ this review stay open and are marked "reported". The previous checklist, for the
 - [ ] Real system SAF, `force-stop` restoration and large-document renderer stress on the release candidate
 - [ ] Independent Poppler/CSV/JSON export validation
 - [ ] Full privacy and security review, including `PRIVACY.md` after CRM left the navigation
-- [ ] Store screenshots: the current ones predate the 1.9.0 design
+- [ ] Store screenshots: new ones are taken, not yet added to the listing and the site
 
 ## Owner steps
 
