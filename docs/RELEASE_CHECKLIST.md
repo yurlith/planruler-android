@@ -1,6 +1,6 @@
 # Release checklist
 
-Release: **1.16.0 (11600)**. Code checked: `f5acc06`. Reviewed: 2026-12-31.
+Release: **1.16.0 (11600)**, PR 7 with PR 9–16. Reviewed: 2026-12-31.
 
 A box is ticked only for what was checked again for this release. Results reported
 in [PR 7](https://github.com/yurlith/planruler-android/pull/7) but not repeated in
@@ -11,8 +11,7 @@ this review stay open and are marked "reported". The previous checklist, for the
 
 - [x] `versionName` 1.16.0 and `versionCode` 11600 in `app/build.gradle.kts`, higher than 1.6.0 (10600)
 - [x] Gradle wrapper 8.11.1 and Android Gradle Plugin 8.9.1
-- [x] Unit tests, Android lint, unsigned release APK and preview APK:
-      [CI run on f5acc06](https://github.com/yurlith/planruler-android/actions/runs/50156267730) passed
+- [ ] Unit tests, Android lint, unsigned release APK and preview APK on the combined branch: see the CI run of PR 8
 - [x] Architecture rules: no matches for the forbidden imports of
       `scripts/check_architecture.ps1` (same patterns run with grep, not the script itself)
 - [x] Main manifest has no `INTERNET` permission; Android cloud backup is disabled
@@ -22,11 +21,17 @@ this review stay open and are marked "reported". The previous checklist, for the
 - [x] README, F-Droid recipe, store description and release notes updated to 1.16.0;
       store release notes are within 500 characters
 
+## Checked on an API 35 emulator, before the last changes in PR 13 and 14
+
+- [x] Cuts, Z dimensions, 45° offsets, a 5 m wall on a 1:50 PDF and the photo scale on synthetic photos
+- [x] Translation coverage and `verifyOfflinePrivacy` Gradle tasks
+- [x] Debug and preview APK build, install and run without crashes
+- [ ] Full UI test suite: 80 of 89 passed; the two plan failures were fixed later, and six of the
+      other seven also fail without these changes (some look for screens removed in 1.7.0)
+- [ ] Same checks on the final commit, including Z, height and angles in the 3D editor
+
 ## Reported in PR 7, not repeated here
 
-- [ ] UI tests on API 35 (38 reported as passed)
-- [ ] Translation coverage and `verifyOfflinePrivacy` Gradle tasks (part of `check`; CI does not run them)
-- [ ] Debug APK
 - [ ] Update over an older test version keeps projects (last reported for 1.14.1)
 
 ## Open, no result for 1.16.0
@@ -39,7 +44,8 @@ this review stay open and are marked "reported". The previous checklist, for the
 
 ## Owner steps
 
-- [ ] Merge PR 7 and the release documentation, then tag `v1.16.0` (the F-Droid recipe refers to this tag)
+- [ ] Projects moved from the 2.x test app (`com.planruler.field`) with a backup
+- [ ] Merge the release branch into `main`, then tag `v1.16.0` (the F-Droid recipe refers to this tag)
 - [ ] Minified release APK and AAB signed with the owner's key
 - [ ] Signature verified with `apksigner`, certificate matches the published 1.5.0 APK
 - [ ] Signed APK installed over 1.5.0; projects are kept

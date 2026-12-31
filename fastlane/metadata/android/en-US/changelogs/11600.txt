@@ -1,7 +1,7 @@
 - Draw pipe isometrics with 1 mm snapping, branches and crossings.
 - Attach Nussbaum and Geberit flanges, tees and reducers to see the pipe cut length.
 - Search 1,094 fittings offline by article, size or Z dimension.
-- Calculate plain and rolling offsets and send them to a drawing.
-- Straighten a photo of a flat sheet by its four corners.
-- Smoother navigation on dense plans.
+- Calculate 45° and rolling offsets for Nussbaum, Geberit and weld steel.
+- Find a plan's scale from a photo with dimensions.
+- Sharp PDF at every zoom.
 - New compact design. CRM, heating and hydraulics sections are no longer in the menu.
