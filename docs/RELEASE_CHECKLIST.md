@@ -1,37 +1,52 @@
 # Release checklist
 
-- [x] Gradle wrapper 8.11.1 and Android Gradle Plugin 8.9.1
-- [x] Unit tests
-- [x] Architecture check
-- [x] Android lint: 0 errors; warnings explained
-- [x] Instrumented tests on API 26 and API 35
-- [x] Real system SAF OpenDocument/CreateDocument E2E
-- [x] Measurement edit, properties and snapping UI
-- [x] Polish/English/German language choice and persistence; Russian compatibility
-- [x] Activity recreation and real `force-stop` cold restoration
-- [x] A4/A3/A0/large-PNG renderer stress without OOM
-- [x] Debug APK
-- [x] Minified signed release AAB and APK
-- [x] Dedicated Google Play upload key, kept outside version control
-- [x] App icon and branding
-- [x] No repository secrets/signing keys
-- [x] Privacy and security review
-- [x] Separate full Compose PDF, PNG, rotated-JPEG and corrupt-document journeys
-- [x] Independent Poppler/CSV/JSON export validation
-- [x] Modern Material 3 UI, readable tool colors and animated transitions
-- [x] Export replaces an existing target file instead of overwriting its prefix
-- [x] Annotated PDF carries project name, timestamp, units, calibration, legend
-- [x] Export options (legend, scale, CSV delimiter) reach the export request
-- [x] Layers UI: visibility, lock, rename, delete, move measurement
-- [x] Tiled rendering of the visible rectangle above the page render density
-- [x] Page revisions: replace, 2/3-point alignment, overlay and review workflow
-- [x] Revision history and review state in JSON/CSV/PDF exports
-- [ ] Human manual smoke and visual third-party viewer interoperability
-- [x] Signed release APK smoke-tested on Android Emulator API 35
-- [ ] Google Play App Signing enrollment and Play pre-launch report
-- [ ] Real-device field test
+Release: **1.16.0 (11600)**. Code checked: `f5acc06`. Reviewed: 2026-12-31.
 
-Current honest status: **SIGNED RELEASE CANDIDATE pending human acceptance**.
-Automatic technical RC gates and the signed-release emulator smoke test pass.
-Google Play setup, pre-launch report, human third-party-viewer acceptance and
-real-device field testing remain external production gates.
+A box is ticked only for what was checked again for this release. Results reported
+in [PR 7](https://github.com/yurlith/planruler-android/pull/7) but not repeated in
+this review stay open and are marked "reported". The previous checklist, for the
+1.5–1.6 releases, is in the Git history of this file.
+
+## Verified for 1.16.0
+
+- [x] `versionName` 1.16.0 and `versionCode` 11600 in `app/build.gradle.kts`, higher than 1.6.0 (10600)
+- [x] Gradle wrapper 8.11.1 and Android Gradle Plugin 8.9.1
+- [x] Unit tests, Android lint, unsigned release APK and preview APK:
+      [CI run on f5acc06](https://github.com/yurlith/planruler-android/actions/runs/50156267730) passed
+- [x] Architecture rules: no matches for the forbidden imports of
+      `scripts/check_architecture.ps1` (same patterns run with grep, not the script itself)
+- [x] Main manifest has no `INTERNET` permission; Android cloud backup is disabled
+- [x] No keystore or `keystore.properties` in the tracked files or in the fetched Git history;
+      no private keys found in the tracked files
+- [x] Fitting data: both importers pass `--check` (461 Nussbaum and 633 Geberit articles)
+- [x] README, F-Droid recipe, store description and release notes updated to 1.16.0;
+      store release notes are within 500 characters
+
+## Reported in PR 7, not repeated here
+
+- [ ] UI tests on API 35 (38 reported as passed)
+- [ ] Translation coverage and `verifyOfflinePrivacy` Gradle tasks (part of `check`; CI does not run them)
+- [ ] Debug APK
+- [ ] Update over an older test version keeps projects (last reported for 1.14.1)
+
+## Open, no result for 1.16.0
+
+- [ ] Instrumented tests on API 26
+- [ ] Real system SAF, `force-stop` restoration and large-document renderer stress on the release candidate
+- [ ] Independent Poppler/CSV/JSON export validation
+- [ ] Full privacy and security review, including `PRIVACY.md` after CRM left the navigation
+- [ ] Store screenshots: the current ones predate the 1.9.0 design
+
+## Owner steps
+
+- [ ] Merge PR 7 and the release documentation, then tag `v1.16.0` (the F-Droid recipe refers to this tag)
+- [ ] Minified release APK and AAB signed with the owner's key
+- [ ] Signature verified with `apksigner`, certificate matches the published 1.5.0 APK
+- [ ] Signed APK installed over 1.5.0; projects are kept
+- [ ] SHA-256 of the signed APK published on the site
+- [ ] Human manual smoke and visual third-party viewer interoperability
+- [ ] Real-device field test
+- [ ] Google Play pre-launch report
+
+Current status: **NOT READY TO PUBLISH**. The code builds and its automated checks
+pass; signing, device acceptance and store steps remain.

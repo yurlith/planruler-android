@@ -20,9 +20,13 @@ Description: |-
   layer, material and template, then export results as CSV, JSON or annotated
   PDF.
 
-  The workshop includes pipe and fabrication calculations, flange-offset
-  geometry, cutting lengths, welding gaps, bolt-circle data and stock-cut
-  planning. An optional local CRM stores clients and work orders on the device.
+  Draw pipe isometrics on a grid with exact lengths, branches and crossings.
+  Attach flanges, tees and reducers from the offline Nussbaum and Geberit
+  reference to see the pipe cut length, then export PDF, SVG, DXF or a CSV bill
+  of materials.
+
+  The pipe tools also cover plain and rolling offsets, a 3D workshop, flange
+  data, welding gaps and stock-cut planning.
 
   The app has no cloud account, advertising, analytics or tracking SDK and does
   not request Internet access.
@@ -45,7 +49,14 @@ Builds:
     gradle:
       - yes
 
+  - versionName: 1.16.0
+    versionCode: 11600
+    commit: v1.16.0
+    subdir: app
+    gradle:
+      - yes
+
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.6.0
-CurrentVersionCode: 10600
+CurrentVersion: 1.16.0
+CurrentVersionCode: 11600

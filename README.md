@@ -4,8 +4,8 @@
 [![Android CI](https://github.com/yurlith/planruler-android/actions/workflows/android.yml/badge.svg)](https://github.com/yurlith/planruler-android/actions/workflows/android.yml)
 
 PlanRuler is an offline-first Android application for installers who need to
-measure PDF and image plans, calculate materials and workshop geometry, and
-manage projects without an engineering-style interface or cloud account.
+measure PDF and image plans, draw pipe isometrics and calculate cut lengths
+without an engineering-style interface or cloud account.
 
 The complete source for the Android application is published here for F-Droid
 and independent review. The release website and direct APK download remain at
@@ -18,11 +18,12 @@ Offline-first Android-приложение для измерений по PDF, P
 - проекты и повторное открытие;
 - безопасное удаление проектов в локальную корзину, восстановление и отдельное
   необратимое удаление;
-- локальные профили с PIN, клиенты и заказы CRM без сервера; чувствительные поля
-  шифруются ключом Android Keystore;
 - переносимый зашифрованный `.planruler-backup` через системный выбор файла;
-- предварительный теплотехнический расчёт с протоколом формул, гидравлика
-  Darcy-Weisbach и общий с чертежом контур тёплого пола;
+- быстрый расчёт этажа (простого и в двух плоскостях) с длиной реза и переносом
+  в изометрический чертёж;
+- офлайн-каталог: размеры труб и справочник фитингов Nussbaum и Geberit
+  (1094 артикула, см. `docs/catalog/README.md`);
+- выравнивание фото плоского листа по четырём углам (см. `docs/PHOTO_MEASUREMENT.md`);
 - SAF-импорт PDF/PNG/JPEG с persistable URI permission;
 - инспектор данных фото: EXIF-оптика, полный XMP/extended-XMP, GDepth и
   concatenated Dynamic Depth decoder, единая метрическая карта независимо от
@@ -39,7 +40,9 @@ Offline-first Android-приложение для измерений по PDF, P
   подсчёт отводов в строке итогов;
 - изометрические схемы трубопроводов: изометрическая и фронтальная сетка, рисование
   по осям с шагом длины, точные длины, арматура и приборы, отметки уровней, размеры,
-  обозначения систем, построение схемы по плану, ведомость и экспорт SVG/DXF/CSV;
+  обозначения систем, построение схемы по плану, ведомость и экспорт PDF/SVG/DXF/CSV;
+- фланцы, тройники и переходы из каталога на концах труб изометрии: длина реза
+  с вычетом Z, привязка с шагом от 1 мм;
 - undo/redo, автосохранение, атомарный JSON и backup;
 - CSV, versioned JSON и annotated PDF export с легендой, масштабом, датой и
   названием проекта; разделитель CSV и состав PDF задаются в настройках;
@@ -81,11 +84,13 @@ java '-Dfile.encoding=UTF-8' -classpath .\gradle\wrapper\gradle-wrapper.jar org.
 Нужны JDK 17+ и Android SDK 36. Release AAB/APK подписываются локальным Play upload key
 из игнорируемого `keystore.properties`; ключи и пароли не хранятся в репозитории.
 
-Статус: `1.6.0`, open-source release. Предварительные HVAC-расчёты
-не являются заявлением соответствия SIA/DIN: нормативные профили заблокированы
-до сверки по лицензированным текстам и подписанным контрольным примерам.
-Актуальные проверки и ограничения описаны в `docs/TEST_REPORT.md` и
-`docs/LOCAL_HVAC_CRM_IMPLEMENTATION_2026-08-14.md`.
+Версия: `1.16.0` (`11600`), open-source. Описание выпуска — `docs/RELEASE_1.16.0.md`,
+состояние проверок — `docs/RELEASE_CHECKLIST.md`, ограничения — `docs/KNOWN_LIMITATIONS.md`.
+Расчёты предварительные: перед изготовлением сверяйте размеры с инструкцией
+производителя и контрольным замером.
+
+Разделы CRM, гидравлики и теплового расчёта убраны из навигации начиная с 1.7.0.
+Их код остаётся в репозитории, сохранённые данные CRM не удаляются.
 
 ## Open-source and F-Droid build
 
