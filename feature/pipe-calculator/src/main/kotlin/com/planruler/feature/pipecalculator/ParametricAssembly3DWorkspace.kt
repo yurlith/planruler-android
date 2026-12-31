@@ -727,7 +727,7 @@ private fun AssemblyStatsSummary(assembly: ParametricAssembly3D, text: Workspace
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text.supportSpan(workspaceNumber(supportSpanM)),
+                measured(text.supportSpan(workspaceNumber(supportSpanM))),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )

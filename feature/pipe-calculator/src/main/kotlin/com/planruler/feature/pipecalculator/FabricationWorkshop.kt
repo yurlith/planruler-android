@@ -154,8 +154,6 @@ internal fun FabricationWorkshop(
         if (jobsState.persistedRevision > 0) onProjectsChanged()
     }
 
-    // What was typed before any job existed; a new job starts from it instead of from defaults.
-    var unsaved by remember { mutableStateOf(scratch) }
     val manager: @Composable () -> Unit = {
         InstallationJobManager(
             language = language,
@@ -164,7 +162,8 @@ internal fun FabricationWorkshop(
             onJob = jobsViewModel::selectJob,
             onCreate = { name ->
                 val hasJob = jobsState.selectedJob?.takeIf { it.deletedAtEpochMs == null } != null
-                jobsViewModel.createJob(name, seed = unsaved.takeUnless { hasJob })
+                // A new job starts from what was typed before any job existed, not from defaults.
+                jobsViewModel.createJob(name, seed = jobsViewModel.unsaved.takeUnless { hasJob })
             },
             onRename = jobsViewModel::renameJob,
             onDuplicate = jobsViewModel::duplicateJob,
@@ -187,18 +186,19 @@ internal fun FabricationWorkshop(
         // No project or no job yet must not be a dead end: the fitter calculates straight away,
         // and "New job" keeps the sizes already entered.
         key(scratch.id.value) {
+            val restored = remember { jobsViewModel.unsaved?.copy(name = scratch.name) ?: scratch }
             FabricationWorkshopEditor(
                 language = language,
                 fabrication3d = fabrication3d,
-                job = scratch,
+                job = restored,
                 managerContent = {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         manager()
                         if (projectId != null) PersistenceNotice(language, hasProjects = true)
                     }
                 },
-                onAutosave = { unsaved = it },
-                onSaveNow = { unsaved = it },
+                onAutosave = { jobsViewModel.unsaved = it },
+                onSaveNow = { jobsViewModel.unsaved = it },
                 settings = settings,
                 onSettings = onSettings,
             )

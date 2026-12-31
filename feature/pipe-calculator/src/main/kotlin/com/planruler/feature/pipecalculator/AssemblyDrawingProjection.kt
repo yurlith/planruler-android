@@ -320,6 +320,22 @@ internal object AssemblyDrawingGenerator {
     }
 }
 
+/** The first of [candidates] inside [area] that covers no earlier caption, or the least covered one. */
+internal fun freeCaptionBox(
+    candidates: List<DrawingBounds2D>,
+    occupied: List<DrawingBounds2D>,
+    area: DrawingBounds2D,
+): DrawingBounds2D {
+    fun DrawingBounds2D.overlap(other: DrawingBounds2D): Double =
+        (min(maxX, other.maxX) - max(minX, other.minX)).coerceAtLeast(0.0) *
+            (min(maxY, other.maxY) - max(minY, other.minY)).coerceAtLeast(0.0)
+    val inside = candidates.filter {
+        it.minX >= area.minX && it.maxX <= area.maxX && it.minY >= area.minY && it.maxY <= area.maxY
+    }.ifEmpty { candidates.take(1) }
+    return inside.firstOrNull { box -> occupied.none { box.overlap(it) > 0.0 } }
+        ?: inside.minBy { box -> occupied.sumOf { box.overlap(it) } }
+}
+
 internal fun pickDrawingPart(
     drawing: AssemblyDrawing2D,
     viewport: DrawingViewport2D,

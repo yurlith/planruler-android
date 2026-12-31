@@ -171,4 +171,16 @@ class AssemblyDrawingProjectionTest {
             if (language != AppLanguage.RUSSIAN) assertFalse(texts.any { Regex("[а-яА-Я]").containsMatchIn(it) })
         }
     }
+
+    @Test fun `a caption moves off an earlier one and stays on the sheet`() {
+        val area = DrawingBounds2D(0.0, 0.0, 100.0, 100.0)
+        fun box(x: Double, y: Double) = DrawingBounds2D(x, y, x + 40.0, y + 10.0)
+        val taken = box(20.0, 20.0)
+        assertEquals(taken, freeCaptionBox(listOf(taken, box(20.0, 40.0)), emptyList(), area))
+        assertEquals(
+            box(20.0, 40.0),
+            freeCaptionBox(listOf(taken, box(80.0, 20.0), box(20.0, 40.0)), listOf(taken), area),
+        )
+        assertEquals(box(50.0, 25.0), freeCaptionBox(listOf(taken, box(50.0, 25.0)), listOf(taken), area))
+    }
 }

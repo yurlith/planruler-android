@@ -441,7 +441,7 @@ private fun VerificationCalibration(
             }
             errorPercent?.let {
                 Text(
-                    text.controlDifference(formatCalibrationNumber(it)),
+                    measured(text.controlDifference("%.2f".format(java.util.Locale.US, it))),
                     style = MaterialTheme.typography.titleSmall,
                     color = if (it <= 1.0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
