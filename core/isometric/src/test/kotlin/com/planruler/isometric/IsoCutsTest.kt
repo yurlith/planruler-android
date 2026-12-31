@@ -208,6 +208,23 @@ class IsoCutsTest {
         assertNull(cut(pipe).lengthMm)
     }
 
+    /** Published 40/40/45 contradicts the mirror symmetry of the run, so no length may be offered. */
+    @Test fun teeWithContradictoryPublishedZWithholdsEveryCut() {
+        val conflicting = FittingCatalog.entries.filter { it.hasConflictingRunZ }
+        assertEquals(listOf("84242.48"), conflicting.map { it.article })
+        val sizes = SwissPipeLibrary.sizes("optiflex", "Flowpress formstabil")
+        fun flowpress(d: Double) = SwissPipeLibrary.spec(sizes.single { it.size.outsideMm == d }, IsoPipeSystem.COLD_WATER)
+        val incoming = runPipe(flowpress(50.0))
+        val node = incoming.endNodeId
+        val outgoing = runPipe(flowpress(50.0), from = node)
+        val branch = runPipe(flowpress(25.0), Vec3(0.0, 0.0, 500.0), node)
+        fit(node, "84242.48")
+        for (run in listOf(incoming, outgoing, branch)) {
+            assertEquals(IsoCutIssue.MISSING_Z, cut(run).issue)
+            assertNull(cut(run).lengthMm)
+        }
+    }
+
     @Test fun componentsBlockTheCutUntilTheirDimensionsAreKnown() {
         val pipe = runPipe(spec("optipress", 22))
         val inline = engine.addComponent(IsoComponentKind.BALL_VALVE, pipe.pipeId).ok()

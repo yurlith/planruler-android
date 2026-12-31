@@ -64,7 +64,8 @@ internal data class IsometricOffsetDraft(
 
     fun plan(): IsometricOffsetPlan? = calculate(withCuts = true).plan
 
-    fun calculate(withCuts: Boolean): OffsetEvaluation {
+    /** [minimumMm] is the shortest pipe that can be pressed at both ends, when the system publishes one. */
+    fun calculate(withCuts: Boolean, minimumMm: Double? = null): OffsetEvaluation {
         fun invalid(error: OffsetIssue) = OffsetEvaluation(null, error)
         fun parse(value: String) = isoDecimal(value)?.takeIf { it in 0.0..500_000.0 }
         val h = parse(height) ?: return invalid(OffsetIssue.HEIGHT)
@@ -87,6 +88,8 @@ internal data class IsometricOffsetDraft(
         val cuts = if (withCuts) {
             val lengths = listOf(before - allowance - g, result.cutLengthMm, after - allowance - g)
             if (lengths.any { it < 1.0 }) return invalid(OffsetIssue.TOO_SHORT)
+            // Only the piece between the two elbows is pressed at both ends here.
+            if (minimumMm != null && result.cutLengthMm + 1e-8 < minimumMm) return invalid(OffsetIssue.BELOW_MINIMUM)
             lengths
         } else emptyList()
         return OffsetEvaluation(IsometricOffsetPlan(
@@ -96,7 +99,7 @@ internal data class IsometricOffsetDraft(
     }
 }
 
-internal enum class OffsetIssue { HEIGHT, ROLL, ANGLE, DIRECTION, LEAD, TAIL, RADIUS, TAKEOUT, GAP, TOO_SHORT }
+internal enum class OffsetIssue { HEIGHT, ROLL, ANGLE, DIRECTION, LEAD, TAIL, RADIUS, TAKEOUT, GAP, TOO_SHORT, BELOW_MINIMUM }
 
 internal data class OffsetEvaluation(val plan: IsometricOffsetPlan?, val issue: OffsetIssue?)
 

@@ -72,7 +72,7 @@ object IsoCuts {
      * Place the node at ONE stop. Never charge that distance to both adjoining pipes. */
     private fun makeJoint(row: Fitting, ports: List<IsoPipeId?>, reference: Int?): IsoJoint {
         val z = ports.indices.map { i ->
-            if (i == reference) 0.0 else row.dimensions[symbol(row, i)]
+            if (row.hasConflictingRunZ) null else if (i == reference) 0.0 else row.dimensions[symbol(row, i)]
         }
         return IsoJoint(row.article, row.kind, row.diameters, ports, z, reference)
     }
@@ -204,7 +204,7 @@ object IsoCuts {
         val b = end(network, pipe, pipe.to)
         val span = network.length(pipe)
         val net = span - (a.zMm ?: 0.0) - (b.zMm ?: 0.0)
-        val min = if (a.article != null && b.article != null) minimum(pipe.spec) else null
+        val min = if (a.article != null && b.article != null) PressSpacing.minimumMm(pipe.spec) else null
         val issue = a.issue ?: b.issue ?: when {
             network.componentsOn(pipe.id).isNotEmpty() -> IsoCutIssue.COMPONENT
             !net.isFinite() || net < 0.1 -> IsoCutIssue.TOO_SHORT
@@ -213,29 +213,4 @@ object IsoCuts {
         }
         return IsoCut(pipe, span, a, b, min, issue)
     }
-
-    // Optipress Aquaplus §5.12.1 and Therm §5.10.1, minimum pipe between two presses.
-    private fun minimum(spec: IsoPipeSpec): Double? = if (spec.libraryFamilyId == "optipress") {
-        when (spec.outsideDiameterMm) {
-            15.0, 18.0 -> 44.0
-            22.0 -> 46.0
-            28.0 -> 48.0
-            35.0 -> 62.0
-            42.0 -> 87.0
-            54.0 -> 105.0
-            64.0 -> 101.0
-            76.1, 88.9 -> 115.0
-            108.0 -> 135.0
-            else -> null
-        }
-    } else if (spec.libraryFamilyId == "optiflex" && spec.libraryVariant == "Flowpress formstabil") {
-        // Nussbaum CH Optiflex §5.9.2–5.9.4, tables 19 and 21 (Flowpress only).
-        when (spec.outsideDiameterMm) {
-            16.0, 20.0 -> 36.0
-            25.0, 32.0 -> 46.0
-            40.0, 50.0 -> 57.0
-            63.0 -> 60.0
-            else -> null
-        }
-    } else null
 }

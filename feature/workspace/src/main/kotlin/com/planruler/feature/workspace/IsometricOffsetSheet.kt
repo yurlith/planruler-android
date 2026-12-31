@@ -14,9 +14,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.planruler.isometric.IsoAxis
+import com.planruler.isometric.IsoCutIssue
 import com.planruler.model.AppLanguage
 import com.planruler.model.IsoOffsetRequest
 import com.planruler.model.IsoPipeSpec
+import com.planruler.model.PressSpacing
 import com.planruler.model.SwissPipeLibrary
 import com.planruler.model.ElbowCatalog
 import com.planruler.designsystem.component.OffsetPipeBar
@@ -70,7 +72,8 @@ internal fun IsoOffsetSheet(
     val draft = IsometricOffsetDraft(height, angle, radius, gap, lead, tail, forward, towards,
         takeout = actualZ.takeIf { useZ }, roll = roll, reverseRoll = reverseRoll)
     val geometry = draft.calculate(withCuts = false)
-    val result = if (withCuts) draft.calculate(withCuts = true) else geometry
+    val minimum = if (useZ) PressSpacing.minimumMm(chosenSpec) else null
+    val result = if (withCuts) draft.calculate(withCuts = true, minimumMm = minimum) else geometry
     val plan = result.plan
     val size = spec.outsideDiameterMm?.let { "Ø " + sizes.number(it) }
         ?: spec.nominalDiameter?.let { "DN $it" }.orEmpty()
@@ -181,7 +184,11 @@ internal fun IsoOffsetSheet(
                 color = if (plan == null) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                     if (plan == null) {
-                        Text(copy.issue(requireNotNull(result.issue), text), style = MaterialTheme.typography.bodyMedium)
+                        val issue = requireNotNull(result.issue)
+                        val cutText = IsoCutText(language)
+                        Text(if (issue == OffsetIssue.BELOW_MINIMUM && minimum != null)
+                            cutText.issue(IsoCutIssue.BELOW_MINIMUM) + " · " + cutText.minimum + " " + cutText.mm(minimum)
+                            else copy.issue(issue, text), style = MaterialTheme.typography.bodyMedium)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(if (withCuts) sizes.cutLength else copy.centres, Modifier.weight(1f),
@@ -356,7 +363,7 @@ private class OffsetSheetText(private val language: AppLanguage) {
             OffsetIssue.RADIUS -> "R"
             OffsetIssue.TAKEOUT -> "Z"
             OffsetIssue.GAP -> gap
-            OffsetIssue.TOO_SHORT -> return text.offsetInvalid
+            OffsetIssue.TOO_SHORT, OffsetIssue.BELOW_MINIMUM -> return text.offsetInvalid
         }
         return when (issue) {
             OffsetIssue.RADIUS, OffsetIssue.TAKEOUT -> t("Для расчёта реза укажите $field отвода.",
