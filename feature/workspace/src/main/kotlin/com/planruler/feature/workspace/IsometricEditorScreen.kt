@@ -513,6 +513,7 @@ fun IsometricEditorScreen(
                 showLibrary = true
             },
             onWholeLine = { if (viewModel.isoEdit { applyProductToLine(cutPipe.id) } != null) haptic() },
+            onWeldGap = { mm -> viewModel.isoEdit { setWeldGap(mm) } },
             onClose = { cutEnd = null })
     }
 

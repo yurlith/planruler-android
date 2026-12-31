@@ -23,14 +23,14 @@ internal fun IsoCutDock(language: AppLanguage, network: IsoNetwork, pipe: IsoPip
     val w = remember(language) { IsoCutText(language) }
     val cut = remember(network, pipe) { IsoCuts.of(network, pipe) }
     val colors = MaterialTheme.colorScheme
-    val known = remember(pipe.spec) { SwissPipeLibrary.entryFor(pipe.spec) != null }
+    val known = remember(pipe.spec) { SwissPipeLibrary.entryFor(pipe.spec) != null || IsoWeld.dn(pipe.spec) != null }
     // A DN alone has no Z: say what to choose instead of a bare warning.
     val label = cut.lengthMm?.let { w.mm(it) } ?: if (known) w.check else w.choosePipe
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         @Composable fun RowScope.end(letter: String, end: IsoEndCut) {
             val joint = network.nodesById[if (letter == "A") pipe.from else pipe.to]?.fitting
-            val part = joint?.kind?.let(w::kind) ?: if (end.automatic) w.kind(FittingKind.ELBOW) else "+ " + w.part
+            val part = joint?.kind?.let(w::kind) ?: if (end.automatic) w.automatic(end) else "+ " + w.part
             OutlinedButton({ open(letter) }, Modifier.weight(1f).testTag("iso-fitting-" + letter.lowercase()),
                 shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 3.dp)) {
                 Text(letter, fontWeight = FontWeight.Bold)
@@ -68,6 +68,7 @@ internal fun IsoCutPanel(
     onSet: (IsoNodeId, IsoPlacement?) -> Unit,
     onPipe: () -> Unit,
     onWholeLine: () -> Unit,
+    onWeldGap: (Double) -> Unit,
     onClose: () -> Unit,
 ) {
     val w = remember(language) { IsoCutText(language) }
@@ -82,7 +83,9 @@ internal fun IsoCutPanel(
             else -> onClose()
         }
     }
-    if (letter.isNotEmpty()) {
+    // Welded steel takes its elbows and tees from the table, so there is no article to pick.
+    val steel = IsoWeld.dn(pipe.spec) != null
+    if (letter.isNotEmpty() && !steel) {
         val allowed by produceState<Set<String>?>(null, network, node) {
             value = withContext(Dispatchers.Default) { IsoCuts.eligible(network, node) }
         }
@@ -111,30 +114,36 @@ internal fun IsoCutPanel(
     ModalBottomSheet(::back, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (letter.isNotEmpty()) {
+            if (letter.isNotEmpty() && !steel) {
                 Text(letter + " · " + w.noParts, color = MaterialTheme.colorScheme.error)
             }
             Text(w.size.cutLength, style = MaterialTheme.typography.titleMedium)
             val entry = SwissPipeLibrary.entryFor(pipe.spec)
-            if (entry == null) Button(onPipe, Modifier.fillMaxWidth().testTag("iso-cut-pipe")) { Text(w.choosePipe) }
+            if (entry == null && !steel) Button(onPipe, Modifier.fillMaxWidth().testTag("iso-cut-pipe")) { Text(w.choosePipe) }
             val sketch = remember(network, pipe) { IsoCuts.sketchPipesOnLine(network, pipe).size }
             if (sketch > 0) OutlinedButton(onWholeLine, Modifier.fillMaxWidth().testTag("iso-cut-line")) { Text(w.wholeLine(sketch)) }
-            val a = cut.a.zMm
-            val b = cut.b.zMm
             cut.lengthMm?.let { mm ->
                 Text(w.mm(mm), style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold)
             }
             cut.issue?.let { Text(w.issue(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium) }
-            val formula = listOf(cut.spanMm, a, b).joinToString(" − ") { it?.let(w::mm) ?: "?" }
+            val formula = (listOf(cut.spanMm) + cut.deductionsMm).joinToString(" − ") { it?.let(w::mm) ?: "?" }
             Text("A–B   " + formula, Modifier.testTag("iso-cut-formula"))
+            if (steel) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val gap = network.sheet.weldGapMm
+                Text(w.weldGap, Modifier.weight(1f))
+                OutlinedButton({ onWeldGap(gap - 0.5) }, Modifier.testTag("iso-weld-less"), enabled = gap >= 0.5) { Text("−") }
+                Text(w.mm(gap), Modifier.padding(horizontal = 10.dp).testTag("iso-weld-gap"), fontWeight = FontWeight.SemiBold)
+                OutlinedButton({ onWeldGap(gap + 0.5) }, Modifier.testTag("iso-weld-more"),
+                    enabled = gap + 0.5 <= IsoWeld.MAX_GAP_MM) { Text("+") }
+            }
             cut.minimumMm?.let { Text(w.minimum + " " + w.mm(it), style = MaterialTheme.typography.bodySmall) }
             listOf("A" to cut.a, "B" to cut.b).forEach { (side, end) ->
                 val id = if (side == "A") pipe.from else pipe.to
                 val joint = network.nodesById[id]?.fitting
                 HorizontalDivider()
                 val row = end.article?.let(IsoCuts::article)
-                val name = row?.kind?.let(w::kind) ?: if (end.automatic) w.kind(FittingKind.ELBOW) else w.open
+                val name = row?.kind?.let(w::kind) ?: if (end.automatic) w.automatic(end) else w.open
                 Text("$side   " + (end.issue?.let(w::issue) ?: name) + "    " + end.symbol + " " +
                     (end.zMm?.let(w::mm) ?: "—"), fontWeight = FontWeight.SemiBold)
                 if (end.article != null) Text(listOfNotNull(row?.manufacturer, end.article,
@@ -147,8 +156,8 @@ internal fun IsoCutPanel(
                     val d = joint.diameters.getOrNull(port)
                     if (d != null) Text((if (row?.isSpigot == true) w.spigot else w.stop) + " Ø" + w.size.number(d))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton({ letter = side }, Modifier.testTag("iso-replace-" + side.lowercase()),
+                if (!steel || joint != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (!steel) OutlinedButton({ letter = side }, Modifier.testTag("iso-replace-" + side.lowercase()),
                         enabled = letter != side) { Text(if (end.article == null) "+ " + w.part else w.replace) }
                     if (joint != null) TextButton({ onSet(id, null) }, Modifier.testTag("iso-remove-" + side.lowercase())) {
                         Text(w.remove, color = MaterialTheme.colorScheme.error)

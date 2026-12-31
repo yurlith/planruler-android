@@ -86,9 +86,11 @@ object IsoTakeoff {
         // still waiting for a fitting is listed with that reason instead of being left out.
         val cuts = sheet.pipes.mapNotNull { pipe ->
             val cut = IsoCuts.of(network, pipe)
-            val open = cut.a.issue == IsoCutIssue.NEED_FITTING || cut.b.issue == IsoCutIssue.NEED_FITTING
+            val ends = listOf(cut.a, cut.b)
+            val open = ends.any { it.issue == IsoCutIssue.NEED_FITTING }
+            val welded = IsoWeld.dn(pipe.spec) != null && ends.any { it.automatic || it.issue != null }
             cut.takeIf {
-                it.a.article != null || it.b.article != null || (open && SwissPipeLibrary.entryFor(pipe.spec) != null)
+                it.a.article != null || it.b.article != null || welded || (open && SwissPipeLibrary.entryFor(pipe.spec) != null)
             }
         }
         val fittings = network.fittings()

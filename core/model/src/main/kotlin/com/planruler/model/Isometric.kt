@@ -146,6 +146,8 @@ data class IsometricSheet(
     val gridStyle: IsoGridStyle = IsoGridStyle.ISOMETRIC,
     /** Z dimensions of the fittings, written next to their joints. */
     val showTakeouts: Boolean = true,
+    /** Gap left at every weld of welded steel, deducted from the cut next to each Z. */
+    val weldGapMm: Double = 2.0,
 )
 
 /**

@@ -403,6 +403,12 @@ class IsometricEngine(
         return IsoResult.Ok(targets.size)
     }
 
+    fun setWeldGap(gapMm: Double): IsoResult<Unit> {
+        if (gapMm !in 0.0..IsoWeld.MAX_GAP_MM) return IsoResult.Error(IsoError.Invalid("Weld gap must be 0 to 10 mm"))
+        if (gapMm != sheet.weldGapMm) commit(sheet.copy(weldGapMm = gapMm))
+        return IsoResult.Ok(Unit)
+    }
+
     fun setDisplay(
         dimensions: Boolean? = null,
         elevations: Boolean? = null,

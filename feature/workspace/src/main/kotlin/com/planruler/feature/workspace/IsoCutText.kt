@@ -2,6 +2,7 @@ package com.planruler.feature.workspace
 
 import com.planruler.designsystem.component.PipeSizeCopy
 import com.planruler.isometric.IsoCutIssue
+import com.planruler.isometric.IsoEndCut
 import com.planruler.model.AppLanguage
 import com.planruler.model.FittingKind
 
@@ -47,6 +48,9 @@ internal class IsoCutText(private val language: AppLanguage) {
         "Use this pipe for the whole line", "Ce tube pour toute la ligne", "Questo tubo per tutta la linea") + " (+$count)"
     val check = t("Проверить", "Prüfen", "Sprawdź", "Check", "Vérifier", "Verifica")
     val minimum = t("Минимум", "Minimum", "Minimum", "Minimum", "Minimum", "Minimo")
+    val weldGap = t("Зазор под сварку", "Schweissspalt", "Szczelina spawalnicza", "Weld gap", "Jeu de soudage", "Gioco di saldatura")
+    val weld = t("Сварной стык", "Schweissnaht", "Spoina", "Butt weld", "Soudure", "Saldatura")
+    fun automatic(end: IsoEndCut) = if (end.kind == FittingKind.COUPLING) weld else kind(end.kind)
     val auto = t("авто", "auto", "auto", "auto", "auto", "auto")
     fun kind(kind: FittingKind) = when (kind) {
         FittingKind.FLANGE -> t("Фланец", "Flansch", "Kołnierz", "Flange", "Bride", "Flangia")

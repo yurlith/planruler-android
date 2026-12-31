@@ -17,6 +17,10 @@ data class IsoEndCut(
     val symbol: String = "Z",
     val issue: IsoCutIssue? = null,
     val automatic: Boolean = false,
+    /** Kind of an [automatic] fitting. */
+    val kind: FittingKind = FittingKind.ELBOW,
+    /** Weld gap deducted besides [zMm]; zero for press fittings and open ends. */
+    val gapMm: Double = 0.0,
 )
 
 data class IsoCut(
@@ -27,7 +31,10 @@ data class IsoCut(
     val minimumMm: Double?,
     val issue: IsoCutIssue?,
 ) {
-    val lengthMm: Double? get() = if (issue == null && a.zMm != null && b.zMm != null) spanMm - a.zMm - b.zMm else null
+    val lengthMm: Double? get() = if (issue == null && a.zMm != null && b.zMm != null) spanMm - a.zMm - b.zMm - a.gapMm - b.gapMm else null
+
+    /** Everything subtracted from [spanMm], in the order it is written out. */
+    val deductionsMm: List<Double?> get() = listOf(a.zMm, b.zMm) + listOf(a.gapMm, b.gapMm).filter { it > 0.0 }
 }
 
 /** All calculations use true 3D length. Display rounding happens only in the UI. */
@@ -215,6 +222,9 @@ object IsoCuts {
         if (network.componentsAt(node).isNotEmpty()) return IsoEndCut(issue = IsoCutIssue.COMPONENT)
         val pipes = network.incident[node].orEmpty()
         if (pipes.size == 1) return IsoEndCut(zMm = 0.0)
+        if (IsoWeld.dn(pipe.spec) != null) {
+            return IsoWeld.end(network, pipe, node) ?: IsoEndCut(issue = IsoCutIssue.MISSING_Z)
+        }
         if (pipes.size == 2 && pipes.all { it.spec.system == pipe.spec.system }) {
             val angle = network.fittingAt(node)?.angleDeg
             if (angle != null) {
@@ -231,7 +241,7 @@ object IsoCuts {
         val a = end(network, pipe, pipe.from)
         val b = end(network, pipe, pipe.to)
         val span = network.length(pipe)
-        val net = span - (a.zMm ?: 0.0) - (b.zMm ?: 0.0)
+        val net = span - (a.zMm ?: 0.0) - (b.zMm ?: 0.0) - a.gapMm - b.gapMm
         val min = if (a.article != null && b.article != null) PressSpacing.minimumMm(pipe.spec) else null
         val issue = a.issue ?: b.issue ?: when {
             network.componentsOn(pipe.id).isNotEmpty() -> IsoCutIssue.COMPONENT

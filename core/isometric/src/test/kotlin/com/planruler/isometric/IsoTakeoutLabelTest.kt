@@ -117,4 +117,37 @@ class IsoTakeoutLabelTest {
         run(Vec3(0.0, 600.0, 0.0), b.endNodeId, dn20.copy(nominalDiameter = 32))
         assertEquals(0, engine.applyProductToLine(a.pipeId).ok())
     }
+
+    @Test fun weldedSteelDeductsZAndTheWeldGap() {
+        val steel = product("steel", 60.3)
+        val a = run(Vec3(1000.0, 0.0, 0.0), spec = steel)
+        val b = run(Vec3(0.0, 0.0, 800.0), a.endNodeId, steel)
+        val c = run(Vec3(0.0, 500.0, 500.0), b.endNodeId, steel)
+        run(Vec3(0.0, 300.0, 300.0), c.endNodeId, steel)
+        fun lengths() = IsoTakeoff.of(engine.sheet).cuts.map { it.lengthMm!! }
+        // DN 50, R 76: Z 76 at 90° and 31.48 at 45°, the numbers of the offset calculator.
+        val z45 = 76.0 * kotlin.math.tan(Math.toRadians(22.5))
+        val slope = 500.0 * kotlin.math.sqrt(2.0)
+        listOf(1000.0 - 76 - 2, 800.0 - 76 - z45 - 4, slope - z45 - 2 - 1, slope * 0.6 - 1).zip(lengths())
+            .forEach { (expected, actual) -> assertEquals(expected, actual, 1e-6) }
+        assertEquals(4, lengths().size)
+        assertEquals(listOf("Z 76", "Z 31.5"), z(IsoSceneBuilder.build(engine.sheet, screen)).map { it.text })
+        engine.setWeldGap(0.0).ok()
+        assertEquals(924.0, lengths()[0], 1e-6)
+        engine.undo()
+        assertTrue(engine.setWeldGap(10.5) is IsoResult.Error)
+
+        run(Vec3(0.0, 400.0, 0.0), a.endNodeId, steel)
+        // Three pipes at right angles without a through run are not a tee.
+        assertEquals(IsoCutIssue.MISSING_Z, IsoCuts.end(network, network.pipesById.getValue(a.pipeId), a.endNodeId).issue)
+        engine.undo()
+        run(Vec3(600.0, 0.0, 0.0), a.endNodeId, steel)
+        val tee = IsoCuts.end(network, network.pipesById.getValue(b.pipeId), a.endNodeId)
+        assertEquals(FittingKind.TEE, tee.kind)
+        assertEquals(64.0, tee.zMm!!, 0.0)
+        // Another diameter is never paired with the equal tee, and a bare DN is not steel.
+        engine.setPipeSpec(listOf(b.pipeId), product("steel", 48.3)).ok()
+        assertEquals(IsoCutIssue.MISSING_Z, IsoCuts.end(network, network.pipesById.getValue(a.pipeId), a.endNodeId).issue)
+        assertNull(IsoWeld.dn(dn20))
+    }
 }

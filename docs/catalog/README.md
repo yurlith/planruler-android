@@ -126,6 +126,9 @@ and the CSV withhold the cut until the connection is corrected.
 * The drawing and its PDF, SVG and DXF exports print each Z beside its fitting
   (DXF layer `PR_TAKEOUT`); `showTakeouts` on the sheet turns them off. A pipe
   that has only a DN has no product, so it gets no Z until a pipe is chosen.
+* Welded steel uses the offset calculator's 3D elbow radius (Z = R · tan(α/2)) and
+  equal tee table. The weld gap is a sheet setting, 2 mm by default, deducted once
+  per weld; two pipes welded in line share it. Reducers and unequal tees have no Z.
 * Tee sockets follow the order through, branch, through. For instance Nussbaum
   80010.24 uses Z1, Z2, Z3 and Geberit 620.121.00.1 uses Z, Z1, Z2.
 * A two-socket reducer has one distance between stops. Choose the stop coinciding

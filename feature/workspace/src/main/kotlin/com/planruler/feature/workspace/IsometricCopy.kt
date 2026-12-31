@@ -178,7 +178,7 @@ fun isoBomLines(bom: IsoBillOfMaterials, text: Wt, language: AppLanguage): List<
             "⚠ " + reason + (min?.let { " · ${wording.minimum} ${wording.mm(it)}" }.orEmpty())
         } else {
             // Format each operand only after computing the final length.
-            listOfNotNull(cut.spanMm, cut.a.zMm, cut.b.zMm).joinToString(" − ", transform = labeler::editableLength)
+            (listOf(cut.spanMm) + cut.deductionsMm.filterNotNull()).joinToString(" − ", transform = labeler::editableLength)
         }
         lines += IsoBomLine(
             wording.cut,
