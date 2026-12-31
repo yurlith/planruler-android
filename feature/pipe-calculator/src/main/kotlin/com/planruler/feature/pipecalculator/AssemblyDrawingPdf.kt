@@ -340,7 +340,7 @@ private fun AssemblyDrawingView.pdfLabel(language: AppLanguage): String = if (la
 
 private fun com.planruler.fabrication3d.PartInstance3D.pdfDescription(): String = when (val geometry = definition.geometry) {
     is StraightPipeGeometry3D -> "PIPE · CUT ${pdfNumber(geometry.lengthMm)} · Ø${pdfNumber(geometry.outsideDiameterMm)}×${pdfNumber(geometry.wallThicknessMm)}"
-    is ElbowGeometry3D -> "ELBOW ${pdfNumber(abs(geometry.angleDeg))}° · CLR ${pdfNumber(geometry.centerlineRadiusMm)} · Ø${pdfNumber(geometry.outsideDiameterMm)}"
+    is ElbowGeometry3D -> "ELBOW ${pdfNumber(abs(geometry.angleDeg))}° · ${elbowTakeOutLabel(geometry)} · CLR ${pdfNumber(geometry.centerlineRadiusMm)} · Ø${pdfNumber(geometry.outsideDiameterMm)}"
     is WeldNeckFlangeGeometry3D -> "FLANGE · Ø${pdfNumber(geometry.outsideDiameterMm)} · L ${pdfNumber(geometry.faceToWeldMm)} · PCD ${pdfNumber(geometry.boltCircleDiameterMm)} · ${geometry.boltHoleCount}×Ø${pdfNumber(geometry.boltHoleDiameterMm)}"
     is EqualTeeGeometry3D -> "TEE · RUN ${pdfNumber(geometry.overallRunMm)} · BR ${pdfNumber(geometry.branchCenterToEndMm)} · Ø${pdfNumber(geometry.outsideDiameterMm)}"
     is ReducerGeometry3D -> "REDUCER · Ø${pdfNumber(geometry.largeOutsideDiameterMm)}/${pdfNumber(geometry.smallOutsideDiameterMm)} · L ${pdfNumber(geometry.lengthMm)}${if (geometry.eccentric) " · ECC" else ""}"

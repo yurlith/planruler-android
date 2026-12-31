@@ -2,6 +2,7 @@ plugins { alias(libs.plugins.kotlin.jvm) }
 dependencies {
     // Model types (sheets, nodes, pipes, measurements) are part of the engine's public API.
     api(project(":core:model"))
+    implementation(project(":core:pipe-calculator"))
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.serialization.json)

@@ -116,6 +116,8 @@ class IsometricCutJourneyTest {
         cut("953 мм")
         part("b", "80049.24", detail = true)
         cut("906 мм")
+        compose.onNodeWithTag("iso-z-a", useUnmergedTree = true).assertTextContains("Z 47 мм")
+        compose.onNodeWithTag("iso-z-b", useUnmergedTree = true).assertTextContains("Z 47 мм")
         shot("ru-two-flanges")
         tap("iso-cut-value")
         node("iso-cut-formula").assertTextContains("1000 мм − 47 мм − 47 мм", substring = true)

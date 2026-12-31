@@ -185,8 +185,10 @@ internal fun SingleAssembly3DCard(
         }
     }
 
-    // Dimensions show what was measured on site, from existing end to existing end.
-    val dimensionTarget = installerRequest?.measuredTarget?.takeIf { state.solution != null } ?: when (state.mode) {
+    // Dimensions show what was measured on site, from existing end to existing end. A route edited
+    // by hand no longer follows that measurement, so it shows its own height and Z instead.
+    val dimensionTarget = installerRequest?.measuredTarget
+        ?.takeIf { state.solution != null && state.mode != AssemblyWorkspaceMode3D.MANUAL } ?: when (state.mode) {
         AssemblyWorkspaceMode3D.AUTO -> state.solveTarget.takeIf { state.solution != null }
         AssemblyWorkspaceMode3D.MANUAL -> null
         else -> Vec3(result.input.overallFaceToFaceMm, result.input.targetOffsetMm, 0.0)

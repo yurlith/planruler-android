@@ -202,6 +202,7 @@ fun IsometricEditorScreen(
     val text = remember(settings.language) { Wt(settings.language) }
     val words = remember(settings.language) { IsoWorkbenchText(settings.language) }
     val sizeText = remember(settings.language) { PipeSizeCopy(settings.language) }
+    val cutText = remember(settings.language) { IsoCutText(settings.language) }
     val labeler = remember(settings.language) { IsometricLabeler(settings.language) }
     val state by viewModel.isometric.state.collectAsState()
     val sheets by viewModel.isometric.sheets.collectAsState()
@@ -511,6 +512,8 @@ fun IsometricEditorScreen(
                 spec = cutPipe.spec
                 showLibrary = true
             },
+            onWholeLine = { if (viewModel.isoEdit { applyProductToLine(cutPipe.id) } != null) haptic() },
+            onWeldGap = { mm -> viewModel.isoEdit { setWeldGap(mm) } },
             onClose = { cutEnd = null })
     }
 
@@ -1025,6 +1028,10 @@ fun IsometricEditorScreen(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(text.isoDimensions, Modifier.weight(1f)); Switch(sheet.showDimensions, { viewModel.isoChange { setDisplay(dimensions = it) } })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(cutText.takeouts, Modifier.weight(1f)); Switch(sheet.showTakeouts, { viewModel.isoChange { setDisplay(takeouts = it) } },
+                    Modifier.testTag("iso-show-z"))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(text.isoLevels, Modifier.weight(1f)); Switch(sheet.showElevations, { viewModel.isoChange { setDisplay(elevations = it) } })

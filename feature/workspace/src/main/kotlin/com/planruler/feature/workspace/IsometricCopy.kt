@@ -107,6 +107,8 @@ class IsometricLabeler(private val language: AppLanguage) : IsoLabeler {
         }
     }
 
+    override fun takeout(symbol: String, mm: Double): String = "$symbol ${editableLength(mm)}"
+
     override fun pipeTag(spec: IsoPipeSpec): String? =
         listOfNotNull(isoSystemCode(language, spec.system), spec.nominalDiameter?.let { "DN$it" } ?: spec.outsideDiameterMm?.let { "Ø${it.toString().removeSuffix(".0")}" })
             .joinToString(" ")
@@ -176,7 +178,10 @@ fun isoBomLines(bom: IsoBillOfMaterials, text: Wt, language: AppLanguage): List<
             "⚠ " + reason + (min?.let { " · ${wording.minimum} ${wording.mm(it)}" }.orEmpty())
         } else {
             // Format each operand only after computing the final length.
-            listOfNotNull(cut.spanMm, cut.a.zMm, cut.b.zMm).joinToString(" − ", transform = labeler::editableLength)
+            val gap = cut.a.gapMm + cut.b.gapMm
+            (listOf(labeler.editableLength(cut.spanMm)) +
+                listOf(cut.a, cut.b).mapNotNull { end -> end.zMm?.takeIf { it > 0.0 }?.let { labeler.takeout(end.symbol, it) } } +
+                listOfNotNull(gap.takeIf { it > 0.0 }?.let { labeler.editableLength(it) + " (${wording.weldGap})" })).joinToString(" − ")
         }
         lines += IsoBomLine(
             wording.cut,

@@ -128,4 +128,15 @@ class SceneLabelLayout3DTest {
         }
         assertTrue("almost every value is written ($written of $asked)", written >= asked * 0.99)
     }
+
+    @Test
+    fun `a value without a line moves off a drag handle that covers its part`() {
+        val value = SceneDimensionLine(200f, 200f, 200f, 200f, textWidth = 200f, textHeight = 35f, drawn = false)
+        // A 52 dp handle and a 10 sp value on a 3x phone screen.
+        val handle = SceneMarker(200f, 200f, 78f)
+
+        val box = requireNotNull(layoutSceneDimensionLabels(listOf(value), listOf(handle), emptyList(), 400f, 400f).single())
+
+        assertFalse(box.overlaps(handle))
+    }
 }

@@ -272,7 +272,7 @@ internal object AssemblyDrawingGenerator {
         val geometry = part.definition.geometry
         val label = when (geometry) {
             is StraightPipeGeometry3D -> "${part.code} CUT ${drawingNumber(geometry.lengthMm)} · Ø${drawingNumber(geometry.outsideDiameterMm)}×${drawingNumber(geometry.wallThicknessMm)}"
-            is ElbowGeometry3D -> "${part.code} ${drawingNumber(abs(geometry.angleDeg))}° CLR ${drawingNumber(geometry.centerlineRadiusMm)}"
+            is ElbowGeometry3D -> "${part.code} ${drawingNumber(abs(geometry.angleDeg))}° ${elbowTakeOutLabel(geometry)} CLR ${drawingNumber(geometry.centerlineRadiusMm)}"
             is WeldNeckFlangeGeometry3D -> "${part.code} L ${drawingNumber(geometry.faceToWeldMm)} Ø${drawingNumber(geometry.outsideDiameterMm)} PCD ${drawingNumber(geometry.boltCircleDiameterMm)}"
             is EqualTeeGeometry3D -> "${part.code} RUN ${drawingNumber(geometry.overallRunMm)} BR ${drawingNumber(geometry.branchCenterToEndMm)}"
             is ReducerGeometry3D -> "${part.code} L ${drawingNumber(geometry.lengthMm)} Ø${drawingNumber(geometry.largeOutsideDiameterMm)}/${drawingNumber(geometry.smallOutsideDiameterMm)}"
@@ -283,7 +283,7 @@ internal object AssemblyDrawingGenerator {
 
     private fun partLabel(part: PartInstance3D): String = when (val geometry = part.definition.geometry) {
         is StraightPipeGeometry3D -> "${part.code} · Ø${drawingNumber(geometry.outsideDiameterMm)} t${drawingNumber(geometry.wallThicknessMm)}"
-        is ElbowGeometry3D -> "${part.code} · ${drawingNumber(abs(geometry.angleDeg))}° R${drawingNumber(geometry.centerlineRadiusMm)}"
+        is ElbowGeometry3D -> "${part.code} · ${drawingNumber(abs(geometry.angleDeg))}° ${elbowTakeOutLabel(geometry)} R${drawingNumber(geometry.centerlineRadiusMm)}"
         is WeldNeckFlangeGeometry3D -> "${part.code} · ${geometry.boltHoleCount}×Ø${drawingNumber(geometry.boltHoleDiameterMm)} PCD${drawingNumber(geometry.boltCircleDiameterMm)}"
         is EqualTeeGeometry3D -> "${part.code} · TEE Ø${drawingNumber(geometry.outsideDiameterMm)}"
         is ReducerGeometry3D -> "${part.code} · Ø${drawingNumber(geometry.largeOutsideDiameterMm)}/${drawingNumber(geometry.smallOutsideDiameterMm)}${if (geometry.eccentric) " ECC" else ""}"
