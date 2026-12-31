@@ -148,6 +148,12 @@ data class PhotoPlaneReference(
     val widthMm: Double,
     val heightMm: Double,
     val heightFromCamera: Boolean,
+    /** Printed dimensions that produced the scale; zero when the size was entered by hand. */
+    val readDimensions: Int = 0,
+    /** Largest deviation of these dimensions, as a fraction. */
+    val readSpread: Double? = null,
+    /** Several dimensions in both directions agreed. */
+    val readAgreed: Boolean = false,
 )
 
 /** Independent control segment measured after the scale has been set. */

@@ -99,6 +99,7 @@ fun ProjectsScreen(
     settings: AppSettings,
     onSettings: (AppSettings) -> Unit,
     onImport: () -> Unit,
+    onPhotograph: () -> Unit,
     onNewDrawing: () -> Unit,
     onNewIsometric: () -> Unit,
     onOpen: (PlanProject) -> Unit,
@@ -301,6 +302,7 @@ fun ProjectsScreen(
                         projects = projects,
                         language = settings.language,
                         onImport = onImport,
+                        onPhotograph = onPhotograph,
                         onNewDrawing = onNewDrawing,
                         onNewIsometric = onNewIsometric,
                         onOffset = { tab = ProjectsTab.WORKSHOP },
@@ -414,6 +416,7 @@ private fun HomeDashboard(
     projects: List<PlanProject>,
     language: AppLanguage,
     onImport: () -> Unit,
+    onPhotograph: () -> Unit,
     onNewDrawing: () -> Unit,
     onNewIsometric: () -> Unit,
     onOffset: () -> Unit,
@@ -472,6 +475,30 @@ private fun HomeDashboard(
                 body = newDrawingBody(language),
                 onClick = onNewDrawing,
                 modifier = Modifier.testTag(PlanRulerTestTags.NewDrawing),
+                accent = MaterialTheme.colorScheme.primary,
+            )
+        }
+        item {
+            PlanRulerToolTile(
+                icon = PlanRulerIcons.Camera,
+                title = when (language) {
+                    AppLanguage.RUSSIAN -> "Сфотографировать план"
+                    AppLanguage.ENGLISH -> "Photograph a plan"
+                    AppLanguage.GERMAN -> "Plan fotografieren"
+                    AppLanguage.POLISH -> "Sfotografuj plan"
+                    AppLanguage.FRENCH -> "Photographier un plan"
+                    AppLanguage.ITALIAN -> "Fotografa una planimetria"
+                },
+                body = when (language) {
+                    AppLanguage.RUSSIAN -> "Масштаб определяется по размерам на плане."
+                    AppLanguage.ENGLISH -> "The scale comes from the dimensions on the plan."
+                    AppLanguage.GERMAN -> "Der Massstab wird aus den Planmassen bestimmt."
+                    AppLanguage.POLISH -> "Skala jest ustalana z wymiarów na planie."
+                    AppLanguage.FRENCH -> "L’échelle est tirée des cotes du plan."
+                    AppLanguage.ITALIAN -> "La scala si ricava dalle quote del piano."
+                },
+                onClick = onPhotograph,
+                modifier = Modifier.testTag("photograph-plan"),
                 accent = MaterialTheme.colorScheme.primary,
             )
         }

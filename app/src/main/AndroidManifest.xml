@@ -19,5 +19,15 @@
             </intent-filter>
             <!-- Открытие планов напрямую из почты/файлового менеджера -->
         </activity>
+        <!-- The camera app writes the photo of a plan into the private folder of PlanRuler. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
     </application>
 </manifest>

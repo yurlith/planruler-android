@@ -25,6 +25,7 @@ include(
     ":core:project-api",
     ":core:project-local",
     ":core:pipe-calculator",
+    ":core:plan-scale",
     ":core:isometric",
     ":core:fabrication3d-api",
     ":core:fabrication3d-engine",

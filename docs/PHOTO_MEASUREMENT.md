@@ -1,6 +1,21 @@
 # Measuring a photographed plan
 
-1. Open an image and use the scale indicator → **Straighten photo**. On a light sheet with a dark surround, check the automatic frame. Drag each marker to the matching corner. The magnifier and perspective grid help align it with the printed lines.
+## Scale from the dimensions on the plan
+
+1. On the home screen choose **Photograph a plan**, or open an image and use the scale indicator → **Scale from photo**. The app finds the sheet, reads the printed dimensions, measures their dimension lines and calculates the scale. Everything runs on the device.
+2. Compare the green lines with the plan. Each number below the photo shows what was read and how far it is from the common scale. **Scale found** means that at least three different dimensions agree. **Approximate scale, check it** means that there is not enough agreement.
+3. Whole numbers may be millimetres or centimetres. If the plan does not settle this, the app asks and creates no copy until a unit is chosen.
+4. After **Create copy** the app offers a check against another known distance. This is the only independent check, so use it before ordering or cutting material.
+
+The scale comes from the dimensions, not from the printed ratio. A 1:50 drawing printed smaller is therefore measured correctly, and a ratio that does not fit is reported. If there are no readable dimensions, use the manual way below.
+
+### Accuracy
+
+Checked on 90 generated photos (tilt, shadow, noise, blur, JPEG; 50 of them made after tuning): 49 were reported as found, with a largest error of 0.8 %. 28 needed a check or the unit, 13 gave no result. These are generated pictures. Real photos and phones have not been tested yet. Take the photo from straight above, in even light, with the whole sheet and sharp numbers.
+
+## Straightening by hand
+
+1. Open an image and use the scale indicator → **Scale from photo** → **Enter manually**. On a light sheet with a dark surround, check the automatic frame. Drag each marker to the matching corner. The magnifier and perspective grid help align it with the printed lines.
 2. Use a paper size only when all four markers are on the **paper edges**. For a smaller rectangle, use its own width and height in millimetres. The swap button changes portrait and landscape. For a real object or labelled real dimensions use 1:1. For dimensions measured on paper use the actual print ratio, e.g. 1:50. Printing with “fit to page” may have changed that ratio.
 3. **Create copy** keeps the framed area in a separate local PNG project. The original project retains its measurements and annotations. The copy starts without annotations. A known distance along another line, preferably on the opposite edge or diagonal, provides an independent scale check. The scale chip lets you repeat this check.
 4. For a straight scan with one known reference and no perspective, the original **By a known distance** workflow remains available.

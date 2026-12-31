@@ -10,6 +10,11 @@ import com.planruler.isometric.IsometricEngine
 import com.planruler.isometric.PlanIsometricBuilder
 import com.planruler.isometric.PlanIsometricOptions
 import com.planruler.model.*
+import com.planruler.planscale.FrameFinder
+import com.planruler.planscale.GrayImage
+import com.planruler.planscale.PlanPhotoReader
+import com.planruler.planscale.PlanScale
+import com.planruler.planscale.ScaleTrust
 import com.planruler.project.api.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -18,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -163,6 +169,35 @@ class WorkspaceViewModel(
         }
     }
 
+    /** Reads printed dimensions from the open photo. [frame] is null when no sheet edge was found. */
+    internal suspend fun readPhoto(frame: List<DocPoint>?): PhotoReading? {
+        val page = ui.value.renderedPage ?: return null
+        if (page.source.coordinateUnit != PageMetadata.CoordinateUnit.IMAGE_PIXEL) return null
+        return try {
+            // Small print needs every pixel of the camera, the preview is not enough.
+            var full: RenderedPage? = page
+            if (maxOf(page.source.width, page.source.height) > maxOf(page.pixelWidth, page.pixelHeight)) {
+                full = (documents.renderPage(page.documentId, 0, RenderRequest(4096)) as? DocumentResult.Ok)?.value ?: page
+            }
+            withContext(Dispatchers.Default) {
+                val photo = GrayImage.fromArgb(full!!.pixelWidth, full!!.pixelHeight, full!!.argb)
+                full = null
+                val corners = frame ?: FrameFinder.find(photo)
+                    ?: listOf(DocPoint(0.0, 0.0), DocPoint(1.0, 0.0), DocPoint(1.0, 1.0), DocPoint(0.0, 1.0))
+                PlanPhotoReader.read(photo, corners, around = frame == null) { !isActive }?.let { (reading, turn) ->
+                    // Rotate the frame so that the copy opens the right way up.
+                    PhotoReading(List(4) { corners[(it - turn + 4) % 4] }, reading, photo.width, photo.height)
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+    }
+
     /** Save the original before opening an independent calibrated image project. */
     internal suspend fun rectifyPhoto(
         directory: File,
@@ -172,6 +207,7 @@ class WorkspaceViewModel(
         ratio: Double,
         cameraHeight: Boolean,
         suffix: String,
+        read: PlanScale? = null,
     ): ProjectId? {
         val original = ui.value.project ?: return null
         val page = ui.value.renderedPage ?: return null
@@ -193,7 +229,9 @@ class WorkspaceViewModel(
                 calibratedAtEpochMs = now, calibratedBy = Wt(settings.language).localUser, pageIndex = 0,
                 referenceDocumentLength = raster.exactWidth, enteredLength = widthMm * ratio,
                 enteredUnit = LengthUnit.MILLIMETER, printRatio = ratio,
-                photoPlane = PhotoPlaneReference(original.id, plane.corners, widthMm, heightMm, cameraHeight),
+                photoPlane = PhotoPlaneReference(original.id, plane.corners, widthMm, heightMm, cameraHeight,
+                    readDimensions = read?.used?.size ?: 0, readSpread = read?.spread, readAgreed = read?.trust == ScaleTrust.AGREED,
+                ),
             )
             val copy = PlanProject(
                 id = id, name = "${original.name.take(96)} · $suffix",
@@ -203,7 +241,11 @@ class WorkspaceViewModel(
                 displayUnit = engine.state.value.displayUnit,
                 calibration = Calibration(
                     raster.metersPerPixel, Calibration.Method.REFERENCE,
-                    "$suffix · $widthMm × $heightMm mm · 1:$ratio" + if (cameraHeight) " · ≈ EXIF" else "", audit,
+                    if (read != null) {
+                        "$suffix · ${metres(widthMm * ratio)} × ${metres(heightMm * ratio)} m"
+                    } else {
+                        "$suffix · $widthMm × $heightMm mm · 1:$ratio" + if (cameraHeight) " · ≈ EXIF" else ""
+                    }, audit,
                 ),
             )
             // Do not delete the PNG if the dialog is torn down while the JSON commit is in flight.
@@ -219,6 +261,8 @@ class WorkspaceViewModel(
             if (!saved) file.delete()
         }
     }
+
+    private fun metres(mm: Double) = "%.2f".format(java.util.Locale.US, mm / 1000)
 
     private fun blankDrawingTitle(language: AppLanguage): String = when (language) {
         AppLanguage.POLISH -> "Nowy rysunek"
