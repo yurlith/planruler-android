@@ -31,6 +31,8 @@ private val dynamicEnglishKeys = listOf(
     Regex("Preview: 1 .+ = .+ m"),
     Regex("Current scale measures: .+ .+"),
     Regex("Difference: .+%"),
+    Regex("PDF sheet: .+"),
+    Regex("Actual PDF scale ≈ 1:.+"),
     Regex("The segment covers .+ % of the page width\\. A longer reference is more precise\\."),
     Regex("Apply properties to .+ existing measurements \\(geometry is preserved\\)"),
     Regex("Page .+ is unavailable\\."),
@@ -39,6 +41,8 @@ private val dynamicEnglishKeys = listOf(
 )
 
 private fun dynamicPolish(english: String): String? = when {
+    english.startsWith("PDF sheet: ") -> "Arkusz PDF: ${english.substringAfter(": ")}"
+    english.startsWith("Actual PDF scale ≈ 1:") -> "Rzeczywista skala PDF ≈ 1:${english.substringAfter("1:")}"
     english.startsWith("Preview: 1 PDF point = ") ->
         "Podgląd: 1 punkt PDF = ${english.substringAfter(" = ")}"
     english.startsWith("Preview: 1 ") ->
@@ -62,6 +66,8 @@ private fun dynamicPolish(english: String): String? = when {
 }
 
 private fun dynamicGerman(english: String): String? = when {
+    english.startsWith("PDF sheet: ") -> "PDF-Blatt: ${english.substringAfter(": ")}"
+    english.startsWith("Actual PDF scale ≈ 1:") -> "Tatsächlicher PDF-Maßstab ≈ 1:${english.substringAfter("1:")}"
     english.startsWith("Preview: 1 PDF point = ") ->
         "Vorschau: 1 PDF-Punkt = ${english.substringAfter(" = ")}"
     english.startsWith("Preview: 1 ") ->
@@ -85,6 +91,8 @@ private fun dynamicGerman(english: String): String? = when {
 }
 
 private fun dynamicFrench(english: String): String? = when {
+    english.startsWith("PDF sheet: ") -> "Feuille PDF : ${english.substringAfter(": ")}"
+    english.startsWith("Actual PDF scale ≈ 1:") -> "Échelle réelle du PDF ≈ 1:${english.substringAfter("1:")}"
     english.startsWith("Preview: 1 PDF point = ") ->
         "Aperçu : 1 point PDF = ${english.substringAfter(" = ")}"
     english.startsWith("Preview: 1 ") ->
@@ -105,6 +113,8 @@ private fun dynamicFrench(english: String): String? = when {
 }
 
 private fun dynamicItalian(english: String): String? = when {
+    english.startsWith("PDF sheet: ") -> "Foglio PDF: ${english.substringAfter(": ")}"
+    english.startsWith("Actual PDF scale ≈ 1:") -> "Scala reale del PDF ≈ 1:${english.substringAfter("1:")}"
     english.startsWith("Preview: 1 PDF point = ") ->
         "Anteprima: 1 punto PDF = ${english.substringAfter(" = ")}"
     english.startsWith("Preview: 1 ") ->

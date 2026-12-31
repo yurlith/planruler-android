@@ -178,6 +178,9 @@ fun WorkspaceScreen(
     }
     LaunchedEffect(engine.calibration) { scaleWarned = false }
     LaunchedEffect(viewport, canvasSize, ui.renderedPage) {
+        // Until the page is drawn the viewport is a placeholder; saving it would replace the
+        // zoom and position the project was left with.
+        if (ui.renderedPage == null) return@LaunchedEffect
         // Keep gesture frames local. Persisting and rendering tiles on every pointer
         // event caused a StateFlow/project copy, autosave and render cancellation loop.
         delay(VIEWPORT_SETTLE_MS)
@@ -969,6 +972,7 @@ fun WorkspaceScreen(
                 0.0
             },
             pageWidth = page?.source?.width ?: 0.0,
+            pageHeight = page?.source?.height ?: 0.0,
             coordinateUnit = page?.source?.coordinateUnit,
             initialUnit = engine.displayUnit,
             calibration = engine.calibration,
@@ -1018,6 +1022,18 @@ fun WorkspaceScreen(
                 if (
                     calibrationPoints.size == 2 &&
                     viewModel.verifyCalibration(calibrationPoints[0], calibrationPoints[1], expected, unit)
+                ) {
+                    haptic(HapticFeedbackConstants.VIRTUAL_KEY)
+                    calibrationPoints = emptyList()
+                    overlay = null
+                    if (tool == WorkspaceTool.CALIBRATE) tool = WorkspaceTool.DISTANCE
+                }
+            },
+            onCorrectFromVerification = { expected, unit ->
+                // The control segment becomes the reference: the scale then matches it exactly.
+                if (
+                    calibrationPoints.size == 2 &&
+                    viewModel.calibrate(calibrationPoints[0], calibrationPoints[1], expected, unit, "")
                 ) {
                     haptic(HapticFeedbackConstants.VIRTUAL_KEY)
                     calibrationPoints = emptyList()
