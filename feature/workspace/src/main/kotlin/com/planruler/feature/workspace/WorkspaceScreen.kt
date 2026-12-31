@@ -827,26 +827,25 @@ fun WorkspaceScreen(
 
             // Floating, not part of the Scaffold: a bar that appears mid-measurement must
             // never resize the canvas, or the plan shifts under the finger between points.
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            BarsUnderMessages(
+                Modifier.align(Alignment.BottomCenter),
+                messages = {
+                    SnackbarHost(snackbar)
+                    coach?.let { key ->
+                        CoachTip(
+                            text = if (key == COACH_ZOOM) text.coachZoom else text.coachCalibration,
+                            onUnderstood = { coach = null },
+                            onNeverShow = {
+                                coach = null
+                                onSettings(settings.copy(coachSeen = settings.coachSeen + key))
+                            },
+                            understoodLabel = text.ok,
+                            neverLabel = text.neverShow,
+                            modifier = Modifier.padding(horizontal = Space.x4, vertical = Space.x2),
+                        )
+                    }
+                },
             ) {
-                // Stacked above the bars, not in the Scaffold's slot: there a message
-                // covers their buttons and swallows taps for as long as it is shown.
-                SnackbarHost(snackbar)
-                coach?.let { key ->
-                    CoachTip(
-                        text = if (key == COACH_ZOOM) text.coachZoom else text.coachCalibration,
-                        onUnderstood = { coach = null },
-                        onNeverShow = {
-                            coach = null
-                            onSettings(settings.copy(coachSeen = settings.coachSeen + key))
-                        },
-                        understoodLabel = text.ok,
-                        neverLabel = text.neverShow,
-                        modifier = Modifier.padding(horizontal = Space.x4, vertical = Space.x2),
-                    )
-                }
                 if (tool == WorkspaceTool.NAVIGATE && !focusMode) {
                     Surface(
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
@@ -1311,6 +1310,22 @@ private fun requiredPoints(type: MeasurementType) = when (type) {
     MeasurementType.DISTANCE, MeasurementType.POLYLINE -> 2
     MeasurementType.AREA, MeasurementType.ANGLE -> 3
     MeasurementType.ANNOTATION, MeasurementType.COUNTER -> 1
+}
+
+/**
+ * Messages stacked above the floating bars. In the Scaffold's snackbar slot a message
+ * covers the bars' buttons and swallows taps for as long as it is shown.
+ */
+@Composable
+private fun BarsUnderMessages(
+    modifier: Modifier,
+    messages: @Composable () -> Unit,
+    bars: @Composable () -> Unit,
+) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        messages()
+        bars()
+    }
 }
 
 private fun draftHint(draft: Measurement, viewModel: WorkspaceViewModel, text: Wt): String {
