@@ -561,6 +561,7 @@ fun IsometricEditorScreen(
             HorizontalDivider()
             if (!keyboardVisible) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton({ showLibrary = true }, Modifier.weight(1f).testTag("iso-pipe-settings"),
+                    shape = androidx.compose.ui.graphics.RectangleShape, // a rounded one clips the first letters
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
                     val family = SwissPipeLibrary.family(spec.libraryFamilyId)
                     val sizeLabel = spec.outsideDiameterMm?.let { "Ø${sizeText.number(it)}" } ?: "DN ${spec.nominalDiameter ?: "—"}"
