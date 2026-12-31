@@ -178,7 +178,10 @@ fun isoBomLines(bom: IsoBillOfMaterials, text: Wt, language: AppLanguage): List<
             "⚠ " + reason + (min?.let { " · ${wording.minimum} ${wording.mm(it)}" }.orEmpty())
         } else {
             // Format each operand only after computing the final length.
-            (listOf(cut.spanMm) + cut.deductionsMm.filterNotNull()).joinToString(" − ", transform = labeler::editableLength)
+            val gap = cut.a.gapMm + cut.b.gapMm
+            (listOf(labeler.editableLength(cut.spanMm)) +
+                listOf(cut.a, cut.b).mapNotNull { end -> end.zMm?.takeIf { it > 0.0 }?.let { labeler.takeout(end.symbol, it) } } +
+                listOfNotNull(gap.takeIf { it > 0.0 }?.let { labeler.editableLength(it) + " (${wording.weldGap})" })).joinToString(" − ")
         }
         lines += IsoBomLine(
             wording.cut,

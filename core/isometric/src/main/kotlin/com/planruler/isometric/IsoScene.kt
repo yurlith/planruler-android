@@ -143,6 +143,9 @@ object IsoSystemStyle {
         system == IsoPipeSystem.HEATING_RETURN || system == IsoPipeSystem.HOT_WATER_CIRCULATION
 }
 
+/** Screen marker painted over the drawing, in drawing millimetres; Z values and level marks keep off it. */
+data class IsoMarker(val center: P2, val radiusMm: Double)
+
 object IsoSceneBuilder {
     /** Dimension lines stack outwards at most this many tiers before a run is left undimensioned. */
     private const val DIMENSION_TIERS = 6
@@ -165,6 +168,7 @@ object IsoSceneBuilder {
         labeler: IsoLabeler = DefaultIsoLabeler,
         selection: IsoSelection = IsoSelection(),
         preview: RunPlan? = null,
+        markers: List<IsoMarker> = emptyList(),
     ): IsoScene {
         val projection = IsoProjection.of(sheet.projection)
         val network = IsoNetwork(sheet)
@@ -298,6 +302,7 @@ object IsoSceneBuilder {
                 }
             }
         }
+        markers.forEach(occupancy::add)
         // Z belongs right at its joint, while a level mark can reach out on a leader.
         if (sheet.showTakeouts) takeouts(network, projected, style, labeler, occupancy, strokes, texts)
         val markStrokes = mutableListOf<IsoStroke>()
@@ -1223,6 +1228,15 @@ internal class Occupancy(private val cell: Double) {
         val r = dot.radiusMm
         val c = dot.center
         add(Item(listOf(c + P2(-r, -r), c + P2(r, -r), c + P2(r, r), c + P2(-r, r)), true, Kind.SYMBOL, null))
+    }
+
+    fun add(marker: IsoMarker) {
+        // An octagon around the circle.
+        val corner = marker.radiusMm / kotlin.math.cos(Math.PI / 8)
+        add(Item((0 until 8).map { i ->
+            val angle = Math.PI / 8 + i * Math.PI / 4
+            marker.center + P2(kotlin.math.cos(angle) * corner, kotlin.math.sin(angle) * corner)
+        }, true, Kind.SYMBOL, null))
     }
 
     /** Items whose bounding boxes come within [margin] of the bounding box of [shape]. */

@@ -35,6 +35,7 @@ import com.planruler.isometric.IsoRole
 import com.planruler.isometric.IsoGrid
 import com.planruler.isometric.GridSpec
 import com.planruler.isometric.IsoLabeler
+import com.planruler.isometric.IsoMarker
 import com.planruler.isometric.IsoProjection
 import com.planruler.isometric.IsoScene
 import com.planruler.isometric.IsoSceneBuilder
@@ -51,6 +52,7 @@ import com.planruler.isometric.Vec3
 import com.planruler.isometric.toVec
 import com.planruler.model.DocPoint
 import com.planruler.model.IsoGridStyle
+import com.planruler.model.IsoNode
 import com.planruler.model.IsoPipeId
 import com.planruler.model.IsometricSheet
 import com.planruler.model.ScreenPoint
@@ -116,6 +118,20 @@ internal fun isoFitViewport(sheet: IsometricSheet, size: IntSize): ViewportState
     return ViewportState(zoom, center.x, -center.y)
 }
 
+/** The A or B circle at a pipe end; [offset] is from the node, in dp with y down. */
+private class EndBadge(val node: IsoNode, val offset: Offset, val radiusDp: Float)
+
+/** One place for size and position, so that the annotation layout avoids exactly what is painted. */
+private fun endBadges(sheet: IsometricSheet, pipeId: IsoPipeId?, choosingEnd: Boolean): List<EndBadge> {
+    val pipe = sheet.pipes.firstOrNull { it.id == pipeId } ?: return emptyList()
+    return listOf(pipe.from, pipe.to).mapIndexedNotNull { index, id ->
+        val node = sheet.nodes.firstOrNull { it.id == id } ?: return@mapIndexedNotNull null
+        // Place labels outside the fitting so its outline remains visible.
+        val outside = !choosingEnd || node.fitting != null
+        EndBadge(node, if (outside) Offset(if (index == 0) -17f else 17f, -16f) else Offset.Zero, if (outside) 9f else 12f)
+    }
+}
+
 @Composable
 internal fun IsometricCanvas(
     sheet: IsometricSheet,
@@ -170,8 +186,16 @@ internal fun IsometricCanvas(
     val layoutZoom = remember(zoom) { LAYOUT_ZOOM_STEP.pow(round(ln(zoom) / ln(LAYOUT_ZOOM_STEP))) }
     val textPx = with(density) { 11.sp.toPx() }.toDouble()
     val style = remember(layoutZoom, textPx) { IsoSceneStyle.forScreen(pxPerMm = layoutZoom, textPx = textPx) }
-    val scene by produceState<IsoScene?>(null, sheet, style, labeler, selection) {
-        value = withContext(Dispatchers.Default) { IsoSceneBuilder.build(sheet, style, labeler, selection) }
+    val dpMm = density.density / layoutZoom
+    val markers = remember(sheet, cutPipeId, selectedStart != null, dpMm) {
+        val projection = IsoProjection.of(sheet.projection)
+        endBadges(sheet, cutPipeId, selectedStart != null).map {
+            // Up to one zoom step the circle is relatively larger than at the layout zoom.
+            IsoMarker(projection.project(it.node.position) + P2(it.offset.x * dpMm, -it.offset.y * dpMm), (it.radiusDp + 1f) * dpMm * LAYOUT_ZOOM_STEP)
+        }
+    }
+    val scene by produceState<IsoScene?>(null, sheet, style, labeler, selection, markers) {
+        value = withContext(Dispatchers.Default) { IsoSceneBuilder.build(sheet, style, labeler, selection, markers = markers) }
     }
     val rubberBand = remember(sheet, preview, style, labeler) {
         preview?.let { IsoSceneBuilder.preview(sheet, it, style, labeler) }
@@ -285,22 +309,18 @@ internal fun IsometricCanvas(
         }
         val projection = IsoProjection.of(sheet.projection)
         if (cutPipeId != null) {
-            val pipe = sheet.pipes.firstOrNull { it.id == cutPipeId }
-            pipe?.let {
+            val badges = endBadges(sheet, cutPipeId, selectedStart != null)
+            if (badges.isNotEmpty()) {
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     textAlign = Paint.Align.CENTER
                     isFakeBoldText = true
                 }
-                listOf(it.from, it.to).forEachIndexed { index, id ->
-                    val node = sheet.nodes.firstOrNull { n -> n.id == id } ?: return@forEachIndexed
-                    val point = transform.toScreen(projection.project(node.position))
-                    val p = if (selectedStart == null || node.fitting != null)
-                        point + Offset(if (index == 0) -17.dp.toPx() else 17.dp.toPx(), -16.dp.toPx()) else point
+                badges.forEachIndexed { index, badge ->
+                    val p = transform.toScreen(projection.project(badge.node.position)) + badge.offset * this.density
                     val active = (index == 0) == selectedStart
                     val ink = Color(0xFF0057D9)
-                    // Place labels outside the fitting so its outline remains visible.
-                    val radius = if (node.fitting == null && selectedStart != null) 12.dp.toPx() else 9.dp.toPx()
-                    paint.textSize = if (node.fitting == null && selectedStart != null) 12.dp.toPx() else 10.dp.toPx()
+                    val radius = badge.radiusDp.dp.toPx()
+                    paint.textSize = (if (badge.radiusDp > 10f) 12.dp else 10.dp).toPx()
                     drawCircle(if (active) ink else Color.White, radius, p)
                     drawCircle(ink, radius, p, style = Stroke(1.5.dp.toPx()))
                     paint.color = if (active) android.graphics.Color.WHITE else 0xFF0057D9.toInt()

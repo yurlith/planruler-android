@@ -150,4 +150,20 @@ class IsoTakeoutLabelTest {
         assertEquals(IsoCutIssue.MISSING_Z, IsoCuts.end(network, network.pipesById.getValue(a.pipeId), a.endNodeId).issue)
         assertNull(IsoWeld.dn(dn20))
     }
+
+    @Test fun zAndLevelMarksKeepOffTheEndCircles() {
+        val a = run(Vec3(1000.0, 0.0, 0.0))
+        val b = run(Vec3(0.0, 0.0, 800.0), a.endNodeId)
+        run(Vec3(0.0, 600.0, 0.0), b.endNodeId)
+        val projection = IsoProjection.of(engine.sheet.projection)
+        val markers = listOf(a.endNodeId, b.endNodeId).map {
+            IsoMarker(projection.project(network.position(it)!!), screen.textHeightMm * 1.4)
+        }
+        fun covered(scene: IsoScene) = scene.texts.filter { it.role == IsoRole.TAKEOUT || it.role == IsoRole.ELEVATION }
+            .filter { text -> markers.any { polygonSegmentDistance(IsoSceneBuilder.textBox(text), it.center, it.center) < it.radiusMm } }
+        val scene = IsoSceneBuilder.build(engine.sheet, screen, markers = markers)
+        assertEquals(2, z(scene).size)
+        assertTrue(scene.texts.any { it.role == IsoRole.ELEVATION })
+        assertTrue(covered(scene).isEmpty())
+    }
 }
