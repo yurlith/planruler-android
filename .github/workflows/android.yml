@@ -5,7 +5,6 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -25,6 +24,12 @@ jobs:
           chmod +x gradlew
           ./gradlew test lint :app:assembleRelease :app:assemblePreview --stacktrace
       - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: plan-scale-screenshots
+          path: app/build/outputs/roborazzi
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v7
         with:
           name: planruler-unsigned-release
           path: app/build/outputs/apk/release/app-release-unsigned.apk
@@ -34,3 +39,48 @@ jobs:
           name: planruler-preview-apk
           path: app/build/outputs/apk/preview/app-preview.apk
           if-no-files-found: error
+
+  # Temporary: the same scenarios on the 2.3.0 line and on this branch, screenshots in the log.
+  compare:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        line: [v2, pr7]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        if: matrix.line == 'v2'
+        with:
+          ref: claude/app-plans-modules-3d-j0m2u4
+          path: v2
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Scenarios
+        run: |
+          if [ "${{ matrix.line }}" = v2 ]; then
+            rm -rf v2/app/src/test
+            cp -r app/src/testDebug v2/app/src/
+            printf '\ndependencies { testDebugImplementation("org.apache.pdfbox:pdfbox:3.0.5") }\n' >> v2/app/build.gradle.kts
+            cd v2
+          fi
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --tests '*PlanScaleScreenshotTest*'
+      - name: Results
+        if: always()
+        run: |
+          [ "${{ matrix.line }}" = v2 ] && cd v2
+          python3 - <<'P'
+          import glob, xml.etree.ElementTree as E
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*PlanScale*.xml'):
+              for c in E.parse(f).getroot().iter('testcase'):
+                  bad = c.find('failure')
+                  print('CASE', c.get('name'), 'FAIL ' + (bad.text or '')[:900] if bad is not None else 'ok')
+          P
+          sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
+          cd app/build/outputs/roborazzi
+          mkdir -p /tmp/s && for f in *.png; do convert "$f" -colors 64 "/tmp/s/$f" || cp "$f" /tmp/s/; done
+          echo BEGIN64; tar -C /tmp/s -cz . | base64 -w 4000; echo END64
