@@ -164,11 +164,16 @@ internal object AssemblyDrawingGenerator {
                 }
             }
         }
+        val dimensionedParts = dimensions.mapNotNullTo(hashSetOf()) { it.partId }
         val labels = included.mapNotNull { part ->
             val points = centerlines(part).flatten()
             if (points.isEmpty()) null else DrawingLabel2D(
                 partId = part.id,
-                text = if (layer == AssemblyDrawingLayer.INSTALLATION) part.code else localizedMeasure(language, partLabel(part, terms)),
+                text = if (
+                    layer == AssemblyDrawingLayer.INSTALLATION ||
+                    // The dimension caption already names the sizes; repeating them only crowds the sheet.
+                    layer == AssemblyDrawingLayer.ALL && part.id in dimensionedParts
+                ) part.code else localizedMeasure(language, partLabel(part, terms)),
                 position = basis.project(points.reduce(Vec3::plus) / points.size.toDouble()),
             )
         }
@@ -320,7 +325,10 @@ internal object AssemblyDrawingGenerator {
     }
 }
 
-/** The first of [candidates] inside [area] that covers no earlier caption, or the least covered one. */
+/**
+ * The first of [candidates] that covers no earlier caption, or the least covered one. A candidate that
+ * sticks out sideways is pushed back into [area], so the sheet edge never cuts a caption.
+ */
 internal fun freeCaptionBox(
     candidates: List<DrawingBounds2D>,
     occupied: List<DrawingBounds2D>,
@@ -329,9 +337,14 @@ internal fun freeCaptionBox(
     fun DrawingBounds2D.overlap(other: DrawingBounds2D): Double =
         (min(maxX, other.maxX) - max(minX, other.minX)).coerceAtLeast(0.0) *
             (min(maxY, other.maxY) - max(minY, other.minY)).coerceAtLeast(0.0)
-    val inside = candidates.filter {
-        it.minX >= area.minX && it.maxX <= area.maxX && it.minY >= area.minY && it.maxY <= area.maxY
-    }.ifEmpty { candidates.take(1) }
+    fun DrawingBounds2D.moved(dx: Double, dy: Double) = DrawingBounds2D(minX + dx, minY + dy, maxX + dx, maxY + dy)
+    // Too wide for the sheet: keep the start of the text, which names the part.
+    fun DrawingBounds2D.pushedIn() =
+        moved(if (maxX > area.maxX) area.maxX - maxX else 0.0, 0.0)
+            .let { it.moved((area.minX - it.minX).coerceAtLeast(0.0), 0.0) }
+    val pushed = candidates.map { it.pushedIn() }
+    val inside = pushed.filter { it.minY >= area.minY && it.maxY <= area.maxY }
+        .ifEmpty { listOf(pushed.first().let { it.moved(0.0, it.minY.coerceIn(area.minY, max(area.minY, area.maxY - it.height)) - it.minY) }) }
     return inside.firstOrNull { box -> occupied.none { box.overlap(it) > 0.0 } }
         ?: inside.minBy { box -> occupied.sumOf { box.overlap(it) } }
 }

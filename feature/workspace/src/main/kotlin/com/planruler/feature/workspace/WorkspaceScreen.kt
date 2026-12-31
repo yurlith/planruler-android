@@ -245,6 +245,11 @@ fun WorkspaceScreen(
         fieldSummary(engine.measurements, pageIndex, engine.calibration, selected)
     }
 
+    /** The bars that follow the first point lift an older message onto the plan, where it swallows the next tap. */
+    fun dismissMessage() {
+        snackbar.currentSnackbarData?.dismiss()
+    }
+
     fun snapFor(point: DocPoint, anchor: DocPoint?, excluded: MeasurementId? = null): DocPoint {
         val resolved = viewModel.snap(
             point = point,
@@ -633,6 +638,7 @@ fun WorkspaceScreen(
                     onTap = { point, hit, doubleTap ->
                         when {
                             pickingCalibration || pickingVerification -> {
+                                dismissMessage()
                                 val verification = pickingVerification
                                 calibrationPoints = (calibrationPoints + point).takeLast(2)
                                 if (calibrationPoints.size == 2) {
@@ -677,7 +683,10 @@ fun WorkspaceScreen(
                                 selectedVertex = hit.vertexIndex
                                 haptic(HapticFeedbackConstants.CLOCK_TICK)
                             }
-                            else -> placePoint(point)
+                            else -> {
+                                dismissMessage()
+                                placePoint(point)
+                            }
                         }
                     },
                     onLongPress = { _, hit ->

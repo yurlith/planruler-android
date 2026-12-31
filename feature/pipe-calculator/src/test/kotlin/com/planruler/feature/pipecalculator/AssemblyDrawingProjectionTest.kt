@@ -179,8 +179,10 @@ class AssemblyDrawingProjectionTest {
         assertEquals(taken, freeCaptionBox(listOf(taken, box(20.0, 40.0)), emptyList(), area))
         assertEquals(
             box(20.0, 40.0),
-            freeCaptionBox(listOf(taken, box(80.0, 20.0), box(20.0, 40.0)), listOf(taken), area),
+            freeCaptionBox(listOf(taken, box(-30.0, 25.0), box(20.0, 40.0)), listOf(taken), area),
         )
+        assertEquals(box(60.0, 40.0), freeCaptionBox(listOf(box(80.0, 40.0)), emptyList(), area))
+        assertEquals(box(0.0, 40.0), freeCaptionBox(listOf(box(-15.0, 40.0)), emptyList(), area))
         assertEquals(box(50.0, 25.0), freeCaptionBox(listOf(taken, box(50.0, 25.0)), listOf(taken), area))
     }
 }
