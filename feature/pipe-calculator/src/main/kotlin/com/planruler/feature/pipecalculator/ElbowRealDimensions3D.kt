@@ -66,3 +66,10 @@ internal fun elbowRadiusFromCenterToEnd(angleDeg: Double, centerToEndMm: Double)
     val divisor = tan(Math.toRadians(magnitude / 2.0))
     return (centerToEndMm / divisor).takeIf { it.isFinite() && it > 0.0 }
 }
+
+/** Z = R·tan(α/2); null for a 180° return bend or an entry that is no elbow. */
+internal fun elbowTakeOutMm(angleDeg: Double, centerlineRadiusMm: Double): Double? {
+    val magnitude = abs(angleDeg)
+    if (!(magnitude > 0.0 && magnitude < 179.999_999) || !(centerlineRadiusMm > 0.0)) return null
+    return centerlineRadiusMm * tan(Math.toRadians(magnitude / 2.0))
+}

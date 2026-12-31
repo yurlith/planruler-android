@@ -422,7 +422,7 @@ internal fun Assembly3DViewerCard(
                     }
                 }
             }
-            AssemblyDimensionsPanel3D(assembly, activeSelection, language)
+            AssemblyDimensionsPanel3D(remember(assembly) { assembly.activeRun() }, activeSelection, language)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { SceneLegend(palette.pipe, text.pipe) }
                 item { SceneLegend(palette.elbow, text.elbows) }

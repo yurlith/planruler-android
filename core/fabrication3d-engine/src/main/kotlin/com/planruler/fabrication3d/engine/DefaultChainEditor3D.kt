@@ -492,6 +492,18 @@ internal class DefaultChainEditor3D(
                             "${profile.rules.minElbowAngleDeg}..${profile.rules.maxElbowAngleDeg}",
                         )
                     }
+                    step.centerlineRadiusMm?.let { radius ->
+                        requireFinite("steps[$path].centerlineRadiusMm", radius)?.let { return it }
+                        val minimum = profile.elbow.outsideDiameterMm / 2.0
+                        if (radius <= minimum) {
+                            return invalid(
+                                "steps[$path].centerlineRadiusMm",
+                                ParameterRule3D.RADIUS_TOO_SMALL,
+                                radius,
+                                minimum,
+                            )
+                        }
+                    }
                 }
 
                 is ChainStep3D.Tee -> {
@@ -541,11 +553,12 @@ internal class DefaultChainEditor3D(
         )
 
         is ChainStep3D.Elbow -> parts.elbow(
-            id = "chain-elbow:$code:${step.angleDeg}",
-            catalogId = profile.elbow.catalogId,
+            id = "chain-elbow:$code:${step.angleDeg}" + step.centerlineRadiusMm?.let { ":$it" }.orEmpty(),
+            // An elbow with its own radius is no longer the catalogue part.
+            catalogId = profile.elbow.catalogId.takeIf { step.centerlineRadiusMm == null },
             nominalDiameter = profile.nominalDiameter,
             angleDeg = step.angleDeg,
-            centerlineRadiusMm = profile.elbow.centerlineRadiusMm,
+            centerlineRadiusMm = step.centerlineRadiusMm ?: profile.elbow.centerlineRadiusMm,
             outsideDiameterMm = profile.elbow.outsideDiameterMm,
             wallThicknessMm = profile.elbow.wallThicknessMm,
         )

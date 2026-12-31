@@ -19,8 +19,15 @@ data class ChainStart3D(
 sealed interface ChainStep3D {
     data class Pipe(val lengthMm: Double) : ChainStep3D
 
-    /** [rollDeg] rotates the bend plane around the incoming pipe axis. */
-    data class Elbow(val angleDeg: Double, val rollDeg: Double = 0.0) : ChainStep3D
+    /**
+     * [rollDeg] rotates the bend plane around the incoming pipe axis. [centerlineRadiusMm]
+     * replaces the profile's radius for this elbow only; null keeps the profile's radius.
+     */
+    data class Elbow(
+        val angleDeg: Double,
+        val rollDeg: Double = 0.0,
+        val centerlineRadiusMm: Double? = null,
+    ) : ChainStep3D
 
     /**
      * A run element that also opens a takeoff. [branch] is a chain in its own right,

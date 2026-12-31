@@ -59,6 +59,8 @@ internal data class Assembly3DUiState(
     val error: Fabrication3DError? = null,
     val busy: Boolean = false,
     val selfIntersections: List<AssemblyIssue3D> = emptyList(),
+    /** False while [selfIntersections] is still being worked out for the shown assembly. */
+    val intersectionsChecked: Boolean = false,
 ) {
     val shownAssembly: ParametricAssembly3D?
         get() = when (mode) {
@@ -99,7 +101,7 @@ internal class Assembly3DViewModel(
         launchWork {
             val profile = engine.profiles.apply(base, overrides).getOrNull() ?: base
             val verified = result.toParametricAssembly3D(engine.parts).getOrNull()
-            val editor = engine.chains.fromPlan(profile, restoredPlan).getOrNull()
+            val editor = engine.chains.fromPlan(profile, restoredPlan.withElbowRadiiFitting(profile)).getOrNull()
                 ?: engine.chains.create(profile).getOrNull()
             _state.update {
                 it.copy(profile = profile, verified = verified, editor = editor, error = null)
@@ -144,7 +146,7 @@ internal class Assembly3DViewModel(
                     val current = _state.value.editor
                     val editor = current
                         ?.let { existing ->
-                            engine.chains.fromPlan(profile, existing.plan).getOrNull()?.copy(
+                            engine.chains.fromPlan(profile, existing.plan.withElbowRadiiFitting(profile)).getOrNull()?.copy(
                                 undoStack = existing.undoStack,
                                 redoStack = existing.redoStack,
                                 selectedPartId = existing.selectedPartId,
@@ -338,17 +340,20 @@ internal class Assembly3DViewModel(
         val assembly = current.shownAssembly
         meshJob?.cancel()
         if (assembly == null) {
-            _state.update { it.copy(mesh = null, selfIntersections = emptyList()) }
+            _state.update { it.copy(mesh = null, selfIntersections = emptyList(), intersectionsChecked = false) }
             return
         }
+        _state.update { it.copy(intersectionsChecked = false) }
         meshJob = viewModelScope.launch {
             val built = withContext(background) { engine.mesh.build(assembly, current.quality) }
             val intersections = withContext(background) { engine.graph.selfIntersections(assembly) }
             coroutineContext.ensureActive()
             built.fold(
-                onOk = { mesh -> _state.update { it.copy(mesh = mesh, selfIntersections = intersections) } },
+                onOk = { mesh -> _state.update { it.copy(mesh = mesh, selfIntersections = intersections, intersectionsChecked = true) } },
                 onFailure = { error ->
-                    _state.update { it.copy(mesh = null, error = error, selfIntersections = intersections) }
+                    _state.update {
+                        it.copy(mesh = null, error = error, selfIntersections = intersections, intersectionsChecked = true)
+                    }
                 },
             )
         }

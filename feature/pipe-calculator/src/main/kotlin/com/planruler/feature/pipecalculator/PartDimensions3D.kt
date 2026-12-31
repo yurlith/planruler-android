@@ -92,11 +92,11 @@ internal fun sceneFittingDimensions3D(
             add(SceneDimension3D(crossing, end, "Z ${sceneNumber(crossing.distanceTo(end))}"))
         }
     }
-    if (showHeight) centerlineHeight3D(assembly, selectedPartId)?.let { height ->
+    if (showHeight) centerlineHeight3D(assembly.activeRun(), selectedPartId)?.let { height ->
         if (height.heightMm > SHOWN_MM) {
             val upper = height.upperCenter
             add(SceneDimension3D(Vec3(upper.x, upper.y, height.lowerCenter.z), upper, "H ${sceneNumber(height.heightMm)} mm"))
-        } else if (height.axisOffsetMm > SHOWN_MM) {
+        } else if (height.usesParallelPipeAxes && height.axisOffsetMm > SHOWN_MM) {
             add(SceneDimension3D(height.lowerCenter, height.upperCenter, "D ${sceneNumber(height.axisOffsetMm)} mm"))
         }
     }
