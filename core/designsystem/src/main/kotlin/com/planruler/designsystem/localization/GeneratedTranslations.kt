@@ -2689,8 +2689,8 @@ internal val generatedItalianUi: Map<String, String> = mapOf(
 )
 
 internal val germanUi: Map<String, String> =
-    generatedGermanUi + baseGermanUi + isometricGermanUi + offsetGermanUi + workshopGermanUi
+    generatedGermanUi + baseGermanUi + isometricGermanUi + offsetGermanUi + workshopGermanUi + scaleCheckGermanUi
 internal val polishUi: Map<String, String> =
-    generatedPolishUi + basePolishUi + isometricPolishUi + offsetPolishUi + workshopPolishUi
-internal val frenchUi: Map<String, String> = generatedFrenchUi + isometricFrenchUi + offsetFrenchUi + workshopFrenchUi
-internal val italianUi: Map<String, String> = generatedItalianUi + isometricItalianUi + offsetItalianUi + workshopItalianUi
+    generatedPolishUi + basePolishUi + isometricPolishUi + offsetPolishUi + workshopPolishUi + scaleCheckPolishUi
+internal val frenchUi: Map<String, String> = generatedFrenchUi + isometricFrenchUi + offsetFrenchUi + workshopFrenchUi + scaleCheckFrenchUi
+internal val italianUi: Map<String, String> = generatedItalianUi + isometricItalianUi + offsetItalianUi + workshopItalianUi + scaleCheckItalianUi
