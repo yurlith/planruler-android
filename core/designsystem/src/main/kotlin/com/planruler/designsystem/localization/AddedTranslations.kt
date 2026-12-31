@@ -3,6 +3,12 @@ package com.planruler.designsystem.localization
 // Copy that used to fall back to English: drawing PDF, field pack, part schedule and confirmations.
 
 internal val addedGermanUi: Map<String, String> = mapOf(
+    "The file is missing or access to it is closed. Choose it again." to "Die Datei fehlt oder der Zugriff ist gesperrt. Wählen Sie sie erneut aus.",
+    "Locate another file" to "Andere Datei auswählen",
+    "Is this the same plan?" to "Ist das derselbe Plan?",
+    "The project's measurements will be placed on this file. On another drawing they would be wrong." to "Die Messungen des Projekts werden auf diese Datei gelegt. Auf einer anderen Zeichnung wären sie falsch.",
+    "Yes, open it" to "Ja, öffnen",
+    "File" to "Datei",
     "This is a different file: the page size does not match. Choose the same PDF or photo." to "Das ist eine andere Datei: Die Seitengrösse stimmt nicht überein. Wählen Sie dasselbe PDF oder Foto.",
     "Locate file" to "Datei auswählen",
     "Measurements and scale are kept. Choose the same PDF or photo and the plan opens again." to "Messungen und Massstab bleiben erhalten. Wählen Sie dasselbe PDF oder Foto, dann öffnet sich der Plan wieder.",
@@ -61,6 +67,12 @@ internal val addedGermanUi: Map<String, String> = mapOf(
 )
 
 internal val addedPolishUi: Map<String, String> = mapOf(
+    "The file is missing or access to it is closed. Choose it again." to "Brak pliku lub dostępu do niego. Wybierz go ponownie.",
+    "Locate another file" to "Wskaż inny plik",
+    "Is this the same plan?" to "Czy to ten sam plan?",
+    "The project's measurements will be placed on this file. On another drawing they would be wrong." to "Pomiary projektu zostaną naniesione na ten plik. Na innym rysunku będą błędne.",
+    "Yes, open it" to "Tak, otwórz",
+    "File" to "Plik",
     "This is a different file: the page size does not match. Choose the same PDF or photo." to "To inny plik: rozmiar stron się nie zgadza. Wybierz ten sam PDF lub to samo zdjęcie.",
     "Locate file" to "Wskaż plik",
     "Measurements and scale are kept. Choose the same PDF or photo and the plan opens again." to "Pomiary i skala są zachowane. Wybierz ten sam PDF lub to samo zdjęcie, a plan otworzy się ponownie.",
@@ -119,6 +131,12 @@ internal val addedPolishUi: Map<String, String> = mapOf(
 )
 
 internal val addedFrenchUi: Map<String, String> = mapOf(
+    "The file is missing or access to it is closed. Choose it again." to "Le fichier est introuvable ou inaccessible. Choisissez-le à nouveau.",
+    "Locate another file" to "Choisir un autre fichier",
+    "Is this the same plan?" to "Est-ce le même plan ?",
+    "The project's measurements will be placed on this file. On another drawing they would be wrong." to "Les mesures du projet seront placées sur ce fichier. Sur un autre plan, elles seraient fausses.",
+    "Yes, open it" to "Oui, ouvrir",
+    "File" to "Fichier",
     "This is a different file: the page size does not match. Choose the same PDF or photo." to "C'est un autre fichier : la taille des pages ne correspond pas. Choisissez le même PDF ou la même photo.",
     "Locate file" to "Choisir le fichier",
     "Measurements and scale are kept. Choose the same PDF or photo and the plan opens again." to "Les mesures et l'échelle sont conservées. Choisissez le même PDF ou la même photo pour rouvrir le plan.",
@@ -179,6 +197,12 @@ internal val addedFrenchUi: Map<String, String> = mapOf(
 )
 
 internal val addedItalianUi: Map<String, String> = mapOf(
+    "The file is missing or access to it is closed. Choose it again." to "Il file manca o non è accessibile. Sceglilo di nuovo.",
+    "Locate another file" to "Indica un altro file",
+    "Is this the same plan?" to "È lo stesso piano?",
+    "The project's measurements will be placed on this file. On another drawing they would be wrong." to "Le misure del progetto verranno poste su questo file. Su un altro disegno sarebbero errate.",
+    "Yes, open it" to "Sì, apri",
+    "File" to "File",
     "This is a different file: the page size does not match. Choose the same PDF or photo." to "È un altro file: le dimensioni delle pagine non corrispondono. Scegli lo stesso PDF o la stessa foto.",
     "Locate file" to "Indica il file",
     "Measurements and scale are kept. Choose the same PDF or photo and the plan opens again." to "Misure e scala sono conservate. Scegli lo stesso PDF o la stessa foto per riaprire il piano.",

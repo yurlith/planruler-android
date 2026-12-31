@@ -748,6 +748,8 @@ fun PagesSheet(
     text: Wt,
     onSelect: (Int) -> Unit,
     onNewRevision: () -> Unit,
+    /** Null for a blank drawing, which has no file. */
+    onLocateFile: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState()
@@ -838,6 +840,12 @@ fun PagesSheet(
                     .padding(horizontal = Space.x5, vertical = Space.x3)
                     .testTag("pr:revision:new"),
             ) { Text(text.replaceCurrentPage) }
+            onLocateFile?.let {
+                TextButton(
+                    onClick = it,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.x5).testTag("pr:pages:locate-file"),
+                ) { Text(text.locateOtherFile) }
+            }
         }
     }
 }

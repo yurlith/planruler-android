@@ -822,6 +822,15 @@ class Wt(private val language: AppLanguage) {
     val risePoint get() = t("Точка", "Point")
 
     val locateFile get() = t("Указать файл", "Locate file")
+    val locateOtherFile get() = t("Указать другой файл", "Locate another file")
+    val relinkTitle get() = t("Это тот же план?", "Is this the same plan?")
+    val relinkWarning get() = t(
+        "Замеры проекта лягут на этот файл. На другом чертеже они будут неверными.",
+        "The project's measurements will be placed on this file. On another drawing they would be wrong.",
+    )
+    val relinkConfirm get() = t("Да, открыть", "Yes, open it")
+    val relinkFile get() = t("Файл", "File")
+    val relinkProject get() = t("Проект", "Project")
     val locateFileHint get() = t(
         "Замеры и масштаб сохранены. Выберите тот же PDF или фото, и план откроется снова.",
         "Measurements and scale are kept. Choose the same PDF or photo and the plan opens again.",
@@ -830,8 +839,8 @@ class Wt(private val language: AppLanguage) {
     fun documentError(error: DocumentError): String = when (error) {
         DocumentError.UnsupportedFormat -> t("Выберите файл PDF, PNG или JPEG.", "Choose a PDF, PNG or JPEG file.")
         DocumentError.AccessLost -> t(
-            "Доступ к документу потерян. Импортируйте файл заново.",
-            "Document access was lost. Import the file again.",
+            "Файл не найден или доступ к нему закрыт. Выберите его ещё раз.",
+            "The file is missing or access to it is closed. Choose it again.",
         )
         DocumentError.CorruptDocument -> t("Документ повреждён и не читается.", "The document is damaged or unreadable.")
         DocumentError.OutOfMemory -> t(

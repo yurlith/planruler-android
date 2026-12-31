@@ -295,6 +295,10 @@ class PlanRulerDocumentJourneysTest {
         seedDownload(copy, "application/pdf", twoPagePdf())
         compose.onNodeWithTag("workspace-locate-file").performClick()
         selectFromSystemPicker(copy)
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText(copy, substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("workspace-relink-confirm").performClick()
         waitForCanvas()
         compose.onNodeWithText("Page 1/2", substring = true).assertIsDisplayed()
 

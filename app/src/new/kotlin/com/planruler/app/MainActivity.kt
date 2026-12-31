@@ -420,7 +420,7 @@ private fun PlanRulerRoot(
                         android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
                     )
                 }
-                vm.relinkDocument(it.toString(), thisMimeType(context, it.toString()))
+                vm.prepareRelink(it.toString(), thisMimeType(context, it.toString()))
             }
         }
         androidx.compose.runtime.key(key) {

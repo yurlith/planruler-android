@@ -59,6 +59,14 @@ data class PendingPageRevision(
     val rendering: Boolean = false,
 )
 
+/** A file that fits the project's page sizes and waits for the user to confirm it is the same plan. */
+data class PendingRelink(
+    val replacedUri: String,
+    val documentUri: String,
+    val mimeType: String,
+    val document: OpenedDocument,
+)
+
 data class WorkspaceUiState(
     val loading: Boolean = true,
     val project: PlanProject? = null,
@@ -66,6 +74,7 @@ data class WorkspaceUiState(
     val renderedPage: RenderedPage? = null,
     val message: UiMessage? = null,
     val fatal: UiMessage? = null,
+    val pendingRelink: PendingRelink? = null,
     val saveBadge: SaveBadge = SaveBadge.SAVED,
     val thumbnails: Map<Int, PageThumbnail> = emptyMap(),
     /** Sharp re-renders of the visible rectangle; empty until the zoom needs them. */
@@ -551,38 +560,62 @@ class WorkspaceViewModel(
         }
     }
 
-    /** Reconnects a project whose file is gone, for example after a restored backup, to a chosen copy. */
-    fun relinkDocument(uri: String, mimeType: String) {
+    /**
+     * Opens another copy of the project's file, for example after a restored backup. Many plans share
+     * a paper size, so the match is only offered: [confirmRelink] applies it.
+     */
+    fun prepareRelink(uri: String, mimeType: String) {
         val state = ui.value
         val project = state.project ?: return
-        if (state.loading || state.renderedPage != null) return
-        val lost = project.currentPageSource(project.selectedPage)?.documentUri ?: return
-        mutableUi.value = state.copy(loading = true)
+        if (state.loading || state.pendingRelink != null) return
+        val replacedUri = project.currentPageSource(project.selectedPage)?.documentUri ?: return
         viewModelScope.launch {
             val opened = when (val result = documents.open(uri)) {
                 is DocumentResult.Error -> {
-                    mutableUi.value = ui.value.copy(loading = false, message = UiMessage.Document(result.error))
+                    mutableUi.value = ui.value.copy(message = UiMessage.Document(result.error))
                     return@launch
                 }
                 is DocumentResult.Ok -> result.value
             }
-            val relinked = (ui.value.project ?: project).relinkDocument(
-                lostUri = lost,
-                newUri = uri,
-                newMimeType = documentMimeType(opened.mimeType, mimeType),
-                newPages = opened.pages,
-            )
-            if (relinked == null) {
+            val pending = PendingRelink(replacedUri, uri, documentMimeType(opened.mimeType, mimeType), opened)
+            if (ui.value.project?.relinkedTo(pending) == null) {
                 documents.close(opened.id)
-                mutableUi.value = ui.value.copy(loading = false, message = UiMessage.DifferentFile)
-                return@launch
+                mutableUi.value = ui.value.copy(message = UiMessage.DifferentFile)
+            } else {
+                mutableUi.value = ui.value.copy(pendingRelink = pending)
             }
-            openDocuments.put(uri, opened)?.let { documents.close(it.id) }
-            mutableUi.value = ui.value.copy(project = relinked, thumbnails = emptyMap(), message = null)
-            persistCriticalChange()
-            render(relinked.selectedPage)
         }
     }
+
+    fun confirmRelink() {
+        val pending = ui.value.pendingRelink ?: return
+        val relinked = ui.value.project?.relinkedTo(pending) ?: return
+        val replaced = openDocuments.put(pending.documentUri, pending.document)
+        mutableUi.value = ui.value.copy(
+            project = relinked,
+            pendingRelink = null,
+            thumbnails = emptyMap(),
+            message = null,
+        )
+        persistCriticalChange()
+        viewModelScope.launch {
+            render(relinked.selectedPage)
+            replaced?.let { documents.close(it.id) }
+        }
+    }
+
+    fun cancelRelink() {
+        val pending = ui.value.pendingRelink ?: return
+        mutableUi.value = ui.value.copy(pendingRelink = null)
+        viewModelScope.launch { documents.close(pending.document.id) }
+    }
+
+    private fun PlanProject.relinkedTo(pending: PendingRelink): PlanProject? = relinkDocument(
+        lostUri = pending.replacedUri,
+        newUri = pending.documentUri,
+        newMimeType = pending.mimeType,
+        newPages = pending.document.pages,
+    )
 
     fun preparePageRevision(uri: String, mimeType: String) {
         val project = ui.value.project ?: return

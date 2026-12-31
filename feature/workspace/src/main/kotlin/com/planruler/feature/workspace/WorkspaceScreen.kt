@@ -62,6 +62,7 @@ import com.planruler.engine.api.SnapResult
 import com.planruler.engine.api.SnapType
 import com.planruler.export.api.ExportFormat
 import com.planruler.export.api.ExportPageSelection
+import com.planruler.document.api.BlankDocument
 import com.planruler.document.api.DocumentKind
 import com.planruler.model.AppSettings
 import com.planruler.model.IsoOffsetRequest
@@ -1109,6 +1110,10 @@ fun WorkspaceScreen(
                 overlay = null
                 onImportRevision()
             },
+            onLocateFile = {
+                overlay = null
+                onLocateFile()
+            }.takeUnless { ui.project?.documentUri?.let(BlankDocument::isBlankUri) == true },
             onDismiss = { overlay = null },
         )
         WorkspaceOverlay.SCHEDULE -> ScheduleSheet(
@@ -1215,6 +1220,26 @@ fun WorkspaceScreen(
                 annotationPoint = null
                 editedAnnotation = null
             },
+        )
+    }
+
+    ui.pendingRelink?.let { pending ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelRelink,
+            title = { Text(text.relinkTitle) },
+            text = {
+                Column {
+                    Text("${text.relinkFile}: ${pending.document.title}")
+                    Text("${text.relinkProject}: ${ui.project?.name.orEmpty()}")
+                    Text(text.relinkWarning, Modifier.padding(top = Space.x2))
+                }
+            },
+            confirmButton = {
+                TextButton(viewModel::confirmRelink, Modifier.testTag("workspace-relink-confirm")) {
+                    Text(text.relinkConfirm)
+                }
+            },
+            dismissButton = { TextButton(viewModel::cancelRelink) { Text(text.cancel) } },
         )
     }
 
