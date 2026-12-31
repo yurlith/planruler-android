@@ -161,6 +161,7 @@ object PipeCalculatorTags {
     const val FieldGloves = "pipe_field_gloves"
     const val FieldKeepAwake = "pipe_field_keep_awake"
     const val Assembly3DSelection = "pipe_assembly_3d_selection"
+    const val Assembly3DDimensions = "pipe_assembly_3d_dimensions"
     const val Assembly3DSummary = "pipe_assembly_3d_summary"
     const val Assembly3DLengthHandle = "pipe_assembly_3d_length_handle"
     const val Assembly3DAngleHandle = "pipe_assembly_3d_angle_handle"

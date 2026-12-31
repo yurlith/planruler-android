@@ -273,7 +273,7 @@ internal fun verificationLabel(language: AppLanguage, checkedBy: String?, checke
 
 private fun com.planruler.fabrication3d.PartInstance3D.fieldDescription(): String = when (val geometry = definition.geometry) {
     is StraightPipeGeometry3D -> "PIPE · CUT ${fieldNumber(geometry.lengthMm)} · Ø${fieldNumber(geometry.outsideDiameterMm)}×${fieldNumber(geometry.wallThicknessMm)}"
-    is ElbowGeometry3D -> "ELBOW ${fieldNumber(abs(geometry.angleDeg))}° · CLR ${fieldNumber(geometry.centerlineRadiusMm)}"
+    is ElbowGeometry3D -> "ELBOW ${fieldNumber(abs(geometry.angleDeg))}° · ${elbowTakeOutLabel(geometry)} · CLR ${fieldNumber(geometry.centerlineRadiusMm)}"
     is WeldNeckFlangeGeometry3D -> "FLANGE · L ${fieldNumber(geometry.faceToWeldMm)} mm · Ø${fieldNumber(geometry.outsideDiameterMm)} · PCD ${fieldNumber(geometry.boltCircleDiameterMm)} · ${geometry.boltHoleCount}×Ø${fieldNumber(geometry.boltHoleDiameterMm)}"
     is EqualTeeGeometry3D -> "TEE · RUN ${fieldNumber(geometry.overallRunMm)} · BR ${fieldNumber(geometry.branchCenterToEndMm)}"
     is ReducerGeometry3D -> "REDUCER · Ø${fieldNumber(geometry.largeOutsideDiameterMm)}/${fieldNumber(geometry.smallOutsideDiameterMm)} · L ${fieldNumber(geometry.lengthMm)}${if (geometry.eccentric) " · ECC" else ""}"

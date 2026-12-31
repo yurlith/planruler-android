@@ -55,7 +55,7 @@ internal fun buildAssemblyPartFieldRows(
             "$cut ${scheduleNumber(geometry.lengthMm)} mm" to
                 "Ø${scheduleNumber(geometry.outsideDiameterMm)} × ${scheduleNumber(geometry.wallThicknessMm)} mm"
         }
-        is ElbowGeometry3D -> "${scheduleNumber(abs(geometry.angleDeg))}°" to
+        is ElbowGeometry3D -> "${scheduleNumber(abs(geometry.angleDeg))}° · ${elbowTakeOutLabel(geometry)} mm" to
             scheduleText(
                 language,
                 "Радиус по оси ${scheduleNumber(geometry.centerlineRadiusMm)} mm · Ø${scheduleNumber(geometry.outsideDiameterMm)}",
