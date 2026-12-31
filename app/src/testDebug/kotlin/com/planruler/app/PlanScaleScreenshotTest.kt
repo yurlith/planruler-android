@@ -2,13 +2,13 @@ package com.planruler.app
 
 import android.os.Looper
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -202,7 +202,8 @@ class PlanScaleScreenshotTest {
         settle { !exists(hasTestTag(PlanRulerTestTags.CalibrationSheet)) }
         // Tapping the tool that is already active opens its settings instead.
         val distance = hasTestTag(PlanRulerTestTags.tool("DISTANCE"))
-        if (!exists(distance and isSelected())) compose.onNode(distance).performClick()
+        val active = SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
+        if (!exists(distance and active)) compose.onNode(distance).performClick()
         settle()
         drag(from, to, "$name-magnifier")
         settle { stored()?.measurements?.isNotEmpty() == true }
