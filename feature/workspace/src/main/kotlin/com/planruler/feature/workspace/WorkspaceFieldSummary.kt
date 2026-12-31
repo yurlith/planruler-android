@@ -1,5 +1,6 @@
 package com.planruler.feature.workspace
 
+import com.planruler.designsystem.localization.measured
 import com.planruler.model.Calibration
 import com.planruler.model.Measurement
 import com.planruler.model.MeasurementType
@@ -54,7 +55,7 @@ internal fun fieldTotalWithElbows(total: String, elbows: Int, elbowsShort: Strin
 
 /** Plan label of a vertical leg: arrow and height in millimetres. */
 internal fun riseLabel(riseMm: Double): String =
-    "${if (riseMm > 0.0) "↑" else "↓"} ${abs(riseMm).roundToInt()} mm"
+    measured("${if (riseMm > 0.0) "↑" else "↓"} ${abs(riseMm).roundToInt()} mm")
 
 private fun formatFieldNumber(value: Double, unit: String): String =
-    String.format(Locale.US, if (abs(value) >= 100.0) "%.1f %s" else "%.2f %s", value, unit)
+    measured(String.format(Locale.US, if (abs(value) >= 100.0) "%.1f %s" else "%.2f %s", value, unit))

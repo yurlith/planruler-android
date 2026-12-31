@@ -2,6 +2,7 @@ package com.planruler.feature.workspace
 
 import com.planruler.designsystem.component.PipeSizeCopy
 import com.planruler.isometric.IsoCutIssue
+import com.planruler.isometric.IsoEndCut
 import com.planruler.model.AppLanguage
 import com.planruler.model.FittingKind
 
@@ -42,8 +43,14 @@ internal class IsoCutText(private val language: AppLanguage) {
         "Measure to the flange sealing face, tee or elbow centreline, or open pipe end.",
         "Mesurer au plan de joint de la bride, à l’axe du té ou du coude, ou au bout libre du tube.",
         "Misura fino alla superficie di tenuta della flangia, all’asse del raccordo a T o della curva, o all’estremità libera.")
+    val takeouts = t("Z-размеры фитингов", "Z-Masse der Fittings", "Wymiary Z złączek", "Fitting Z dimensions", "Cotes Z des raccords", "Quote Z dei raccordi")
+    fun wholeLine(count: Int) = t("Эту трубу на всю линию", "Dieses Rohr für die ganze Leitung", "Ta rura na całą linię",
+        "Use this pipe for the whole line", "Ce tube pour toute la ligne", "Questo tubo per tutta la linea") + " (+$count)"
     val check = t("Проверить", "Prüfen", "Sprawdź", "Check", "Vérifier", "Verifica")
     val minimum = t("Минимум", "Minimum", "Minimum", "Minimum", "Minimum", "Minimo")
+    val weldGap = t("Зазор под сварку", "Schweissspalt", "Szczelina spawalnicza", "Weld gap", "Jeu de soudage", "Gioco di saldatura")
+    val weld = t("Сварной стык", "Schweissnaht", "Spoina", "Butt weld", "Soudure", "Saldatura")
+    fun automatic(end: IsoEndCut) = if (end.kind == FittingKind.COUPLING) weld else kind(end.kind)
     val auto = t("авто", "auto", "auto", "auto", "auto", "auto")
     fun kind(kind: FittingKind) = when (kind) {
         FittingKind.FLANGE -> t("Фланец", "Flansch", "Kołnierz", "Flange", "Bride", "Flangia")

@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.planruler.designsystem.localization.measured
 import com.planruler.pipecalculator.TwoElbowAssemblyResult
 import java.util.Locale
 import kotlin.math.atan2
@@ -88,19 +89,19 @@ internal fun DimensionedOffsetPreview(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                "DN $dn · Ø ${oneDecimal(outsideDiameterMm)} × ${oneDecimal(wallThicknessMm)} mm · ${oneDecimal(result.angleDeg)}°",
+                measured("DN $dn · Ø ${oneDecimal(outsideDiameterMm)} × ${oneDecimal(wallThicknessMm)} mm · ${oneDecimal(result.angleDeg)}°"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                "$cutPipeLabel: C = ${oneDecimal(result.insertCutLengthMm)} mm",
+                measured("$cutPipeLabel: C = ${oneDecimal(result.insertCutLengthMm)} mm"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
-                "$betweenCutMarksLabel · $faceToFaceLabel = ${oneDecimal(result.fittingFaceDistanceMm)} mm · 2 × g ${oneDecimal(result.weldGapEachMm)} mm",
+                measured("$betweenCutMarksLabel · $faceToFaceLabel = ${oneDecimal(result.fittingFaceDistanceMm)} mm · 2 × g ${oneDecimal(result.weldGapEachMm)} mm"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -258,20 +259,20 @@ internal fun DimensionedOffsetPreview(
                     canvas.nativeCanvas.save()
                     canvas.nativeCanvas.rotate(-90f, heightX - 18f, (upperY + lowerY) / 2f)
                     canvas.nativeCanvas.drawText(
-                        "H = ${oneDecimal(result.targetHeightMm)} mm",
+                        measured("H = ${oneDecimal(result.targetHeightMm)} mm"),
                         heightX - 18f,
                         (upperY + lowerY) / 2f,
                         paint,
                     )
                     canvas.nativeCanvas.restore()
                     canvas.nativeCanvas.drawText(
-                        "α ${oneDecimal(result.angleDeg)}° · A ${oneDecimal(result.elbowTakeoutEachMm)} · g ${oneDecimal(result.weldGapEachMm)} mm",
+                        measured("α ${oneDecimal(result.angleDeg)}° · A ${oneDecimal(result.elbowTakeoutEachMm)} · g ${oneDecimal(result.weldGapEachMm)} mm"),
                         lowerElbow.x + 95f,
                         lowerElbow.y + 38f,
                         paint,
                     )
                     canvas.nativeCanvas.drawText(
-                        "X = ${oneDecimal(result.horizontalAdvanceMm)} mm",
+                        measured("X = ${oneDecimal(result.horizontalAdvanceMm)} mm"),
                         (lowerElbow.x + upperElbow.x) / 2f,
                         advanceY + 30f,
                         paint,
@@ -286,7 +287,7 @@ internal fun DimensionedOffsetPreview(
                     canvas.nativeCanvas.save()
                     canvas.nativeCanvas.rotate(angle, centerDimensionMid.x, centerDimensionMid.y)
                     canvas.nativeCanvas.drawText(
-                        "L = ${oneDecimal(result.centerTravelMm)} mm · $centerToCenterLabel",
+                        measured("L = ${oneDecimal(result.centerTravelMm)} mm · $centerToCenterLabel"),
                         centerDimensionMid.x,
                         centerDimensionMid.y - 9f,
                         dimensionPaint,
@@ -297,7 +298,7 @@ internal fun DimensionedOffsetPreview(
                     canvas.nativeCanvas.save()
                     canvas.nativeCanvas.rotate(angle, cutDimensionMid.x, cutDimensionMid.y)
                     canvas.nativeCanvas.drawText(
-                        "C = ${oneDecimal(result.insertCutLengthMm)} mm · $cutPipeLabel",
+                        measured("C = ${oneDecimal(result.insertCutLengthMm)} mm · $cutPipeLabel"),
                         cutDimensionMid.x,
                         cutDimensionMid.y - 10f,
                         cutPaint,

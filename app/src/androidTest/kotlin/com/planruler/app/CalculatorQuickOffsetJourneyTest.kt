@@ -42,7 +42,7 @@ class CalculatorQuickOffsetJourneyTest {
         compose.onNodeWithTag(Tags.OffsetPage).assertIsDisplayed()
     }
 
-    @Test fun offsetStartsWithAnExplicitWeldedExampleAndShowsOnlyTheCut() {
+    @Test fun offsetStartsWithAnExplicitWeldedExampleAndShowsEverySize() {
         compose.onNodeWithTag(Tags.OffsetSketch).assertIsDisplayed()
         compose.onNodeWithTag(Tags.OffsetHeight).assertIsDisplayed()
         compose.onNodeWithTag(Tags.offsetAngle("45")).assertIsDisplayed()
@@ -51,6 +51,9 @@ class CalculatorQuickOffsetJourneyTest {
         compose.onNodeWithTag(Tags.OffsetElbows).assertTextContains("R76", substring = true)
         compose.onNodeWithTag(Tags.OffsetElbows).assertTextContains("gap 2 mm", substring = true)
         compose.onNodeWithTag(Tags.OffsetCutLength).assertIsDisplayed().assertTextEquals("640.1 mm")
+        compose.onNodeWithTag("quick-fact-L").assertTextEquals("707.1 mm")
+        compose.onNodeWithTag("quick-fact-X").assertTextEquals("500.0 mm")
+        compose.onNodeWithTag("quick-fact-Z").assertTextEquals("31.5 mm")
         shot("quick-offset-45.png")
         compose.onNodeWithTag(Tags.offsetAngle("90")).assertIsDisplayed().performClick()
         compose.onNodeWithTag(Tags.OffsetCutLength).assertTextEquals("344.0 mm")

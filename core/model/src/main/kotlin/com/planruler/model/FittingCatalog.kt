@@ -36,6 +36,15 @@ data class Fitting(
     val pressure get() = pn?.toString() ?: connection?.takeIf { it.startsWith("PN") }?.substringBefore(' ')?.removePrefix("PN")
     fun hasPressure(value: Int) = pressure?.split('/')?.contains(value.toString()) == true
 
+    /**
+     * The two run sockets of a tee with equal run sizes are mirror images, so their Z must agree.
+     * Nussbaum publishes 84242.48 with the branch and run values exchanged: 40/40/45, although its
+     * own L1 = L2 = 66 and L3 = 65 require 40/45/40. Keep the published figures for reference but
+     * never cut from them.
+     */
+    val hasConflictingRunZ get() = kind == FittingKind.TEE && diameters.first() == diameters.last() &&
+        "Z3" in dimensions && dimensions["Z1"] != dimensions["Z3"]
+
     // An insert end cannot be treated as a second socket for a cut calculation.
     fun matches(elbow: ElbowDimension) = kind == FittingKind.ELBOW && !isSpigot &&
         article == elbow.article && angle == elbow.angleDeg && family == elbow.family &&

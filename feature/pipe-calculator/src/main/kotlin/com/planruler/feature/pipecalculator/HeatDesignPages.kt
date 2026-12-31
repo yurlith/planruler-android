@@ -41,6 +41,7 @@ import com.planruler.designsystem.localization.localizedUi
 import com.planruler.designsystem.component.IndicatorChip
 import com.planruler.designsystem.component.IndicatorStatus
 import com.planruler.designsystem.icon.PlanRulerIcons
+import com.planruler.designsystem.localization.technicalMessage
 import com.planruler.designsystem.theme.EngineeringColors
 import com.planruler.model.AppLanguage
 import com.planruler.pipecalculator.EnvelopeCatalog
@@ -405,5 +406,5 @@ private class HeatText(private val language: AppLanguage) {
     } else {
         t("Напор появится после расчёта гидравлического контура во вкладке гидравлики; значения между вкладками связаны.", "Pressure loss appears after a hydraulic circuit is calculated in the hydraulics tab; tab results are linked.")
     }
-    fun invalidInput(message: String?) = t("Проверьте введённые размеры", "Check the entered dimensions") + message?.let { ": $it" }.orEmpty()
+    fun invalidInput(message: String?) = t("Проверьте введённые размеры", "Check the entered dimensions") + technicalMessage(language, message)?.let { ": $it" }.orEmpty()
 }

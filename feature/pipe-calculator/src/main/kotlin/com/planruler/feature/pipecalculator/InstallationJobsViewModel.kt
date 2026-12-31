@@ -49,6 +49,9 @@ internal class InstallationJobsViewModel(
     private val _state = MutableStateFlow(InstallationJobsState())
     val state: StateFlow<InstallationJobsState> = _state.asStateFlow()
 
+    /** The calculation typed before any job exists; it must survive a rotation or language change. */
+    var unsaved: InstallationJob? = null
+
     private var pendingSave: Job? = null
     private var pendingJob: Pair<ProjectId, InstallationJob>? = null
     private val repositoryMutex = Mutex()

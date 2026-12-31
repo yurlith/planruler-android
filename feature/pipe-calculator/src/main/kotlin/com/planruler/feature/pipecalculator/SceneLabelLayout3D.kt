@@ -11,6 +11,8 @@ internal data class SceneDimensionLine(
     val endY: Float,
     val textWidth: Float,
     val textHeight: Float,
+    /** False for a value that only names a spot: other values may be written across it. */
+    val drawn: Boolean = true,
 )
 
 /** A round part marker on the screen. */
@@ -96,7 +98,7 @@ internal fun layoutSceneDimensionLabels(
     val lines = dimensions.map { SceneSegment(it.startX, it.startY, it.endX, it.endY) }
     val placed = mutableListOf<SceneLabelBox>()
     return dimensions.mapIndexed { index, dimension ->
-        val otherLines = lines.filterIndexed { other, _ -> other != index }
+        val otherLines = lines.filterIndexed { other, _ -> other != index && dimensions[other].drawn }
         var best: SceneLabelBox? = null
         var bestCost = Int.MAX_VALUE
         for (candidate in labelCandidates(dimension, width, height, gapPx)) {
@@ -132,7 +134,8 @@ private fun labelCandidates(
     val halfHeight = dimension.textHeight / 2f
     // From the line to the centre of a box that just clears it, along the normal.
     val clearance = abs(normalX) * halfWidth + abs(normalY) * halfHeight + gapPx
-    for (ring in 1..2) {
+    // A value without a line may stand further off to clear the markers and handles around it.
+    for (ring in 1..(if (dimension.drawn) 2 else 5)) {
         for (t in ALONG_LINE) {
             for (side in floatArrayOf(above, -above)) {
                 val distance = side * clearance * ring
@@ -143,6 +146,17 @@ private fun labelCandidates(
                 if (!box.inside(width, height)) yield(box.clampedInto(width, height))
             }
         }
+    }
+    if (!dimension.drawn || length < 1e-3f) return@sequence
+    // Last, past either end of the line, where a short line beside a handle still has room.
+    val alongX = dx / length
+    val alongY = dy / length
+    val reach = abs(alongX) * halfWidth + abs(alongY) * halfHeight + 2 * gapPx
+    for (sign in floatArrayOf(1f, -1f)) {
+        val centerX = (if (sign > 0) dimension.endX else dimension.startX) + sign * alongX * reach
+        val centerY = (if (sign > 0) dimension.endY else dimension.startY) + sign * alongY * reach
+        val box = SceneLabelBox(centerX - halfWidth, centerY - halfHeight, centerX + halfWidth, centerY + halfHeight)
+        if (box.inside(width, height)) yield(box)
     }
 }
 

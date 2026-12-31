@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.planruler.designsystem.localization.localizedUi
+import com.planruler.designsystem.localization.measured
 import com.planruler.model.AppLanguage
 import com.planruler.model.InstallationEndDirection
 import com.planruler.model.InstallationInputMode
@@ -180,7 +181,7 @@ internal fun InstallerInputWizard(
                 InstallerDimensionField(
                     value = draft.flatOffset,
                     onValue = { onDraft(draft.withFlatOffset(it)) },
-                    label = t("Смещение этажа", "Offset distance"),
+                    label = t("Размер отступа", "Offset distance"),
                     tag = PipeCalculatorTags.InstallerLateral,
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -255,7 +256,7 @@ internal fun InstallerInputWizard(
                 }
             }
             if (draft.taskType.isOffset()) {
-                Text(t("Где этаж", "Where the offset sits"), style = MaterialTheme.typography.labelLarge)
+                Text(t("Где отступ", "Where the offset sits"), style = MaterialTheme.typography.labelLarge)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     items(InstallationOffsetPlacement.entries) { placement ->
                         FilterChip(
@@ -270,7 +271,7 @@ internal fun InstallerInputWizard(
                     InstallerDimensionField(
                         value = draft.offsetLead,
                         onValue = { onDraft(draft.copy(offsetLead = it)) },
-                        label = t("Отрезок до этажа", "Cut before the offset"),
+                        label = t("Отрезок до отступа", "Cut before the offset"),
                         tag = PipeCalculatorTags.InstallerOffsetLead,
                     )
                 }
@@ -305,7 +306,7 @@ internal fun InstallerInputWizard(
                         FilterChip(
                             selected = draft.stockLengthMm == length,
                             onClick = { onDraft(draft.copy(stockLengthMm = length)) },
-                            label = { Text("${length / 1_000} m") },
+                            label = { Text(measured("${length / 1_000} m")) },
                         )
                     }
                 }
@@ -454,7 +455,7 @@ private fun InstallerDimensionField(
         value = value,
         onValueChange = { onValue(it.filter { char -> char.isDigit() || char == ',' || char == '.' }) },
         label = { Text(label) },
-        suffix = { Text("mm") },
+        suffix = { Text(measured("mm")) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier.fillMaxWidth().then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier),

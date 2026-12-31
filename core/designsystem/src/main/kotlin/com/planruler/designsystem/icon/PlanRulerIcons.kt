@@ -255,6 +255,16 @@ object PlanRulerIcons {
         moveTo(4.5f, 12f); lineTo(19.5f, 12f)
     }
 
+    val Minus = stroked("Minus") { moveTo(4.5f, 12f); lineTo(19.5f, 12f) }
+
+    /** Four corner brackets: fit the whole sheet into the view. */
+    val FitPage = stroked("FitPage") {
+        moveTo(4.5f, 9f); lineTo(4.5f, 4.5f); lineTo(9f, 4.5f)
+        moveTo(15f, 4.5f); lineTo(19.5f, 4.5f); lineTo(19.5f, 9f)
+        moveTo(19.5f, 15f); lineTo(19.5f, 19.5f); lineTo(15f, 19.5f)
+        moveTo(9f, 19.5f); lineTo(4.5f, 19.5f); lineTo(4.5f, 15f)
+    }
+
     val Warning = stroked("Warning") {
         moveTo(12f, 3.5f); lineTo(21.5f, 20f); lineTo(2.5f, 20f); close()
         moveTo(12f, 9.5f); lineTo(12f, 14f)
@@ -294,6 +304,12 @@ object PlanRulerIcons {
     val Clock = stroked("Clock") {
         circle(12f, 12f, 8.5f)
         moveTo(12f, 7f); lineTo(12f, 12f); lineTo(15.5f, 14f)
+    }
+
+    val Camera = stroked("Camera") {
+        moveTo(4f, 8f); lineTo(8f, 8f); lineTo(9.5f, 5f); lineTo(14.5f, 5f); lineTo(16f, 8f); lineTo(20f, 8f)
+        lineTo(20f, 19f); lineTo(4f, 19f); close()
+        circle(12f, 13f, 3.2f)
     }
 
     val Document = stroked("Document") {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +20,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,13 +51,17 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.planruler.designsystem.component.CoachTip
 import com.planruler.designsystem.component.IndicatorStatus
+import com.planruler.designsystem.component.PlanRulerIconButton
+import com.planruler.designsystem.icon.PlanRulerIcons
 import com.planruler.designsystem.PlanRulerTestTags
+import com.planruler.designsystem.localization.measured
 import com.planruler.designsystem.theme.LocalPlanRulerDimens
 import com.planruler.designsystem.theme.Space
 import com.planruler.engine.api.SnapResult
 import com.planruler.engine.api.SnapType
 import com.planruler.export.api.ExportFormat
 import com.planruler.export.api.ExportPageSelection
+import com.planruler.document.api.BlankDocument
 import com.planruler.document.api.DocumentKind
 import com.planruler.model.AppSettings
 import com.planruler.model.IsoOffsetRequest
@@ -70,6 +74,7 @@ import com.planruler.model.MeasurementType
 import com.planruler.model.MeasurementReviewStatus
 import com.planruler.model.PageMetadata
 import com.planruler.model.ProjectId
+import com.planruler.model.ScreenPoint
 import com.planruler.model.SnapMode
 import com.planruler.model.TakeoffTemplate
 import com.planruler.model.ViewportState
@@ -91,9 +96,12 @@ fun WorkspaceScreen(
     onProjectResolved: (ProjectId) -> Unit,
     onOpenCopy: (ProjectId) -> Unit,
     verifyNewCopy: Boolean,
+    /** A plan was just photographed: start with the scale. */
+    scaleFromPhoto: Boolean = false,
     onBack: () -> Unit,
     onExport: (ExportFormat, ExportPageSelection, Int, Int) -> Unit,
     onImportRevision: () -> Unit,
+    onLocateFile: () -> Unit,
     onCalculateAssembly: () -> Unit,
     onExportIsometric: (IsometricExportFormat) -> Unit = {},
     openIsometricInitially: Boolean = false,
@@ -103,8 +111,9 @@ fun WorkspaceScreen(
     onIsometricVisibilityChanged: (Boolean) -> Unit = {},
 ) {
     val text = remember(settings.language) { Wt(settings.language) }
+    val scaleWords = remember(settings.language) { PhotoScaleWords(settings.language) }
     val planeWords = remember(settings.language) { PlaneWords(settings.language) }
-    var editingPlane by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var editingPlane by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(scaleFromPhoto) }
     val ui by viewModel.ui.collectAsState()
     val engine by viewModel.engineState.collectAsState()
     val dimens = LocalPlanRulerDimens.current
@@ -113,7 +122,8 @@ fun WorkspaceScreen(
     val snackbar = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    var tool by remember { mutableStateOf(WorkspaceTool.DISTANCE) }
+    // Opening a plan must never draw on the first swipe: start in pan/zoom mode.
+    var tool by remember { mutableStateOf(WorkspaceTool.NAVIGATE) }
     var mode by remember { mutableStateOf(WorkspaceMode.EDIT) }
     var focusMode by remember { mutableStateOf(false) }
     var viewport by remember { mutableStateOf(ViewportState()) }
@@ -176,7 +186,11 @@ fun WorkspaceScreen(
             warning = null
         }
     }
-    LaunchedEffect(engine.calibration) { scaleWarned = false }
+    LaunchedEffect(engine.calibration) {
+        scaleWarned = false
+        // The scale is known now, so its advice only covers the plan.
+        if (engine.calibration != null && coach == COACH_CALIBRATION) coach = null
+    }
     LaunchedEffect(viewport, canvasSize, ui.renderedPage) {
         // Until the page is drawn the viewport is a placeholder; saving it would replace the
         // zoom and position the project was left with.
@@ -232,6 +246,11 @@ fun WorkspaceScreen(
     val draft = engine.draft
     val fieldSummary = remember(engine.measurements, engine.calibration, pageIndex, selected) {
         fieldSummary(engine.measurements, pageIndex, engine.calibration, selected)
+    }
+
+    /** An older message would hide the part of the plan being measured. */
+    fun dismissMessage() {
+        snackbar.currentSnackbarData?.dismiss()
     }
 
     fun snapFor(point: DocPoint, anchor: DocPoint?, excluded: MeasurementId? = null): DocPoint {
@@ -387,7 +406,6 @@ fun WorkspaceScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             AnimatedVisibility(!focusMode) {
@@ -478,7 +496,7 @@ fun WorkspaceScreen(
                             ScaleConfidence.MISSING -> text.notCalibrated
                         },
                         scaleStatus = confidence.status,
-                        unitLabel = engine.displayUnit.symbol,
+                        unitLabel = measured(engine.displayUnit.symbol),
                         snapMode = settings.snapMode,
                         text = text,
                         onPages = {
@@ -623,6 +641,7 @@ fun WorkspaceScreen(
                     onTap = { point, hit, doubleTap ->
                         when {
                             pickingCalibration || pickingVerification -> {
+                                dismissMessage()
                                 val verification = pickingVerification
                                 calibrationPoints = (calibrationPoints + point).takeLast(2)
                                 if (calibrationPoints.size == 2) {
@@ -645,7 +664,7 @@ fun WorkspaceScreen(
                             doubleTap && draft != null -> finishDraft()
                             doubleTap && tool == WorkspaceTool.NAVIGATE -> {
                                 viewport = viewport.copy(
-                                    zoom = (viewport.zoom * 2).coerceAtMost(32.0),
+                                    zoom = (viewport.zoom * 2).coerceAtMost(64.0),
                                     centerX = point.x,
                                     centerY = point.y,
                                 )
@@ -667,7 +686,10 @@ fun WorkspaceScreen(
                                 selectedVertex = hit.vertexIndex
                                 haptic(HapticFeedbackConstants.CLOCK_TICK)
                             }
-                            else -> placePoint(point)
+                            else -> {
+                                dismissMessage()
+                                placePoint(point)
+                            }
                         }
                     },
                     onLongPress = { _, hit ->
@@ -798,11 +820,19 @@ fun WorkspaceScreen(
                     },
                 )
                 else -> ElevatedCard(Modifier.align(Alignment.Center).padding(Space.x6)) {
-                    Text(
-                        ui.fatal?.let(text::message) ?: text.noPage,
-                        Modifier.padding(Space.x6),
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    Column(Modifier.padding(Space.x6)) {
+                        Text(
+                            ui.fatal?.let(text::message) ?: text.noPage,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        if (ui.project != null && ui.fatal is UiMessage.Document) {
+                            Text(text.locateFileHint, Modifier.padding(top = Space.x2))
+                            TextButton(
+                                onClick = onLocateFile,
+                                modifier = Modifier.align(Alignment.End).testTag("workspace-locate-file"),
+                            ) { Text(text.locateFile) }
+                        }
+                    }
                 }
             }
 
@@ -828,36 +858,34 @@ fun WorkspaceScreen(
 
             // Floating, not part of the Scaffold: a bar that appears mid-measurement must
             // never resize the canvas, or the plan shifts under the finger between points.
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            BarsUnderMessages(
+                Modifier.align(Alignment.BottomCenter),
+                messages = {
+                    PassThroughMessages(snackbar)
+                    coach?.let { key ->
+                        CoachTip(
+                            text = if (key == COACH_ZOOM) text.coachZoom else text.coachCalibration,
+                            onUnderstood = { coach = null },
+                            onNeverShow = {
+                                coach = null
+                                onSettings(settings.copy(coachSeen = settings.coachSeen + key))
+                            },
+                            understoodLabel = text.ok,
+                            neverLabel = text.neverShow,
+                            modifier = Modifier.padding(horizontal = Space.x4, vertical = Space.x2),
+                        )
+                    }
+                },
             ) {
-                if (tool == WorkspaceTool.NAVIGATE && !focusMode) {
+                val focusTarget = selected
+                if (tool == WorkspaceTool.NAVIGATE && !focusMode && focusTarget != null) {
                     Surface(
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                         shape = MaterialTheme.shapes.medium,
                         shadowElevation = 6.dp,
                         modifier = Modifier.padding(Space.x2),
                     ) {
-                        Row(
-                            Modifier.padding(horizontal = Space.x2),
-                            horizontalArrangement = Arrangement.spacedBy(Space.x1),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TextButton({ fitPage() }) { Text(text.fitPage) }
-                            TextButton({
-                                viewport = viewport.copy(zoom = 1.0)
-                                viewModel.updateViewport(viewport)
-                            }) { Text(text.actualSize) }
-                            selected?.let { measurement ->
-                                TextButton({ centerOn(measurement) }) { Text(text.toSelection) }
-                            }
-                            Text(
-                                "${(viewport.zoom * 100).roundToInt()} %",
-                                Modifier.padding(end = Space.x2),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
+                        TextButton({ centerOn(focusTarget) }) { Text(text.toSelection) }
                     }
                 }
                 if (selected != null && draft == null && mode == WorkspaceMode.EDIT) {
@@ -895,7 +923,7 @@ fun WorkspaceScreen(
                         )
                     }
                 }
-                if (selected == null && draft == null && mode == WorkspaceMode.EDIT && !focusMode) {
+                if (selected == null && draft == null && mode == WorkspaceMode.EDIT && !focusMode && tool.draws) {
                     ActiveTemplateBar(
                         template = viewModel.activeTemplate,
                         canRepeat = engine.measurements.isNotEmpty(),
@@ -932,33 +960,38 @@ fun WorkspaceScreen(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
+            if (page != null && canvasSize.width > 0 && !pickingCalibration && !pickingVerification) {
+                ZoomControls(
+                    text = text,
+                    zoomPercent = (viewport.zoom * 100).roundToInt(),
+                    onActualSize = {
+                        viewport = viewport.copy(zoom = 1.0)
+                        viewModel.updateViewport(viewport)
+                    },
+                    onZoom = { factor ->
+                        val center = ScreenPoint(canvasSize.width / 2.0, canvasSize.height / 2.0)
+                        viewport = ViewportTransform(
+                            canvasSize.width.toDouble(),
+                            canvasSize.height.toDouble(),
+                            viewport,
+                        ).zoomAt(factor, center)
+                    },
+                    onFit = { fitPage() },
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = Space.x2),
+                )
+            }
             if (focusMode) {
                 TextButton(
                     { focusMode = false },
                     Modifier.align(Alignment.TopEnd).padding(Space.x2),
                 ) { Text(text.close) }
             }
-            coach?.let { key ->
-                CoachTip(
-                    text = if (key == COACH_ZOOM) text.coachZoom else text.coachCalibration,
-                    onUnderstood = { coach = null },
-                    onNeverShow = {
-                        coach = null
-                        onSettings(settings.copy(coachSeen = settings.coachSeen + key))
-                    },
-                    understoodLabel = text.ok,
-                    neverLabel = text.neverShow,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(start = Space.x4, end = Space.x4, bottom = 84.dp),
-                )
-            }
         }
     }
 
     if (editingPlane && page != null && !vectorPage) {
         PhotoPlaneDialog(
-            page, ui.document?.captureEvidence, planeWords, text, viewModel,
+            page, ui.document?.captureEvidence, planeWords, scaleWords, text, viewModel,
             onOpen = { id -> editingPlane = false; onOpenCopy(id) },
             onDismiss = { editingPlane = false; overlay = WorkspaceOverlay.CALIBRATION },
         )
@@ -1089,6 +1122,10 @@ fun WorkspaceScreen(
                 overlay = null
                 onImportRevision()
             },
+            onLocateFile = {
+                overlay = null
+                onLocateFile()
+            }.takeUnless { ui.project?.documentUri?.let(BlankDocument::isBlankUri) == true },
             onDismiss = { overlay = null },
         )
         WorkspaceOverlay.SCHEDULE -> ScheduleSheet(
@@ -1195,6 +1232,26 @@ fun WorkspaceScreen(
                 annotationPoint = null
                 editedAnnotation = null
             },
+        )
+    }
+
+    ui.pendingRelink?.let { pending ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelRelink,
+            title = { Text(text.relinkTitle) },
+            text = {
+                Column {
+                    Text("${text.relinkFile}: ${pending.document.title}")
+                    Text("${text.relinkProject}: ${ui.project?.name.orEmpty()}")
+                    Text(text.relinkWarning, Modifier.padding(top = Space.x2))
+                }
+            },
+            confirmButton = {
+                TextButton(viewModel::confirmRelink, Modifier.testTag("workspace-relink-confirm")) {
+                    Text(text.relinkConfirm)
+                }
+            },
+            dismissButton = { TextButton(viewModel::cancelRelink) { Text(text.cancel) } },
         )
     }
 
@@ -1313,6 +1370,22 @@ private fun requiredPoints(type: MeasurementType) = when (type) {
     MeasurementType.ANNOTATION, MeasurementType.COUNTER -> 1
 }
 
+/**
+ * Messages stacked above the floating bars. In the Scaffold's snackbar slot a message
+ * covers the bars' buttons and swallows taps for as long as it is shown.
+ */
+@Composable
+private fun BarsUnderMessages(
+    modifier: Modifier,
+    messages: @Composable () -> Unit,
+    bars: @Composable () -> Unit,
+) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        messages()
+        bars()
+    }
+}
+
 private fun draftHint(draft: Measurement, viewModel: WorkspaceViewModel, text: Wt): String {
     val value = viewModel.value(draft)
     val segment = (draft.points.size - 1).coerceAtLeast(0)
@@ -1320,5 +1393,32 @@ private fun draftHint(draft: Measurement, viewModel: WorkspaceViewModel, text: W
         "${text.tool(toolOf(draft.type))} · ${draft.points.size}"
     } else {
         "${text.tool(toolOf(draft.type))} · $segment · $value"
+    }
+}
+
+/** Always-available zoom: pinch is not discoverable for everyone and fails with gloves. */
+@Composable
+private fun ZoomControls(
+    text: Wt,
+    zoomPercent: Int,
+    onActualSize: () -> Unit,
+    onZoom: (Double) -> Unit,
+    onFit: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        shape = MaterialTheme.shapes.medium,
+        shadowElevation = 4.dp,
+        modifier = modifier,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            PlanRulerIconButton(PlanRulerIcons.Plus, text.zoomIn, { onZoom(1.5) })
+            PlanRulerIconButton(PlanRulerIcons.Minus, text.zoomOut, { onZoom(1.0 / 1.5) })
+            PlanRulerIconButton(PlanRulerIcons.FitPage, text.fitPage, onFit)
+            TextButton(onActualSize, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                Text("$zoomPercent %", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
     }
 }

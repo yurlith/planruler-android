@@ -51,6 +51,10 @@ Date: 2026-08-15
   at different depths can still bias measurements. The camera-assisted height
   is an estimate. Verify a separate dimension in the corrected project.
   See [Photo measurement](PHOTO_MEASUREMENT.md).
+- **Scale from photo** needs a flat plan with printed, readable dimensions and
+  dimension lines. Handwriting, very small or blurred numbers and photos with
+  few dimensions give no scale or an approximate one. It has been tested on
+  generated photos only, not on real phones.
 - Camera-profile observations stay on the device, are deduplicated by source
   SHA-256 and are called stable only after at least three distinct photos with
   relative median absolute deviation at or below 2%. Statistical stability is

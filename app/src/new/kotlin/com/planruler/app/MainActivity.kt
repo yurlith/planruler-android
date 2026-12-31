@@ -7,8 +7,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -16,6 +18,7 @@ import com.planruler.app.di.AppGraph
 import com.planruler.backup.BackupTrashEntry
 import com.planruler.backup.EncryptedBackupCodec
 import com.planruler.backup.PlanRulerBackupPayload
+import com.planruler.designsystem.localization.technicalMessage
 import com.planruler.designsystem.theme.PlanRulerTheme
 import com.planruler.designsystem.localization.localizedUi
 import com.planruler.document.api.BlankDocument
@@ -38,6 +41,7 @@ import com.planruler.project.api.TrashedProject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 import java.util.Locale
 
@@ -63,6 +67,13 @@ class MainActivity : ComponentActivity() {
                 Locale.setDefault(settings.language.locale())
             }
             PlanRulerTheme(settings) {
+                // The app theme may differ from the phone's: clock and icons follow the app.
+                val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                LaunchedEffect(dark) {
+                    val transparent = android.graphics.Color.TRANSPARENT
+                    val bars = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
+                    enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                }
                 Surface {
                     PlanRulerRoot(
                         graph = graph,
@@ -94,6 +105,9 @@ private fun PlanRulerRoot(
     // A new drawing starts with a URI and resolves its project ID asynchronously.
     // Retain the original composition key so recreation can restore the open offset form.
     var workspaceKey by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(projectId ?: importUri) }
+    // The camera may push the app out of memory, so the target file is kept in the saved state.
+    var photoPath by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var photographedUri by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var newPhotoId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var openIsometricInitially by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(preferences.getBoolean("isometric_open", false) && (projectId != null || importUri != null))
@@ -145,10 +159,11 @@ private fun PlanRulerRoot(
                         encoded.fill(0)
                     }
                 }.onSuccess {
-                    backupStatus = localizedUi(settings.language, "Backup сохранён на устройстве", "Backup saved on device")
+                    backupStatus = localizedUi(settings.language, "Резервная копия сохранена на устройстве", "Backup saved on device")
                 }.onFailure {
                     password.fill('\u0000')
-                    backupStatus = localizedUi(settings.language, "Ошибка backup", "Backup failed") + ": ${it.message.orEmpty()}"
+                    backupStatus = localizedUi(settings.language, "Не удалось создать резервную копию", "Backup failed") +
+                        technicalMessage(settings.language, it.message)?.let { reason -> ": $reason" }.orEmpty()
                 }
             }
         }
@@ -190,10 +205,11 @@ private fun PlanRulerRoot(
                     }
                 }.onSuccess {
                     refresh++
-                    backupStatus = localizedUi(settings.language, "Backup восстановлен", "Backup restored")
+                    backupStatus = localizedUi(settings.language, "Резервная копия восстановлена", "Backup restored")
                 }.onFailure {
                     password.fill('\u0000')
-                    backupStatus = localizedUi(settings.language, "Ошибка восстановления", "Restore failed") + ": ${it.message.orEmpty()}"
+                    backupStatus = localizedUi(settings.language, "Ошибка восстановления", "Restore failed") +
+                        technicalMessage(settings.language, it.message)?.let { reason -> ": $reason" }.orEmpty()
                 }
             }
         }
@@ -226,9 +242,23 @@ private fun PlanRulerRoot(
                     )
                 }
                 importUri = it.toString()
-                importMime = thisMimeType(it.toString())
+                importMime = thisMimeType(context, it.toString())
                 workspaceKey = it.toString()
                 projectsInitialTab = ProjectsTab.PROJECTS
+            }
+        }
+        val photographer = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+            val file = photoPath?.let(::File)
+            photoPath = null
+            if (taken && file != null && file.length() > 0) {
+                val uri = android.net.Uri.fromFile(file).toString()
+                photographedUri = uri
+                importUri = uri
+                importMime = "image/jpeg"
+                workspaceKey = uri
+                projectsInitialTab = ProjectsTab.PROJECTS
+            } else {
+                file?.delete()
             }
         }
         ProjectsScreen(
@@ -237,6 +267,20 @@ private fun PlanRulerRoot(
             settings = settings,
             onSettings = onSettings,
             onImport = { importer.launch(arrayOf("application/pdf", "image/png", "image/jpeg")) },
+            onPhotograph = {
+                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(java.util.Date())
+                val file = context.filesDir.resolve("plan-photos/Plan $stamp.jpg")
+                file.parentFile?.mkdirs()
+                photoPath = file.path
+                val target = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.photos", file)
+                try {
+                    photographer.launch(target)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    // A tablet without a camera app can still open an existing picture.
+                    photoPath = null
+                    importer.launch(arrayOf("image/png", "image/jpeg"))
+                }
+            },
             onNewDrawing = {
                 openIsometricInitially = false
                 val uri = BlankDocument.uri(UUID.randomUUID().toString())
@@ -286,6 +330,7 @@ private fun PlanRulerRoot(
                 SettingsScreen(
                     settings = settings,
                     onSettings = onSettings,
+                    appVersion = BuildConfig.VERSION_NAME,
                     modifier = modifier,
                     backupStatus = backupStatus,
                     onExportBackup = { password ->
@@ -373,7 +418,18 @@ private fun PlanRulerRoot(
                         android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
                     )
                 }
-                vm.preparePageRevision(it.toString(), thisMimeType(it.toString()))
+                vm.preparePageRevision(it.toString(), thisMimeType(context, it.toString()))
+            }
+        }
+        val fileLocator = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        it,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+                vm.prepareRelink(it.toString(), thisMimeType(context, it.toString()))
             }
         }
         androidx.compose.runtime.key(key) {
@@ -395,6 +451,7 @@ private fun PlanRulerRoot(
                     }
                 },
                 verifyNewCopy = newPhotoId == key,
+                scaleFromPhoto = photographedUri == key,
                 onOpenCopy = { id ->
                     newPhotoId = id.value
                     projectId = id.value
@@ -424,6 +481,9 @@ private fun PlanRulerRoot(
                 },
                 onImportRevision = {
                     revisionImporter.launch(arrayOf("application/pdf", "image/png", "image/jpeg"))
+                },
+                onLocateFile = {
+                    fileLocator.launch(arrayOf("application/pdf", "image/png", "image/jpeg"))
                 },
                 onCalculateAssembly = {
                     projectsInitialTab = ProjectsTab.WORKSHOP
@@ -469,10 +529,19 @@ private fun workspaceFactory(
     ) as T
 }
 
-private fun thisMimeType(uri: String): String = when {
-    uri.endsWith(".pdf", true) -> "application/pdf"
-    uri.endsWith(".png", true) -> "image/png"
-    else -> "image/jpeg"
+/**
+ * SAF hands out content:// URIs without file extensions, so the provider is asked first;
+ * guessing from the URI string saved every PDF from Downloads as a JPEG.
+ */
+private fun thisMimeType(context: android.content.Context, uri: String): String {
+    val resolved = runCatching { context.contentResolver.getType(android.net.Uri.parse(uri)) }.getOrNull()
+    return when {
+        !resolved.isNullOrBlank() -> resolved
+        uri.endsWith(".pdf", true) -> "application/pdf"
+        uri.endsWith(".png", true) -> "image/png"
+        uri.endsWith(".jpg", true) || uri.endsWith(".jpeg", true) -> "image/jpeg"
+        else -> ""
+    }
 }
 
 private fun com.planruler.model.AppLanguage.locale(): Locale = when (this) {

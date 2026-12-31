@@ -1,10 +1,7 @@
 package com.planruler.model
 
 import kotlinx.serialization.Serializable
-import kotlin.math.ceil
 import kotlin.math.hypot
-import kotlin.math.log2
-import kotlin.math.pow
 
 @Serializable
 @JvmInline value class ProjectId(val value: String)
@@ -32,12 +29,6 @@ data class ViewportState(
     val centerY: Double = 0.0,
 )
 
-/** Stable power-of-two scale used by the deep-zoom tile cache. */
-fun quantizedRenderScale(zoom: Double): Double {
-    val safeZoom = zoom.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
-    return 2.0.pow(ceil(log2(safeZoom))).coerceIn(0.01, 64.0)
-}
-
 /**
  * Reversible transform whose stored center is in document coordinates.
  * Resizing the screen therefore does not move the viewed document center.
@@ -47,7 +38,7 @@ data class ViewportTransform(
     val viewportHeight: Double,
     val state: ViewportState,
     val minZoom: Double = 0.000001,
-    val maxZoom: Double = 32.0,
+    val maxZoom: Double = 64.0,
 ) {
     private val zoom = (state.zoom.takeIf { it.isFinite() && it > 0.0 } ?: 1.0).coerceIn(minZoom, maxZoom)
     fun screenToDocument(point: ScreenPoint) = DocPoint(
@@ -157,6 +148,12 @@ data class PhotoPlaneReference(
     val widthMm: Double,
     val heightMm: Double,
     val heightFromCamera: Boolean,
+    /** Printed dimensions that produced the scale; zero when the size was entered by hand. */
+    val readDimensions: Int = 0,
+    /** Largest deviation of these dimensions, as a fraction. */
+    val readSpread: Double? = null,
+    /** Several dimensions in both directions agreed. */
+    val readAgreed: Boolean = false,
 )
 
 /** Independent control segment measured after the scale has been set. */
@@ -643,6 +640,36 @@ fun PlanProject.currentPageSource(pageIndex: Int): RevisionPageSource? {
         mimeType = mimeType,
         sourcePageIndex = pageIndex,
         metadata = pages[pageIndex],
+    )
+}
+
+/**
+ * Points every page that used [lostUri] at another copy of the same file. Measurements are stored
+ * in page coordinates, so a file whose used pages have another size is refused with null.
+ */
+fun PlanProject.relinkDocument(
+    lostUri: String,
+    newUri: String,
+    newMimeType: String,
+    newPages: List<PageMetadata>,
+): PlanProject? {
+    val used = pageRevisions.flatMap { listOf(it.previousSource, it.currentSource) } +
+        pages.indices.mapNotNull { currentPageSource(it) }
+    val fits = used.filter { it.documentUri == lostUri }.all { source ->
+        val page = newPages.getOrNull(source.sourcePageIndex)
+        page != null && page.coordinateUnit == source.metadata.coordinateUnit &&
+            kotlin.math.abs(page.width - source.metadata.width) <= 1.0 &&
+            kotlin.math.abs(page.height - source.metadata.height) <= 1.0
+    }
+    if (!fits) return null
+    fun RevisionPageSource.relinked() =
+        if (documentUri == lostUri) copy(documentUri = newUri, mimeType = newMimeType) else this
+    return copy(
+        documentUri = if (documentUri == lostUri) newUri else documentUri,
+        mimeType = if (documentUri == lostUri) newMimeType else mimeType,
+        pageRevisions = pageRevisions.map {
+            it.copy(previousSource = it.previousSource.relinked(), currentSource = it.currentSource.relinked())
+        },
     )
 }
 

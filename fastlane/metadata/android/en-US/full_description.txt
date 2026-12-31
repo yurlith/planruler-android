@@ -2,8 +2,10 @@ PlanRuler is an offline-first work centre for installers who need practical meas
 
 Import PDF, PNG or JPEG plans, calibrate the scale and measure lengths, polylines, areas, perimeters and angles. Organise measurements by project, layer, material and template, then export results as CSV, JSON or annotated PDF.
 
-The workshop brings common installation tasks into one place: pipe and fabrication calculations, flange-offset geometry, cutting lengths, welding gaps, bolt-circle data and stock-cut planning. Projects and calculations stay available without an internet connection.
+Draw pipe isometrics on a grid with exact lengths, branches and crossings. Attach flanges, tees and reducers from the offline Nussbaum and Geberit reference to see the pipe cut length, then export PDF, SVG, DXF or a CSV bill of materials.
 
-PlanRuler also includes an optional local CRM for clients and work orders. CRM data is stored on the device and sensitive fields are encrypted with Android Keystore. There is no cloud account, advertising, analytics or tracking SDK.
+The pipe tools also cover plain and rolling offsets, a 3D workshop, flange data, welding gaps and stock-cut planning. Projects and calculations stay available without an internet connection.
 
-Preliminary HVAC and installation calculations are field estimates. They do not replace a qualified engineer, applicable standards or on-site verification.
+Your projects are stored on the device. There is no cloud account, advertising, analytics or tracking SDK, and the app does not request Internet access.
+
+Installation calculations are field estimates. They do not replace a qualified engineer, applicable standards or on-site verification.

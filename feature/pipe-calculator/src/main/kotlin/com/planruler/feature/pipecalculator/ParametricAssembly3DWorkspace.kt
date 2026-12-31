@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.planruler.designsystem.localization.localizedUi
+import com.planruler.designsystem.localization.measured
 import com.planruler.fabrication3d.AssemblyIssue3D
 import com.planruler.fabrication3d.AssemblyProfile3D
 import com.planruler.fabrication3d.AssemblyProfileOverrides3D
@@ -185,8 +186,10 @@ internal fun SingleAssembly3DCard(
         }
     }
 
-    // Dimensions show what was measured on site, from existing end to existing end.
-    val dimensionTarget = installerRequest?.measuredTarget?.takeIf { state.solution != null } ?: when (state.mode) {
+    // Dimensions show what was measured on site, from existing end to existing end. A route edited
+    // by hand no longer follows that measurement, so it shows its own height and Z instead.
+    val dimensionTarget = installerRequest?.measuredTarget
+        ?.takeIf { state.solution != null && state.mode != AssemblyWorkspaceMode3D.MANUAL } ?: when (state.mode) {
         AssemblyWorkspaceMode3D.AUTO -> state.solveTarget.takeIf { state.solution != null }
         AssemblyWorkspaceMode3D.MANUAL -> null
         else -> Vec3(result.input.overallFaceToFaceMm, result.input.targetOffsetMm, 0.0)
@@ -236,11 +239,7 @@ internal fun SingleAssembly3DCard(
                     )
 
                     if (sceneIndex != null) OutlinedButton(onClick = { showSceneControls = !showSceneControls }) {
-                        Text(when (language) {
-                            AppLanguage.POLISH -> "Elementy i wymiary"
-                            AppLanguage.GERMAN -> "Bauteile und Maße"
-                            else -> "Parts and dimensions"
-                        })
+                        Text(localizedUi(language, "Детали и размеры", "Parts and dimensions"))
                     }
                     if (sceneIndex == null || showSceneControls) WorkspaceSection(title = text.sectionTitle(state.mode)) {
                         when (state.mode) {
@@ -386,7 +385,7 @@ private fun InstallerAutomaticSummary(
                 Text(
                     t("Маршрут готов", "Route ready") +
                         " · ${t("отводов", "elbows")}: ${solution.elbowCount}" +
-                        (solution.elbowAnglesDeg.firstOrNull()?.let { " · ${workspaceNumber(abs(it))}°" } ?: ""),
+                        (solution.elbowAnglesDeg.firstOrNull()?.let { measured(" · ${workspaceNumber(abs(it))}°") } ?: ""),
                     fontWeight = FontWeight.Black,
                 )
                 // What to cut, named by its place in the run: the list a fitter takes to the saw.
@@ -405,7 +404,7 @@ private fun InstallerAutomaticSummary(
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                                 Text(
-                                    "${workspaceNumber(cut.lengthMm)} mm",
+                                    measured("${workspaceNumber(cut.lengthMm)} mm"),
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Black,
                                 )
@@ -415,7 +414,7 @@ private fun InstallerAutomaticSummary(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(t("Всего трубы", "Pipe in total"), style = MaterialTheme.typography.bodySmall)
                                 Text(
-                                    "${workspaceNumber(solution.pipeCuts.sumOf { it.lengthMm })} mm",
+                                    measured("${workspaceNumber(solution.pipeCuts.sumOf { it.lengthMm })} mm"),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = FontFamily.Monospace,
                                 )
@@ -434,13 +433,13 @@ private fun InstallerAutomaticSummary(
                         t(
                             "Конец без фланца приваривается на месте: длины уже за вычетом зазора %s мм на стык.",
                             "An end without a flange is welded on site: lengths already allow a %s mm gap per joint.",
-                        ).format(workspaceNumber(request.siteWeldGapMm)),
+                        ).format(measured(workspaceNumber(request.siteWeldGapMm))),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 Text(
-                    t("Ошибка замыкания", "Closure error") + ": ${workspacePrecise(solution.targetErrorMm)} mm",
+                    t("Ошибка замыкания", "Closure error") + measured(": ${workspacePrecise(solution.targetErrorMm)} mm"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -463,7 +462,7 @@ private fun InstallerAutomaticSummary(
         if (abs(request.referenceCorrectionMm) > 1e-6) {
             Text(
                 t("Учтена поправка точек замера", "Measurement-point correction applied") +
-                    ": ${workspaceNumber(request.referenceCorrectionMm)} mm",
+                    measured(": ${workspaceNumber(request.referenceCorrectionMm)} mm"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -497,7 +496,7 @@ private fun OffsetSetOutPanel(setOut: OffsetSetOut, leadCutMm: Double, language:
 private fun SetOutRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text(value, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+        Text(measured(value), fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -516,18 +515,18 @@ private fun OffsetAdvice(
     val angle = request.preferredAngleDeg ?: 45.0
     val setOut = offsetSetOut(request, profile, angle)
     val fitting = remember(request, profile) { fittingOffsetAngles(request, profile) }
-    val angleText = "${editableInstallerNumber(angle)}°"
+    val angleText = measured("${editableInstallerNumber(angle)}°")
     Column(
         Modifier.fillMaxWidth().testTag(PipeCalculatorTags.InstallerOffsetAdvice),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(t("Этаж не помещается", "The offset does not fit"), fontWeight = FontWeight.Black)
+        Text(t("Отступ не помещается", "The offset does not fit"), fontWeight = FontWeight.Black)
         if (setOut != null && !setOut.alongFits) {
             Text(
                 t(
                     "При %1\$s нужно не меньше %2\$s мм вдоль трассы, сейчас %3\$s мм.",
                     "At %1\$s the run needs at least %2\$s mm, now %3\$s mm.",
-                ).format(angleText, ceil(setOut.minimumAlongMm).toInt(), workspaceNumber(setOut.alongMm)),
+                ).format(angleText, ceil(setOut.minimumAlongMm).toInt(), measured(workspaceNumber(setOut.alongMm))),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -536,7 +535,7 @@ private fun OffsetAdvice(
                 t(
                     "При %1\$s смещение должно быть не меньше %2\$s мм, сейчас %3\$s мм.",
                     "At %1\$s the offset must be at least %2\$s mm, now %3\$s mm.",
-                ).format(angleText, ceil(setOut.minimumOffsetMm).toInt(), workspaceNumber(setOut.offsetMm)),
+                ).format(angleText, ceil(setOut.minimumOffsetMm).toInt(), measured(workspaceNumber(setOut.offsetMm))),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -544,7 +543,7 @@ private fun OffsetAdvice(
         if (setOut != null && setOut.fits && lead != null && lead.lengthMm > setOut.maximumLeadMm) {
             Text(
                 t(
-                    "Отрезок до этажа — не больше %s мм, иначе после этажа не останется трубы.",
+                    "Отрезок до отступа — не больше %s мм, иначе после отступа не останется трубы.",
                     "The cut before the offset can be at most %s mm, or no pipe is left after it.",
                 ).format(floor(setOut.maximumLeadMm).toInt().coerceAtLeast(0)),
                 style = MaterialTheme.typography.bodyMedium,
@@ -566,7 +565,7 @@ private fun OffsetAdvice(
                     FilterChip(
                         selected = false,
                         onClick = { onAngle(candidate) },
-                        label = { Text("${editableInstallerNumber(candidate)}°") },
+                        label = { Text(measured("${editableInstallerNumber(candidate)}°")) },
                     )
                 }
             }
@@ -596,9 +595,9 @@ internal fun routeCutName(topology: RouteTopology3D, index: Int, count: Int, lan
     fun t(russian: String, english: String) = localizedUi(language, russian, english)
     return when {
         topology == RouteTopology3D.ROLLING_OFFSET && count == 3 -> when (index) {
-            0 -> t("До этажа", "Before the offset")
-            1 -> t("Вставка этажа", "Offset piece")
-            else -> t("После этажа", "After the offset")
+            0 -> t("До отступа", "Before the offset")
+            1 -> t("Вставка отступа", "Offset piece")
+            else -> t("После отступа", "After the offset")
         }
         topology == RouteTopology3D.STRAIGHT && count == 1 -> t("Прямая вставка", "Straight insert")
         else -> t("Труба %d", "Pipe %d").format(index + 1)
@@ -660,11 +659,11 @@ private fun VerifiedAssemblySummary(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SummaryFact("DN", "${result.input.dn}", Modifier.weight(1f))
             SummaryFact("PN", "${result.input.pn}", Modifier.weight(1f))
-            SummaryFact("∠", "${workspaceNumber(result.input.angleDeg)}°", Modifier.weight(1f))
+            SummaryFact("∠", measured("${workspaceNumber(result.input.angleDeg)}°"), Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SummaryFact("X", "${workspaceNumber(result.input.overallFaceToFaceMm)} mm", Modifier.weight(1f))
-            SummaryFact("Y", "${workspaceNumber(result.input.targetOffsetMm)} mm", Modifier.weight(1f))
+            SummaryFact("X", measured("${workspaceNumber(result.input.overallFaceToFaceMm)} mm"), Modifier.weight(1f))
+            SummaryFact("Y", measured("${workspaceNumber(result.input.targetOffsetMm)} mm"), Modifier.weight(1f))
         }
         Text(
             text.verifiedIsTemplate,
@@ -721,14 +720,14 @@ private fun AssemblyStatsSummary(assembly: ParametricAssembly3D, text: Workspace
         modifier = Modifier.fillMaxWidth().testTag(PipeCalculatorTags.Assembly3DMassSummary),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SummaryFact(text.straightPipeMass, "${workspaceNumber(straightPipeMassKg)} kg")
+            SummaryFact(text.straightPipeMass, measured("${workspaceNumber(straightPipeMassKg)} kg"))
             Text(
                 text.straightPipeMassHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text.supportSpan(workspaceNumber(supportSpanM)),
+                measured(text.supportSpan(workspaceNumber(supportSpanM))),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -829,7 +828,7 @@ private fun ChainControls(
                 value = pipeLength,
                 onValue = { pipeLength = it },
                 label = text.pipeLength,
-                suffix = "mm",
+                suffix = measured("mm"),
                 modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DPipeLength),
             )
             NumberField(roll, { roll = it }, text.roll, "°", Modifier.weight(1f))
@@ -846,7 +845,7 @@ private fun ChainControls(
                 FilterChip(
                     selected = abs((angle.toDoubleOrNull() ?: -1.0) - value) < 1e-9,
                     onClick = { angle = workspaceNumber(value) },
-                    label = { Text("${workspaceNumber(value)}°") },
+                    label = { Text(measured("${workspaceNumber(value)}°")) },
                 )
             }
             item {
@@ -975,17 +974,17 @@ private fun ChainControls(
                         suffix = "",
                         modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DReducerSmallDn),
                     )
-                    NumberField(reducerSmallOd, { reducerSmallOd = it }, text.reducerSmallOd, "mm", Modifier.weight(1f))
+                    NumberField(reducerSmallOd, { reducerSmallOd = it }, text.reducerSmallOd, measured("mm"), Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberField(
                         reducerSmallWall,
                         { reducerSmallWall = it },
                         text.reducerSmallWall,
-                        "mm",
+                        measured("mm"),
                         Modifier.weight(1f),
                     )
-                    NumberField(reducerLength, { reducerLength = it }, text.reducerLength, "mm", Modifier.weight(1f))
+                    NumberField(reducerLength, { reducerLength = it }, text.reducerLength, measured("mm"), Modifier.weight(1f))
                 }
             }
         }
@@ -1000,9 +999,9 @@ private fun ChainControls(
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text.startFrame, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    NumberField(startX, { startX = it }, "X", "mm", Modifier.weight(1f))
-                    NumberField(startY, { startY = it }, "Y", "mm", Modifier.weight(1f))
-                    NumberField(startZ, { startZ = it }, "Z", "mm", Modifier.weight(1f))
+                    NumberField(startX, { startX = it }, "X", measured("mm"), Modifier.weight(1f))
+                    NumberField(startY, { startY = it }, "Y", measured("mm"), Modifier.weight(1f))
+                    NumberField(startZ, { startZ = it }, "Z", measured("mm"), Modifier.weight(1f))
                 }
                 OutlinedButton(
                     onClick = {
@@ -1093,7 +1092,7 @@ private fun StepInspector(
                         is ChainStep3D.Reducer -> text.reducerLength
                         else -> text.roll
                     },
-                    suffix = if (step is ChainStep3D.Pipe || step is ChainStep3D.Reducer) "mm" else "°",
+                    suffix = if (step is ChainStep3D.Pipe || step is ChainStep3D.Reducer) measured("mm") else "°",
                     modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DInspectorValue),
                 )
                 if (step is ChainStep3D.Elbow || step is ChainStep3D.Reducer) {
@@ -1153,21 +1152,21 @@ private fun SolverControls(
                 targetX,
                 { targetX = it },
                 "X",
-                "mm",
+                measured("mm"),
                 Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DTargetX),
             )
             NumberField(
                 targetY,
                 { targetY = it },
                 "Y",
-                "mm",
+                measured("mm"),
                 Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DTargetY),
             )
             NumberField(
                 targetZ,
                 { targetZ = it },
                 "Z",
-                "mm",
+                measured("mm"),
                 Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DTargetZ),
             )
         }
@@ -1204,7 +1203,7 @@ private fun SolverControls(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(minimumStraight, { minimumStraight = it }, text.minimumStraight, "mm", Modifier.weight(1f))
+            NumberField(minimumStraight, { minimumStraight = it }, text.minimumStraight, measured("mm"), Modifier.weight(1f))
             NumberField(preferredAngle, { preferredAngle = it }, text.autoAngle, "°", Modifier.weight(1f))
         }
         Button(
@@ -1245,7 +1244,7 @@ private fun SolutionSummary(
             Text(
                 "${text.topology}: ${text.topologyName(solution.topology)} · " +
                     "${text.elbows}: ${solution.elbowCount} · " +
-                    "${text.error}: ${workspacePrecise(solution.targetErrorMm)} mm",
+                    measured("${text.error}: ${workspacePrecise(solution.targetErrorMm)} mm"),
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
             )
@@ -1253,7 +1252,7 @@ private fun SolutionSummary(
                 items(solution.pipeCuts) { cut ->
                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface) {
                         Text(
-                            "${cut.code} ${workspaceNumber(cut.lengthMm)} mm",
+                            measured("${cut.code} ${workspaceNumber(cut.lengthMm)} mm"),
                             Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
@@ -1318,23 +1317,23 @@ private fun EngineParameterControls(
             }
         }
         Text(
-            "${text.effectiveRadius}: ${workspaceNumber(profile?.elbow?.centerlineRadiusMm ?: 0.0)} mm",
+            measured("${text.effectiveRadius}: ${workspaceNumber(profile?.elbow?.centerlineRadiusMm ?: 0.0)} mm"),
             fontFamily = FontFamily.Monospace,
             modifier = Modifier.testTag(PipeCalculatorTags.Assembly3DEffectiveRadius),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(customRadius, onCustomRadius, text.customRadius, "mm", Modifier.weight(1f))
-            NumberField(wallOverride, onWallOverride, text.wallThickness, "mm", Modifier.weight(1f))
+            NumberField(customRadius, onCustomRadius, text.customRadius, measured("mm"), Modifier.weight(1f))
+            NumberField(wallOverride, onWallOverride, text.wallThickness, measured("mm"), Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumberField(
                 value = weldGapOverride,
                 onValue = onWeldGapOverride,
                 label = text.weldGap,
-                suffix = "mm",
+                suffix = measured("mm"),
                 modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DWeldGap),
             )
-            NumberField(minCutOverride, onMinCutOverride, text.minimumCut, "mm", Modifier.weight(1f))
+            NumberField(minCutOverride, onMinCutOverride, text.minimumCut, measured("mm"), Modifier.weight(1f))
         }
         Text("${text.elbowLimit}: ${if (elbowLimit > 0) elbowLimit else profile?.rules?.maxElbows ?: 0}")
         LazyRow(
@@ -1382,10 +1381,10 @@ private fun EngineParameterControls(
             CatalogPositionLine(text.tees, position.summary)
         }
         Text(
-            "${text.catalogValue}: Ø ${workspaceNumber(profile?.flange?.outsideDiameterMm ?: 0.0)} · " +
-                "h ${workspaceNumber(profile?.flange?.faceToWeldMm ?: 0.0)} · " +
+            measured("${text.catalogValue}: Ø ${workspaceNumber(profile?.flange?.outsideDiameterMm ?: 0.0)} · ") +
+                measured("h ${workspaceNumber(profile?.flange?.faceToWeldMm ?: 0.0)} · ") +
                 "${profile?.flange?.boltHoleCount ?: 0} × " +
-                "Ø ${workspaceNumber(profile?.flange?.boltHoleDiameterMm ?: 0.0)} mm",
+                measured("Ø ${workspaceNumber(profile?.flange?.boltHoleDiameterMm ?: 0.0)} mm"),
             style = MaterialTheme.typography.bodySmall,
             fontFamily = FontFamily.Monospace,
             modifier = Modifier.testTag(PipeCalculatorTags.Assembly3DFlangeSummary),
@@ -1395,13 +1394,13 @@ private fun EngineParameterControls(
                 value = flangeOutside,
                 onValue = onFlangeOutside,
                 label = text.flangeOutside,
-                suffix = "mm",
+                suffix = measured("mm"),
                 modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DFlangeOutside),
             )
-            NumberField(flangeFaceToWeld, onFlangeFaceToWeld, text.flangeFaceToWeld, "mm", Modifier.weight(1f))
+            NumberField(flangeFaceToWeld, onFlangeFaceToWeld, text.flangeFaceToWeld, measured("mm"), Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(flangeBoltCircle, onFlangeBoltCircle, text.flangeBoltCircle, "mm", Modifier.weight(1f))
+            NumberField(flangeBoltCircle, onFlangeBoltCircle, text.flangeBoltCircle, measured("mm"), Modifier.weight(1f))
             NumberField(
                 value = flangeBoltCount,
                 onValue = onFlangeBoltCount,
@@ -1507,34 +1506,34 @@ private class Workspace3DText(private val language: AppLanguage) {
     val verifiedSummary get() = t("Sprawdzone obliczenie", "Verified calculation", "Geprüfte Berechnung", "Calcul vérifié", "Calcolo verificato", "Проверенный расчёт")
     val elbows get() = t("Kolana", "Elbows", "Bögen", "Coudes", "Curve", "Отводы")
     val pipes get() = t("Rury", "Pipes", "Rohre", "Tubes", "Tubi", "Трубы")
-    val tees get() = t("Trójniki", "Tees", "T-Stücke", "Tés", "Tee", "Тройники")
+    val tees get() = t("Trójniki", "Tees", "T-Stücke", "Tés", "Raccordi a T", "Тройники")
     val mainRun get() = t("Magistrala", "Main run", "Hauptstrang", "Ligne principale", "Linea principale", "Магистраль")
     val manualHint get() = t("Dodaj element, dotknij części w modelu i zmień jej parametry.", "Add an element, tap a part in the model and change its parameters.", "Element hinzufügen, Bauteil antippen und Parameter ändern.", "Ajoutez un élément, touchez une pièce et modifiez ses paramètres.", "Aggiungi un elemento, tocca un componente e cambia i suoi parametri.", "Добавьте элемент, нажмите на деталь в модели и измените её параметры.")
     val pipeLength get() = t("Długość rury", "Pipe cut length", "Rohrlänge", "Longueur du tube", "Lunghezza tubo", "Длина трубы")
-    val roll get() = t("Obrót", "Roll", "Rollwinkel", "Roulis", "Rollio", "Крен")
+    val roll get() = t("Obrót", "Roll", "Rollwinkel", "Roulis", "Rollio", "Поворот вокруг оси")
     val angle get() = t("Kąt", "Angle", "Winkel", "Angle", "Angolo", "Угол")
     val positiveBend get() = t("+ kierunek", "+ bend", "+ Biegung", "+ courbe", "+ curva", "+ изгиб")
     val negativeBend get() = t("− kierunek", "− bend", "− Biegung", "− courbe", "− curva", "− изгиб")
     val addPipe get() = t("+ rura", "+ Pipe", "+ Rohr", "+ Tube", "+ Tubo", "+ труба")
     val addElbow get() = t("+ kolano", "+ Elbow", "+ Bogen", "+ Coude", "+ Curva", "+ отвод")
-    val addTee get() = t("+ trójnik", "+ Tee", "+ T-Stück", "+ Té", "+ Tee", "+ тройник")
-    val addReducer get() = t("+ redukcja", "+ Reducer", "+ Reduzierung", "+ Réducteur", "+ Riduzione", "+ переход")
+    val addTee get() = t("+ trójnik", "+ Tee", "+ T-Stück", "+ Té", "+ raccordo a T", "+ тройник")
+    val addReducer get() = t("+ redukcja", "+ Reducer", "+ Reduktion", "+ Réduction", "+ Riduzione", "+ переход")
     val addCap get() = t("+ zaślepka", "+ Cap", "+ Kappe", "+ Bouchon", "+ Tappo", "+ заглушка")
-    val reducers get() = t("Redukcje", "Reducers", "Reduzierungen", "Réducteurs", "Riduzioni", "Переходы")
+    val reducers get() = t("Redukcje", "Reducers", "Reduktionen", "Réductions", "Riduzioni", "Переходы")
     val reducerHint get() = t(
         "Redukcja zmniejsza średnicę dla wszystkich elementów za nią — kolano lub trójnik za redukcją wymaga oryginalnej średnicy katalogowej.",
         "A reducer necks the diameter down for everything after it — an elbow or tee past a reducer needs the original catalog diameter.",
-        "Eine Reduzierung verjüngt den Durchmesser für alles danach — ein Bogen oder T-Stück danach braucht den ursprünglichen Katalogdurchmesser.",
-        "Un réducteur rétrécit le diamètre pour tout ce qui suit — un coude ou un té après nécessite le diamètre catalogue d'origine.",
-        "Una riduzione restringe il diametro per tutto ciò che segue — una curva o un tee dopo richiede il diametro di catalogo originale.",
+        "Eine Reduktion verjüngt den Durchmesser für alles danach — ein Bogen oder T-Stück danach braucht den ursprünglichen Katalogdurchmesser.",
+        "Une réduction rétrécit le diamètre pour tout ce qui suit — un coude ou un té après nécessite le diamètre catalogue d'origine.",
+        "Una riduzione restringe il diametro per tutto ciò che segue — una curva o un raccordo a T dopo richiede il diametro di catalogo originale.",
         "Переход сужает диаметр для всего, что идёт дальше — отвод или тройник после перехода требуют исходного диаметра каталога.",
     )
-    val catalogReducer get() = t("Redukcja z katalogu", "Catalog reducer", "Reduzierung aus Katalog", "Réducteur du catalogue", "Riduzione a catalogo", "Переход каталога")
+    val catalogReducer get() = t("Redukcja z katalogu", "Catalog reducer", "Reduktion aus Katalog", "Réduction du catalogue", "Riduzione a catalogo", "Переход каталога")
     val reducerSmallDn get() = t("Mniejsza DN", "Small DN", "Kleinere DN", "DN réduit", "DN piccolo", "Меньший DN")
     val reducerSmallOd get() = t("Mniejsza średnica", "Small diameter", "Kleinerer Durchmesser", "Petit diamètre", "Diametro piccolo", "Меньший диаметр")
     val reducerSmallWall get() = t("Mniejsza ścianka", "Small wall", "Kleinere Wandstärke", "Petite épaisseur", "Parete piccola", "Меньшая стенка")
-    val reducerLength get() = t("Długość redukcji", "Reducer length", "Reduzierungslänge", "Longueur du réducteur", "Lunghezza riduzione", "Длина перехода")
-    val finishFlange get() = t("Zamknij kołnierzem", "Finish flange", "Mit Flansch schließen", "Terminer par bride", "Chiudi con flangia", "Завершить фланцем")
+    val reducerLength get() = t("Długość redukcji", "Reducer length", "Reduktionslänge", "Longueur de la réduction", "Lunghezza riduzione", "Длина перехода")
+    val finishFlange get() = t("Zamknij kołnierzem", "Finish flange", "Mit Flansch schliessen", "Terminer par bride", "Chiudi con flangia", "Завершить фланцем")
     val undo get() = t("Cofnij", "Undo", "Rückgängig", "Annuler", "Annulla", "Отменить")
     val redo get() = t("Ponów", "Redo", "Wiederholen", "Rétablir", "Ripeti", "Повторить")
     val reset get() = t("Reset", "Reset", "Zurücksetzen", "Réinitialiser", "Ripristina", "Сброс")
@@ -1543,7 +1542,7 @@ private class Workspace3DText(private val language: AppLanguage) {
     val removeStep get() = t("Usuń element", "Remove element", "Element entfernen", "Supprimer l'élément", "Rimuovi elemento", "Удалить элемент")
     val startFrame get() = t("Punkt startu montażu", "Installation start point", "Montagestartpunkt", "Point de départ du montage", "Punto di partenza del montaggio", "Точка начала монтажа")
     val applyStart get() = t("Ustaw start", "Set start", "Start setzen", "Définir le départ", "Imposta partenza", "Задать старт")
-    val autoHint get() = t("Podaj współrzędne i kierunek końcowego kołnierza; osie nie muszą być równoległe.", "Enter the end flange coordinates and direction; the axes need not be parallel.", "Koordinaten und Richtung des Endflansches eingeben; die Achsen müssen nicht parallel sein.", "Saisissez les coordonnées et la direction de la bride finale ; les axes ne doivent pas être parallèles.", "Inserisci coordinate e direzione della flangia finale; gli assi non devono essere paralleli.", "Введите координаты и направление конечного фланца; оси не обязаны быть параллельными.")
+    val autoHint get() = t("Podaj współrzędne i kierunek końcowego kołnierza; osie nie muszą być równoległe.", "Enter the end flange coordinates and direction; the axes need not be parallel.", "Koordinaten und Richtung des Endflansches eingeben; die Achsen müssen nicht parallel sein.", "Saisissez les coordonnées et la direction de la bride finale ; les axes n’ont pas besoin d’être parallèles.", "Inserisci coordinate e direzione della flangia finale; gli assi non devono essere paralleli.", "Введите координаты и направление конечного фланца; оси не обязаны быть параллельными.")
     val targetDirection get() = t("Kierunek osi na końcu", "Terminal axis direction", "Richtung der Endachse", "Direction de l'axe final", "Direzione dell'asse finale", "Направление конечной оси")
     val minimumStraight get() = t("Minimalny prosty odcinek", "Minimum straight cut", "Minimale gerade Länge", "Coupe droite minimale", "Taglio diritto minimo", "Минимальный прямой рез")
     val autoAngle get() = t("Preferowany kąt", "Preferred angle", "Bevorzugter Winkel", "Angle préféré", "Angolo preferito", "Предпочтительный угол")
@@ -1558,7 +1557,7 @@ private class Workspace3DText(private val language: AppLanguage) {
     val effectiveRadius get() = t("Aktywny promień", "Effective radius", "Wirksamer Radius", "Rayon effectif", "Raggio effettivo", "Действующий радиус")
     val customRadius get() = t("Własny promień", "Custom radius", "Eigener Radius", "Rayon personnalisé", "Raggio personalizzato", "Свой радиус")
     val wallThickness get() = t("Grubość ścianki", "Wall thickness", "Wandstärke", "Épaisseur de paroi", "Spessore parete", "Толщина стенки")
-    val weldGap get() = t("Szczelina spawalnicza", "Weld gap", "Schweißspalt", "Jeu de soudure", "Gioco di saldatura", "Зазор под сварку")
+    val weldGap get() = t("Szczelina spawalnicza", "Weld gap", "Schweissspalt", "Jeu de soudure", "Gioco di saldatura", "Зазор под сварку")
     val minimumCut get() = t("Minimalny rez", "Minimum cut", "Minimaler Zuschnitt", "Coupe minimale", "Taglio minimo", "Минимальный рез")
     val elbowLimit get() = t("Limit kolan", "Elbow limit", "Bogengrenze", "Limite de coudes", "Limite curve", "Лимит отводов")
     val catalogDefault get() = t("Katalog", "Catalog", "Katalog", "Catalogue", "Catalogo", "Каталог")
@@ -1567,7 +1566,7 @@ private class Workspace3DText(private val language: AppLanguage) {
     val catalogValue get() = t("Katalog", "Catalog", "Katalog", "Catalogue", "Catalogo", "Каталог")
     val flangeOutside get() = t("Średnica kołnierza", "Flange diameter", "Flanschdurchmesser", "Diamètre de bride", "Diametro flangia", "Диаметр фланца")
     val flangeFaceToWeld get() = t("Czoło do spoiny", "Face to weld", "Dichtfläche bis Naht", "Face à la soudure", "Faccia alla saldatura", "Торец до шва")
-    val flangeBoltCircle get() = t("Rozstaw śrub", "Bolt circle", "Lochkreis", "Cercle de perçage", "Cerchio bulloni", "Окружность болтов")
+    val flangeBoltCircle get() = t("Rozstaw śrub", "Bolt circle", "Lochkreis", "Cercle de perçage", "Cerchio bulloni", "Окружность центров болтов")
     val flangeBoltCount get() = t("Liczba śrub", "Bolt count", "Schraubenzahl", "Nombre de boulons", "Numero bulloni", "Число болтов")
     val catalogFlange get() = t(
         "Kołnierz z katalogu",
@@ -1580,7 +1579,7 @@ private class Workspace3DText(private val language: AppLanguage) {
     val flangeCatalogHint get() = t(
         "Wybierz pozycję z katalogu albo wpisz własne wymiary poniżej.",
         "Pick a catalog position, or type your own dimensions below.",
-        "Katalogposition wählen oder eigene Maße unten eintragen.",
+        "Katalogposition wählen oder eigene Masse unten eintragen.",
         "Choisissez une position du catalogue ou saisissez vos propres cotes.",
         "Scegli una posizione a catalogo oppure inserisci le tue quote.",
         "Выберите позицию каталога или впишите свои размеры ниже.",
@@ -1606,9 +1605,9 @@ private class Workspace3DText(private val language: AppLanguage) {
     val straightPipeMassHint get() = t(
         "Teoretyczna masa stali dla prostych odcinków; kolana, trójniki, redukcje i kołnierze nie są liczone.",
         "Theoretical steel mass of the straight cuts only; elbows, tees, reducers and flanges are not counted.",
-        "Theoretische Stahlmasse nur der geraden Zuschnitte; Bögen, T-Stücke, Reduzierungen und Flansche zählen nicht.",
-        "Masse théorique en acier des tronçons droits uniquement ; coudes, tés, réducteurs et brides exclus.",
-        "Massa teorica in acciaio dei soli tratti dritti; curve, tee, riduzioni e flange non sono conteggiati.",
+        "Theoretische Stahlmasse nur der geraden Zuschnitte; Bögen, T-Stücke, Reduktionen und Flansche zählen nicht.",
+        "Masse théorique en acier des tronçons droits uniquement ; coudes, tés, réductions et brides exclus.",
+        "Massa teorica in acciaio dei soli tratti dritti; curve, raccordi a T, riduzioni e flange non sono conteggiati.",
         "Теоретическая масса стали только для прямых участков; отводы, тройники, переходы и фланцы не учтены.",
     )
     fun supportSpan(meters: String) = t(

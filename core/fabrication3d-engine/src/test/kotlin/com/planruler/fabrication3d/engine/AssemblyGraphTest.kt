@@ -136,12 +136,29 @@ class AssemblyGraphTest {
             ChainStep3D.Elbow(90.0, 0.0),
             ChainStep3D.Pipe(30.0),
             ChainStep3D.Elbow(90.0, 0.0),
+            ChainStep3D.Pipe(30.0),
+            ChainStep3D.Elbow(90.0, 0.0),
             ChainStep3D.Pipe(400.0),
         )
 
         val issues = engine.graph.selfIntersections(folded.assembly, clearanceMm = 0.0)
 
-        assertTrue("A U-turn tighter than the pipe diameter must be reported", issues.isNotEmpty())
+        assertTrue("A run that crosses its own first pipe must be reported", issues.isNotEmpty())
+    }
+
+    @Test
+    fun `small elbows and short pipes are not reported as a crossing`() {
+        listOf(45.0, 90.0).forEach { angle ->
+            val offset = engine.chains.create(workshopProfile()).unwrap().appendAll(
+                ChainStep3D.Pipe(100.0),
+                ChainStep3D.Elbow(angle, 0.0),
+                ChainStep3D.Pipe(30.0),
+                ChainStep3D.Elbow(-angle, 0.0),
+                ChainStep3D.Pipe(100.0),
+            )
+
+            assertTrue("$angle°", engine.graph.selfIntersections(offset.assembly, clearanceMm = 0.0).isEmpty())
+        }
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.planruler.feature.pipecalculator
 
 import androidx.compose.ui.geometry.Offset
+import com.planruler.designsystem.localization.measured
 import com.planruler.fabrication3d.AssemblyMesh3D
 import com.planruler.fabrication3d.ChainCommand3D
 import com.planruler.fabrication3d.ChainEditorState3D
@@ -33,15 +34,15 @@ internal data class DirectHandleSpec3D(
 ) {
     val valueLabel: String
         get() = when (kind) {
-            DirectHandleKind3D.START_X -> "X ${directNumber(requireNotNull(baselineStart).position.x)} mm"
-            DirectHandleKind3D.START_Y -> "Y ${directNumber(requireNotNull(baselineStart).position.y)} mm"
-            DirectHandleKind3D.START_Z -> "Z ${directNumber(requireNotNull(baselineStart).position.z)} mm"
+            DirectHandleKind3D.START_X -> measured("X ${directNumber(requireNotNull(baselineStart).position.x)} mm")
+            DirectHandleKind3D.START_Y -> measured("Y ${directNumber(requireNotNull(baselineStart).position.y)} mm")
+            DirectHandleKind3D.START_Z -> measured("Z ${directNumber(requireNotNull(baselineStart).position.z)} mm")
             else -> when (val step = baselineStep) {
-            is ChainStep3D.Pipe -> "L ${directNumber(step.lengthMm)} mm"
-            is ChainStep3D.Reducer -> "L ${directNumber(step.lengthMm)} mm"
+            is ChainStep3D.Pipe -> measured("L ${directNumber(step.lengthMm)} mm")
+            is ChainStep3D.Reducer -> measured("L ${directNumber(step.lengthMm)} mm")
             is ChainStep3D.Elbow -> when (kind) {
-                DirectHandleKind3D.ANGLE -> "∠ ${directNumber(abs(step.angleDeg))}°"
-                DirectHandleKind3D.ROLL -> "↻ ${directNumber(step.rollDeg)}°"
+                DirectHandleKind3D.ANGLE -> measured("∠ ${directNumber(abs(step.angleDeg))}°")
+                DirectHandleKind3D.ROLL -> measured("↻ ${directNumber(step.rollDeg)}°")
                 else -> ""
             }
             else -> ""
@@ -150,6 +151,21 @@ internal fun directHandleSpecs(
     }
 }
 
+/**
+ * Where the roll grip is drawn. In a long scene a small elbow projects both grips onto the same
+ * spot and the upper one would take every touch, so it moves away until the square touch
+ * targets no longer overlap, to the other side when the viewport edge is in the way.
+ */
+internal fun clearOfHandle(fixed: Offset, moving: Offset, targetSize: Float, width: Float, height: Float): Offset {
+    val apart = moving - fixed
+    val distance = maxOf(abs(apart.x), abs(apart.y))
+    if (distance >= targetSize) return moving
+    val direction = if (distance < 1f) Offset(0f, -1f) else apart / distance
+    val away = fixed + direction * targetSize
+    val inside = away.x in 0f..width && away.y in 0f..height
+    return if (inside) away else fixed - direction * targetSize
+}
+
 /** Converts the complete screen drag from its immutable gesture baseline into one preview. */
 internal fun directEditForDrag(
     spec: DirectHandleSpec3D,
@@ -174,9 +190,9 @@ internal fun directEditForDrag(
             else -> return null
         }
         val label = when (spec.kind) {
-            DirectHandleKind3D.START_X -> "X ${directNumber(position.x)} mm"
-            DirectHandleKind3D.START_Y -> "Y ${directNumber(position.y)} mm"
-            DirectHandleKind3D.START_Z -> "Z ${directNumber(position.z)} mm"
+            DirectHandleKind3D.START_X -> measured("X ${directNumber(position.x)} mm")
+            DirectHandleKind3D.START_Y -> measured("Y ${directNumber(position.y)} mm")
+            DirectHandleKind3D.START_Z -> measured("Z ${directNumber(position.z)} mm")
             else -> return null
         }
         return DirectEdit3D(ChainCommand3D.MoveStart(baselineStart.copy(position = position)), label)
@@ -190,7 +206,7 @@ internal fun directEditForDrag(
             )
             DirectEdit3D(
                 ChainCommand3D.Replace(spec.path, step.copy(lengthMm = length)),
-                "L ${directNumber(length)} mm",
+                measured("L ${directNumber(length)} mm"),
             )
         }
         is ChainStep3D.Reducer -> {
@@ -200,7 +216,7 @@ internal fun directEditForDrag(
             )
             DirectEdit3D(
                 ChainCommand3D.Replace(spec.path, step.copy(lengthMm = length)),
-                "L ${directNumber(length)} mm",
+                measured("L ${directNumber(length)} mm"),
             )
         }
         is ChainStep3D.Elbow -> when (spec.kind) {
@@ -213,7 +229,7 @@ internal fun directEditForDrag(
                 val angle = DragProjection3D.snapAngle(signed, spec.allowedAnglesDeg)
                 DirectEdit3D(
                     ChainCommand3D.Replace(spec.path, step.copy(angleDeg = angle)),
-                    "∠ ${directNumber(abs(angle))}°",
+                    measured("∠ ${directNumber(abs(angle))}°"),
                 )
             }
             DirectHandleKind3D.ROLL -> {
@@ -221,7 +237,7 @@ internal fun directEditForDrag(
                 val roll = snapRoll(normalizeRoll(step.rollDeg + delta))
                 DirectEdit3D(
                     ChainCommand3D.Replace(spec.path, step.copy(rollDeg = roll)),
-                    "↻ ${directNumber(roll)}°",
+                    measured("↻ ${directNumber(roll)}°"),
                 )
             }
             DirectHandleKind3D.LENGTH,

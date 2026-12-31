@@ -32,10 +32,10 @@ the exact source URL are retained in saved isometric pipe specifications.
 
 ## Two-socket elbows
 
-The 14 December 2026 import adds 182 distinct combinations of system, series,
-outside diameter and angle from 13 Swiss product tables. Of these, 123 are
-Geberit FlowFit, Mepla, PushFit ML or Mapress and 59 are Nussbaum Optipress
-or Optiflex. Each record has an article number, a product page and the published
+The import, last checked on 31 December 2026, holds 227 distinct combinations of
+system, series, outside diameter and angle from 16 Swiss product tables. Of these,
+123 are Geberit FlowFit, Mepla, PushFit ML or Mapress, 18 are butt-welded Geberit PE
+bends (45° and 88.5°), 27 are Geberit Silent-db20 bends and 59 are Nussbaum Optipress or Optiflex. Each record has an article number, a product page and the published
 Z from the intersection of the axes to the end of the inserted pipe. Geberit
 publishes these Z values in centimetres. The importer converts them to millimetres.
 The Nussbaum tables give z in millimetres. The separate angle and compatibility
@@ -49,7 +49,11 @@ insert is 500 / sin(45°) − 46 = 661.1 mm to one decimal place.
 
 Only exact matches have automatic Z. The pipe must match a catalogue entry
 including its wall. A different angle, a custom dimension or a product without
-a verified Z (including PE drainage) still supports axis geometry. Check the
+a verified Z still supports axis geometry. For Geberit PE the deduction is the leg X,
+from the axis intersection to the welded face; the length lost in the weld is not
+included and can be entered as the joint allowance. Silent-db20 bends have a long leg X and a
+short leg X1 (see the front view of PRO_101430); the calculator asks which one faces the
+pipe and the isometric drawing never picks one by itself. Check the
 actual fitting article before using a cut dimension. Steel 3D bend radii are
 a separate explicit calculation.
 
@@ -123,6 +127,12 @@ and the CSV withhold the cut until the connection is corrected.
 
 * Measure between the flange sealing face, tee or elbow axis and free pipe end.
   Subtract the two applicable Z dimensions from the true three-dimensional span.
+* The drawing and its PDF, SVG and DXF exports print each Z beside its fitting
+  (DXF layer `PR_TAKEOUT`); `showTakeouts` on the sheet turns them off. A pipe
+  that has only a DN has no product, so it gets no Z until a pipe is chosen.
+* Welded steel uses the offset calculator's 3D elbow radius (Z = R · tan(α/2)) and
+  equal tee table. The weld gap is a sheet setting, 2 mm by default, deducted once
+  per weld; two pipes welded in line share it. Reducers and unequal tees have no Z.
 * Tee sockets follow the order through, branch, through. For instance Nussbaum
   80010.24 uses Z1, Z2, Z3 and Geberit 620.121.00.1 uses Z, Z1, Z2.
 * A two-socket reducer has one distance between stops. Choose the stop coinciding
@@ -134,5 +144,10 @@ The lower bound for a piece between two press connections uses the L columns in
 [Optipress-Aquaplus §5.12.1](https://www.nussbaum.ch/de/t/systembeschrieb/optipress-aquaplus/planung-und-ausfuehrung/129-57.html),
 [Optipress-Therm §5.10.1](https://www.nussbaum.ch/de/t/systembeschrieb/optipress-therm/planung-und-ausfuehrung/119-29.html)
 and [Optiflex-Flowpress table 19](https://www.nussbaum.ch/upload/rm/sy/st/systembeschrieb-optiflex-299-1-082-pdf-10.pdf#page=25).
-Other series show the geometric cut only. Check installation clearances,
+Geberit Mapress uses Lmin of the site instructions 971.869 (p. 13) and
+[972.156 (p. 67)](https://www.geberit.nl/_assets/local-media/downloadcenter/geberit-mapress-therm-technisch-handboek-972-156-00-0.pdf),
+with the larger HCP value from d76.1; FlowFit
+[971.620, tables 54–56](https://www.geberit.co.uk/_assets/local-media/literature/installation-guides/geberit-flowfit-installation-guide.pdf);
+Mepla the [2020 application technique, tables 25–27](https://cdn-geberit-country-sg.prod.web.geberit.com/_assets/local-media/brochures/2020-geberit-mepla-application-technique.pdf).
+Other series show the geometric cut only and state that no minimum is known. Check installation clearances,
 minimum lengths and the exact combination of fittings in the product manual.

@@ -3,6 +3,7 @@ package com.planruler.feature.projects
 import com.planruler.designsystem.component.PipeIllustration
 import com.planruler.designsystem.component.PipeGlyph
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -98,6 +99,7 @@ fun ProjectsScreen(
     settings: AppSettings,
     onSettings: (AppSettings) -> Unit,
     onImport: () -> Unit,
+    onPhotograph: () -> Unit,
     onNewDrawing: () -> Unit,
     onNewIsometric: () -> Unit,
     onOpen: (PlanProject) -> Unit,
@@ -148,6 +150,16 @@ fun ProjectsScreen(
                     it
                 }
             }
+    }
+
+    // Back walks up the shell (search, then menu settings, then Home) before leaving the app.
+    // Screens inside a tab register their own handlers later, so they still go first.
+    BackHandler(enabled = searching || menuSettingsOpen || tab != ProjectsTab.HOME) {
+        when {
+            searching -> { searching = false; query = "" }
+            menuSettingsOpen -> menuSettingsOpen = false
+            else -> tab = ProjectsTab.HOME
+        }
     }
 
     val compactCalculator = tab == ProjectsTab.WORKSHOP && LocalConfiguration.current.screenHeightDp < 650
@@ -290,6 +302,7 @@ fun ProjectsScreen(
                         projects = projects,
                         language = settings.language,
                         onImport = onImport,
+                        onPhotograph = onPhotograph,
                         onNewDrawing = onNewDrawing,
                         onNewIsometric = onNewIsometric,
                         onOffset = { tab = ProjectsTab.WORKSHOP },
@@ -403,6 +416,7 @@ private fun HomeDashboard(
     projects: List<PlanProject>,
     language: AppLanguage,
     onImport: () -> Unit,
+    onPhotograph: () -> Unit,
     onNewDrawing: () -> Unit,
     onNewIsometric: () -> Unit,
     onOffset: () -> Unit,
@@ -431,7 +445,7 @@ private fun HomeDashboard(
                     AppLanguage.ITALIAN -> "Tubi su griglia isometrica"
                 },
                 body = when (language) {
-                    AppLanguage.RUSSIAN -> "Рисуйте трассу, задавайте длины и собирайте этаж из двух отводов."
+                    AppLanguage.RUSSIAN -> "Рисуйте трассу, задавайте длины и собирайте отступ из двух отводов."
                     AppLanguage.ENGLISH -> "Draw runs, enter lengths and add a two-elbow offset."
                     AppLanguage.GERMAN -> "Leitungen zeichnen, Längen eingeben und eine Etage mit zwei Bögen einfügen."
                     AppLanguage.POLISH -> "Rysuj trasy, wpisuj długości i dodaj odsadzkę z dwóch kolan."
@@ -461,6 +475,30 @@ private fun HomeDashboard(
                 body = newDrawingBody(language),
                 onClick = onNewDrawing,
                 modifier = Modifier.testTag(PlanRulerTestTags.NewDrawing),
+                accent = MaterialTheme.colorScheme.primary,
+            )
+        }
+        item {
+            PlanRulerToolTile(
+                icon = PlanRulerIcons.Camera,
+                title = when (language) {
+                    AppLanguage.RUSSIAN -> "Сфотографировать план"
+                    AppLanguage.ENGLISH -> "Photograph a plan"
+                    AppLanguage.GERMAN -> "Plan fotografieren"
+                    AppLanguage.POLISH -> "Sfotografuj plan"
+                    AppLanguage.FRENCH -> "Photographier un plan"
+                    AppLanguage.ITALIAN -> "Fotografa una planimetria"
+                },
+                body = when (language) {
+                    AppLanguage.RUSSIAN -> "Масштаб определяется по размерам на плане."
+                    AppLanguage.ENGLISH -> "The scale comes from the dimensions on the plan."
+                    AppLanguage.GERMAN -> "Der Massstab wird aus den Planmassen bestimmt."
+                    AppLanguage.POLISH -> "Skala jest ustalana z wymiarów na planie."
+                    AppLanguage.FRENCH -> "L’échelle est tirée des cotes du plan."
+                    AppLanguage.ITALIAN -> "La scala si ricava dalle quote del piano."
+                },
+                onClick = onPhotograph,
+                modifier = Modifier.testTag("photograph-plan"),
                 accent = MaterialTheme.colorScheme.primary,
             )
         }
@@ -860,14 +898,14 @@ class Pt(private val language: AppLanguage) {
     val deleteProject get() = t("Удалить проект?", "Delete project?")
 
     fun deleteMessage(name: String) = t(
-        "Проект «$name» будет перемещён в корзину. Его можно восстановить.",
-        "“$name” will be moved to the recycle bin and can be restored.",
-    )
+        "Проект «%s» будет перемещён в корзину. Его можно восстановить.",
+        "“%s” will be moved to the recycle bin and can be restored.",
+    ).format(name)
 
     fun deletePermanentlyMessage(name: String) = t(
-        "Проект «$name» и сохранённые локальные версии будут уничтожены без возможности восстановления. Внешний backup не удаляется.",
-        "“$name” and its local saved versions will be destroyed and cannot be restored. External backups are not deleted.",
-    )
+        "Проект «%s» и сохранённые локальные версии будут уничтожены без возможности восстановления. Внешние резервные копии не удаляются.",
+        "“%s” and its local saved versions will be destroyed and cannot be restored. External backups are not deleted.",
+    ).format(name)
 
     fun tab(tab: ProjectsTab) = when (tab) {
         ProjectsTab.HOME -> uiText(language, UiTextKey.NAV_HOME)

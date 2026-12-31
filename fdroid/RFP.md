@@ -4,16 +4,16 @@
 
 - Application name: PlanRuler
 - Package ID: `com.planruler.app`
-- Current version: `1.6.0` (`10600`)
+- Current version: `1.16.0` (`11600`)
 - Source: https://github.com/yurlith/planruler-android
 - Website: https://yurlith.github.io/planruler/
 - License: GPL-3.0-or-later
 - Issue tracker: https://github.com/yurlith/planruler-android/issues
-- Release tag: `v1.6.0`
+- Release tag: `v1.16.0`
 
 PlanRuler is an offline-first Android tool for measuring PDF/PNG/JPEG plans,
-calculating materials and workshop geometry, exporting results, and maintaining
-an optional local CRM for installation work.
+drawing pipe isometrics, calculating cut lengths and workshop geometry, and
+exporting the results.
 
 The upstream developer has authorised publication of the source and submission
 to the official F-Droid repository. The app does not request Internet access

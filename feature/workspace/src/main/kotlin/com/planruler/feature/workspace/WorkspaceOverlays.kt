@@ -72,6 +72,7 @@ import com.planruler.designsystem.PlanRulerTestTags
 import com.planruler.designsystem.component.SectionHeader
 import com.planruler.designsystem.component.SheetHeader
 import com.planruler.designsystem.icon.PlanRulerIcons
+import com.planruler.designsystem.localization.measured
 import com.planruler.designsystem.theme.MeasurementPalette
 import com.planruler.designsystem.theme.Space
 import com.planruler.document.api.RenderedPage
@@ -267,7 +268,7 @@ private fun LengthCalibration(
                 FilterChip(
                     selected = unit == candidate,
                     onClick = { unit = candidate },
-                    label = { Text(candidate.symbol) },
+                    label = { Text(measured(candidate.symbol)) },
                 )
             }
         }
@@ -428,19 +429,19 @@ private fun VerificationCalibration(
                     FilterChip(
                         selected = unit == candidate,
                         onClick = { unit = candidate },
-                        label = { Text(candidate.symbol) },
+                        label = { Text(measured(candidate.symbol)) },
                     )
                 }
             }
             measured?.let {
                 Text(
-                    text.measuredControl(formatCalibrationNumber(it), unit.symbol),
+                    measured(text.measuredControl(formatCalibrationNumber(it), unit.symbol)),
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
             errorPercent?.let {
                 Text(
-                    text.controlDifference(formatCalibrationNumber(it)),
+                    measured(text.controlDifference("%.2f".format(java.util.Locale.US, it))),
                     style = MaterialTheme.typography.titleSmall,
                     color = if (it <= 1.0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 )
@@ -711,7 +712,7 @@ fun PropertiesSheet(
                     Text(text.units, style = MaterialTheme.typography.labelMedium)
                     FilterChip(unit == null, { unit = null }, { Text(text.automatic) })
                     LengthUnit.entries.forEach { candidate ->
-                        FilterChip(unit == candidate, { unit = candidate }, { Text(candidate.symbol) })
+                        FilterChip(unit == candidate, { unit = candidate }, { Text(measured(candidate.symbol)) })
                     }
                 }
                 OutlinedTextField(
@@ -747,6 +748,8 @@ fun PagesSheet(
     text: Wt,
     onSelect: (Int) -> Unit,
     onNewRevision: () -> Unit,
+    /** Null for a blank drawing, which has no file. */
+    onLocateFile: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState()
@@ -837,6 +840,12 @@ fun PagesSheet(
                     .padding(horizontal = Space.x5, vertical = Space.x3)
                     .testTag("pr:revision:new"),
             ) { Text(text.replaceCurrentPage) }
+            onLocateFile?.let {
+                TextButton(
+                    onClick = it,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Space.x5).testTag("pr:pages:locate-file"),
+                ) { Text(text.locateOtherFile) }
+            }
         }
     }
 }
@@ -1259,7 +1268,7 @@ private fun takeoffSummary(
         parts += result(text.countTotal, totals.baseCount, totals.adjustedCount, text.pieces)
     }
     if (parts.isEmpty()) parts += "${totals.itemCount} ${text.pieces}"
-    return parts.joinToString(" · ")
+    return measured(parts.joinToString(" · "))
 }
 
 fun toolOf(type: MeasurementType): WorkspaceTool = when (type) {

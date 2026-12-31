@@ -23,6 +23,7 @@ dependencies {
     implementation(project(":core:export-api"))
     implementation(project(":core:isometric"))
     implementation(project(":core:pipe-calculator"))
+    implementation(project(":core:plan-scale"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

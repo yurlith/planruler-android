@@ -306,8 +306,8 @@ internal fun ParametricAssemblyDrawingCard(
                     buildAssemblyPartFieldRows(assembly, language)
                 }
                 val materials = remember(assembly) { buildAssemblyMaterialFieldSummary(assembly) }
-                val drawing = remember(assembly, selectedView, selectedLayer) {
-                    AssemblyDrawingGenerator.generate(assembly, selectedView, selectedLayer)
+                val drawing = remember(assembly, selectedView, selectedLayer, language) {
+                    AssemblyDrawingGenerator.generate(assembly, selectedView, selectedLayer, language)
                 }
                 val colorScheme = MaterialTheme.colorScheme
                 val colors = remember(colorScheme) {
@@ -449,9 +449,9 @@ internal fun ParametricAssemblyDrawingCard(
                                         Text(
                                             localizedUi(
                                                 language,
-                                                "Соединяется с: ${row.connectedCodes.joinToString()}",
-                                                "Connects to: ${row.connectedCodes.joinToString()}",
-                                            ),
+                                                "Соединяется с: %s",
+                                                "Connects to: %s",
+                                            ).format(row.connectedCodes.joinToString()),
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                     }
@@ -626,7 +626,7 @@ internal fun ParametricAssemblyDrawingCard(
                     onClick = { createPdf.launch(fileName) },
                     modifier = Modifier.fillMaxWidth().testTag(PipeCalculatorTags.AssemblyDrawingPdf),
                 ) {
-                    Text(localizedUi(language, "Сохранить монтажный PDF ${paper.name}", "Save installation PDF ${paper.name}"))
+                    Text(localizedUi(language, "Сохранить монтажный PDF %s", "Save installation PDF %s").format(paper.name))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(

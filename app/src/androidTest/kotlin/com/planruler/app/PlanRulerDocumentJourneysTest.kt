@@ -108,6 +108,8 @@ class PlanRulerDocumentJourneysTest {
             compose.onAllNodes(hasText("Calibration saved")).fetchSemanticsNodes().isEmpty()
         }
 
+        // A plan opens in the Navigate tool; the template bar belongs to the drawing tools.
+        compose.onNodeWithTag(PlanRulerTestTags.tool("DISTANCE")).performClick()
         compose.onNodeWithTag(PlanRulerTestTags.TemplatesOpen).performClick()
         compose.waitUntil(5_000) {
             runCatching {
@@ -115,7 +117,7 @@ class PlanRulerDocumentJourneysTest {
                 true
             }.getOrDefault(false)
         }
-        compose.onNodeWithText("Отопление — подача DN20").performClick()
+        compose.onNodeWithText("Heating — supply DN20").performClick()
         canvasTap(0.20f, 0.42f)
         canvasTap(0.45f, 0.42f)
         compose.onNodeWithTag(PlanRulerTestTags.ConfirmDraft).performClick()
@@ -194,7 +196,7 @@ class PlanRulerDocumentJourneysTest {
             "Pinch must increase zoom without losing the gesture: before=$zoomBefore after=$zoomAfter",
             zoomAfter > zoomBefore,
         )
-        compose.onNodeWithText("Fit page").performClick()
+        compose.onNodeWithContentDescription("Fit page").performClick()
 
         compose.onNodeWithTag(PlanRulerTestTags.IndicatorScale).performClick()
         compose.onNodeWithText("By a known distance").performClick()
@@ -264,7 +266,7 @@ class PlanRulerDocumentJourneysTest {
     }
 
     private fun visibleZoomPercent(): Int {
-        val zoomLabel = hasText("%", substring = true).and(hasClickAction().not())
+        val zoomLabel = hasText("%", substring = true)
         val node = compose.onAllNodes(zoomLabel).fetchSemanticsNodes()
             .first { semantics ->
                 semantics.config.contains(SemanticsProperties.Text) &&
@@ -274,6 +276,35 @@ class PlanRulerDocumentJourneysTest {
         val label = node.config[SemanticsProperties.Text]
             .first { text -> text.text.matches(Regex("\\d+ %")) }.text
         return label.substringBefore(' ').toInt()
+    }
+
+    /** A restored backup carries no PDF: the project must accept the same file from another place. */
+    @Test
+    fun lostPdfIsLocatedAgainWithoutRestart() {
+        val stamp = System.currentTimeMillis()
+        val original = openWithSystemSaf("lost-$stamp.pdf", "application/pdf", twoPagePdf())
+        context.contentResolver.delete(original, null, null)
+        // The view model survives recreation and would keep the opened document.
+        compose.activityRule.scenario.onActivity { it.viewModelStore.clear() }
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("workspace-locate-file")).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val copy = "found-$stamp.pdf"
+        seedDownload(copy, "application/pdf", twoPagePdf())
+        compose.onNodeWithTag("workspace-locate-file").performClick()
+        selectFromSystemPicker(copy)
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText(copy, substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("workspace-relink-confirm").performClick()
+        waitForCanvas()
+        compose.onNodeWithText("Page 1/2", substring = true).assertIsDisplayed()
+
+        compose.activityRule.scenario.onActivity { it.viewModelStore.clear() }
+        compose.activityRule.scenario.recreate()
+        waitForCanvas()
     }
 
     @Test

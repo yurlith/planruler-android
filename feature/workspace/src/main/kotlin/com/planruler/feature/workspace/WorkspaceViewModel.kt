@@ -2,6 +2,7 @@ package com.planruler.feature.workspace
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.planruler.designsystem.localization.localizedMeasure
 import com.planruler.document.api.*
 import com.planruler.engine.api.*
 import com.planruler.export.api.*
@@ -10,6 +11,11 @@ import com.planruler.isometric.IsometricEngine
 import com.planruler.isometric.PlanIsometricBuilder
 import com.planruler.isometric.PlanIsometricOptions
 import com.planruler.model.*
+import com.planruler.planscale.FrameFinder
+import com.planruler.planscale.GrayImage
+import com.planruler.planscale.PlanPhotoReader
+import com.planruler.planscale.PlanScale
+import com.planruler.planscale.ScaleTrust
 import com.planruler.project.api.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -18,15 +24,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
-import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sqrt
 
 data class PageThumbnail(val width: Int, val height: Int, val argb: IntArray) {
@@ -42,6 +46,10 @@ fun Measurement.matches(filter: RevisionMeasurementFilter): Boolean = when (filt
     RevisionMeasurementFilter.NEEDS_REVIEW -> reviewStatus == MeasurementReviewStatus.NEEDS_REVIEW
 }
 
+/** The gateway looked inside the file; the caller only guessed, so its hint is a fallback. */
+internal fun documentMimeType(detected: String, hint: String): String =
+    detected.takeUnless { it.isBlank() || it.endsWith("/*") } ?: hint.ifBlank { detected }
+
 data class PendingPageRevision(
     val documentUri: String,
     val mimeType: String,
@@ -51,6 +59,14 @@ data class PendingPageRevision(
     val rendering: Boolean = false,
 )
 
+/** A file that fits the project's page sizes and waits for the user to confirm it is the same plan. */
+data class PendingRelink(
+    val replacedUri: String,
+    val documentUri: String,
+    val mimeType: String,
+    val document: OpenedDocument,
+)
+
 data class WorkspaceUiState(
     val loading: Boolean = true,
     val project: PlanProject? = null,
@@ -58,6 +74,7 @@ data class WorkspaceUiState(
     val renderedPage: RenderedPage? = null,
     val message: UiMessage? = null,
     val fatal: UiMessage? = null,
+    val pendingRelink: PendingRelink? = null,
     val saveBadge: SaveBadge = SaveBadge.SAVED,
     val thumbnails: Map<Int, PageThumbnail> = emptyMap(),
     /** Sharp re-renders of the visible rectangle; empty until the zoom needs them. */
@@ -114,6 +131,9 @@ class WorkspaceViewModel(
     fun applySettings(settings: AppSettings) {
         this.settings = settings
         engine.setDisplayFormat(settings.decimals, settings.showUnits)
+        ui.value.project?.let { project ->
+            mutableUi.value = ui.value.copy(project = project.withLocalizedStarterTemplates(settings.language))
+        }
     }
 
     private suspend fun createProject(uri: String, mime: String) {
@@ -137,11 +157,11 @@ class WorkspaceViewModel(
                     createdAtEpochMs = now,
                     modifiedAtEpochMs = now,
                     documentUri = uri,
-                    mimeType = mime.ifBlank { opened.value.mimeType },
+                    mimeType = documentMimeType(opened.value.mimeType, mime),
                     pages = opened.value.pages,
                     displayUnit = settings.defaultUnit,
                     calibration = blankCalibration,
-                )
+                ).withLocalizedStarterTemplates(settings.language)
                 when (projects.save(project)) {
                     is ProjectResult.Ok -> {
                         // restore rather than setDisplayUnit: a fresh project must not start with an undo step.
@@ -162,6 +182,35 @@ class WorkspaceViewModel(
         }
     }
 
+    /** Reads printed dimensions from the open photo. [frame] is null when no sheet edge was found. */
+    internal suspend fun readPhoto(frame: List<DocPoint>?): PhotoReading? {
+        val page = ui.value.renderedPage ?: return null
+        if (page.source.coordinateUnit != PageMetadata.CoordinateUnit.IMAGE_PIXEL) return null
+        return try {
+            // Small print needs every pixel of the camera, the preview is not enough.
+            var full: RenderedPage? = page
+            if (maxOf(page.source.width, page.source.height) > maxOf(page.pixelWidth, page.pixelHeight)) {
+                full = (documents.renderPage(page.documentId, 0, RenderRequest(4096)) as? DocumentResult.Ok)?.value ?: page
+            }
+            withContext(Dispatchers.Default) {
+                val photo = GrayImage.fromArgb(full!!.pixelWidth, full!!.pixelHeight, full!!.argb)
+                full = null
+                val corners = frame ?: FrameFinder.find(photo)
+                    ?: listOf(DocPoint(0.0, 0.0), DocPoint(1.0, 0.0), DocPoint(1.0, 1.0), DocPoint(0.0, 1.0))
+                PlanPhotoReader.read(photo, corners, around = frame == null) { !isActive }?.let { (reading, turn) ->
+                    // Rotate the frame so that the copy opens the right way up.
+                    PhotoReading(List(4) { corners[(it - turn + 4) % 4] }, reading, photo.width, photo.height)
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+    }
+
     /** Save the original before opening an independent calibrated image project. */
     internal suspend fun rectifyPhoto(
         directory: File,
@@ -171,6 +220,7 @@ class WorkspaceViewModel(
         ratio: Double,
         cameraHeight: Boolean,
         suffix: String,
+        read: PlanScale? = null,
     ): ProjectId? {
         val original = ui.value.project ?: return null
         val page = ui.value.renderedPage ?: return null
@@ -192,7 +242,9 @@ class WorkspaceViewModel(
                 calibratedAtEpochMs = now, calibratedBy = Wt(settings.language).localUser, pageIndex = 0,
                 referenceDocumentLength = raster.exactWidth, enteredLength = widthMm * ratio,
                 enteredUnit = LengthUnit.MILLIMETER, printRatio = ratio,
-                photoPlane = PhotoPlaneReference(original.id, plane.corners, widthMm, heightMm, cameraHeight),
+                photoPlane = PhotoPlaneReference(original.id, plane.corners, widthMm, heightMm, cameraHeight,
+                    readDimensions = read?.used?.size ?: 0, readSpread = read?.spread, readAgreed = read?.trust == ScaleTrust.AGREED,
+                ),
             )
             val copy = PlanProject(
                 id = id, name = "${original.name.take(96)} · $suffix",
@@ -202,9 +254,13 @@ class WorkspaceViewModel(
                 displayUnit = engine.state.value.displayUnit,
                 calibration = Calibration(
                     raster.metersPerPixel, Calibration.Method.REFERENCE,
-                    "$suffix · $widthMm × $heightMm mm · 1:$ratio" + if (cameraHeight) " · ≈ EXIF" else "", audit,
+                    if (read != null) {
+                        "$suffix · ${metres(widthMm * ratio)} × ${metres(heightMm * ratio)} m"
+                    } else {
+                        "$suffix · $widthMm × $heightMm mm · 1:$ratio" + if (cameraHeight) " · ≈ EXIF" else ""
+                    }, audit,
                 ),
-            )
+            ).withLocalizedStarterTemplates(settings.language)
             // Do not delete the PNG if the dialog is torn down while the JSON commit is in flight.
             withContext(NonCancellable) { saved = projects.save(copy) is ProjectResult.Ok }
             return id.takeIf { saved }
@@ -218,6 +274,8 @@ class WorkspaceViewModel(
             if (!saved) file.delete()
         }
     }
+
+    private fun metres(mm: Double) = "%.2f".format(java.util.Locale.US, mm / 1000)
 
     private fun blankDrawingTitle(language: AppLanguage): String = when (language) {
         AppLanguage.POLISH -> "Nowy rysunek"
@@ -238,7 +296,9 @@ class WorkspaceViewModel(
             is ProjectResult.Ok -> {
                 engine.restore(loaded.value.calibration, loaded.value.displayUnit, loaded.value.measurements)
                 isometric.attach(loaded.value.isometrics, loaded.value.activeIsometricId)
-                mutableUi.value = WorkspaceUiState(project = loaded.value)
+                mutableUi.value = WorkspaceUiState(
+                    project = loaded.value.withLocalizedStarterTemplates(settings.language),
+                )
                 render(loaded.value.selectedPage)
             }
         }
@@ -376,42 +436,32 @@ class WorkspaceViewModel(
         }
         tileJob = viewModelScope.launch {
             delay(TILE_DEBOUNCE_MS)
-            val transform = ViewportTransform(canvasWidth.toDouble(), canvasHeight.toDouble(), viewport)
-            val topLeft = transform.screenToDocument(ScreenPoint(0.0, 0.0))
-            val bottomRight = transform.screenToDocument(
-                ScreenPoint(canvasWidth.toDouble(), canvasHeight.toDouble()),
-            )
-            // A stable power-of-two render scale makes adjacent pinch frames reuse the
-            // same tile boundaries and LRU-cache keys. It is never below display zoom.
-            val renderScale = quantizedRenderScale(viewport.zoom)
-            val step = TILE_PIXELS / renderScale
-            if (step <= 0.0 || !step.isFinite()) return@launch
-            val firstColumn = floor(max(0.0, topLeft.x) / step).toInt()
-            val lastColumn = floor(min(page.source.width, bottomRight.x) / step).toInt()
-            val firstRow = floor(max(0.0, topLeft.y) / step).toInt()
-            val lastRow = floor(min(page.source.height, bottomRight.y) / step).toInt()
-            if (lastColumn < firstColumn || lastRow < firstRow) return@launch
-
+            val plan = viewportTilePlan(
+                viewport = viewport,
+                canvasWidth = canvasWidth,
+                canvasHeight = canvasHeight,
+                pageWidth = page.source.width,
+                pageHeight = page.source.height,
+            ) ?: return@launch
+            // Earlier tiles stay underneath until their replacements arrive, so a pan or a
+            // zoom step never flashes the blurry page render.
+            val previous = tilesToKeepUnder(ui.value.tiles, plan)
             val rendered = mutableListOf<RenderedTile>()
-            outer@ for (row in firstRow..lastRow) {
-                for (column in firstColumn..lastColumn) {
-                    if (rendered.size >= TILE_LIMIT) break@outer
-                    val result = gateway.renderTile(
-                        document.id,
-                        TileRequest(
-                            pageIndex = page.pageIndex,
-                            left = column * step,
-                            top = row * step,
-                            right = min((column + 1) * step, page.source.width),
-                            bottom = min((row + 1) * step, page.source.height),
-                            scale = renderScale,
-                        ),
-                    )
-                    if (result is DocumentResult.Ok) {
-                        rendered += result.value
-                        // Publish as they arrive: a partially sharpened page beats a blank wait.
-                        mutableUi.value = ui.value.copy(tiles = rendered.toList())
-                    }
+            plan.cells.forEach { cell ->
+                val result = gateway.renderTile(
+                    document.id,
+                    TileRequest(
+                        pageIndex = page.pageIndex,
+                        left = cell.left,
+                        top = cell.top,
+                        right = cell.right,
+                        bottom = cell.bottom,
+                        scale = plan.scale,
+                    ),
+                )
+                if (result is DocumentResult.Ok) {
+                    rendered += result.value
+                    mutableUi.value = ui.value.copy(tiles = previous + rendered)
                 }
             }
             mutableUi.value = ui.value.copy(tiles = rendered.toList())
@@ -510,6 +560,63 @@ class WorkspaceViewModel(
         }
     }
 
+    /**
+     * Opens another copy of the project's file, for example after a restored backup. Many plans share
+     * a paper size, so the match is only offered: [confirmRelink] applies it.
+     */
+    fun prepareRelink(uri: String, mimeType: String) {
+        val state = ui.value
+        val project = state.project ?: return
+        if (state.loading || state.pendingRelink != null) return
+        val replacedUri = project.currentPageSource(project.selectedPage)?.documentUri ?: return
+        viewModelScope.launch {
+            val opened = when (val result = documents.open(uri)) {
+                is DocumentResult.Error -> {
+                    mutableUi.value = ui.value.copy(message = UiMessage.Document(result.error))
+                    return@launch
+                }
+                is DocumentResult.Ok -> result.value
+            }
+            val pending = PendingRelink(replacedUri, uri, documentMimeType(opened.mimeType, mimeType), opened)
+            if (ui.value.project?.relinkedTo(pending) == null) {
+                documents.close(opened.id)
+                mutableUi.value = ui.value.copy(message = UiMessage.DifferentFile)
+            } else {
+                mutableUi.value = ui.value.copy(pendingRelink = pending)
+            }
+        }
+    }
+
+    fun confirmRelink() {
+        val pending = ui.value.pendingRelink ?: return
+        val relinked = ui.value.project?.relinkedTo(pending) ?: return
+        val replaced = openDocuments.put(pending.documentUri, pending.document)
+        mutableUi.value = ui.value.copy(
+            project = relinked,
+            pendingRelink = null,
+            thumbnails = emptyMap(),
+            message = null,
+        )
+        persistCriticalChange()
+        viewModelScope.launch {
+            render(relinked.selectedPage)
+            replaced?.let { documents.close(it.id) }
+        }
+    }
+
+    fun cancelRelink() {
+        val pending = ui.value.pendingRelink ?: return
+        mutableUi.value = ui.value.copy(pendingRelink = null)
+        viewModelScope.launch { documents.close(pending.document.id) }
+    }
+
+    private fun PlanProject.relinkedTo(pending: PendingRelink): PlanProject? = relinkDocument(
+        lostUri = pending.replacedUri,
+        newUri = pending.documentUri,
+        newMimeType = pending.mimeType,
+        newPages = pending.document.pages,
+    )
+
     fun preparePageRevision(uri: String, mimeType: String) {
         val project = ui.value.project ?: return
         if (ui.value.renderedPage == null || ui.value.pendingRevision != null) return
@@ -526,7 +633,7 @@ class WorkspaceViewModel(
                 is DocumentResult.Ok -> mutableUi.value = ui.value.copy(
                     pendingRevision = PendingPageRevision(
                         documentUri = uri,
-                        mimeType = mimeType.ifBlank { sourceDocument.mimeType },
+                        mimeType = documentMimeType(sourceDocument.mimeType, mimeType),
                         document = sourceDocument,
                         sourcePageIndex = 0,
                         renderedPage = rendered.value,
@@ -744,7 +851,7 @@ class WorkspaceViewModel(
         (rawValue(measurement) as? MeasureValue.Length)
             ?.segmentsMeters
             ?.takeIf { it.size > 1 }
-            ?.map { engine.format(MeasureValue.Length(it), measurement.displayUnit) }
+            ?.map { localizedMeasure(settings.language, engine.format(MeasureValue.Length(it), measurement.displayUnit)) }
             .orEmpty()
     fun add(point: DocPoint) { report(engine.addPoint(point)) }
     fun updateLast(point: DocPoint) { report(engine.updateLastPoint(point)) }
@@ -924,7 +1031,7 @@ class WorkspaceViewModel(
     fun setUnit(unit: LengthUnit) { engine.setDisplayUnit(unit); persistCriticalChange() }
     fun value(measurement: Measurement): String =
         (engine.evaluate(measurement) as? EngineResult.Ok)
-            ?.let { engine.format(it.value, measurement.displayUnit) }
+            ?.let { localizedMeasure(settings.language, engine.format(it.value, measurement.displayUnit)) }
             .orEmpty()
     fun rawValue(measurement: Measurement): MeasureValue? =
         (engine.evaluate(measurement) as? EngineResult.Ok)?.value
@@ -1064,12 +1171,12 @@ class WorkspaceViewModel(
         openDocuments.clear()
     }
 
-    private companion object {
+    internal companion object {
         const val THUMBNAIL_LIMIT = 24
-        const val TILE_PIXELS = 512.0
+        const val TILE_PIXELS = 1024.0
         const val TILE_LIMIT = 12
         const val TILE_DEBOUNCE_MS = 180L
         /** Below this the page render is already sharper than the screen asks for. */
-        const val TILE_TRIGGER = 1.2
+        const val TILE_TRIGGER = 1.0
     }
 }

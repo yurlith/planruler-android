@@ -58,9 +58,65 @@ internal object AssemblyDrawingRenderer {
         drawCircles(canvas, drawing, viewport, colors, selectedPartId, density)
         drawStrokes(canvas, drawing, viewport, colors, selectedPartId, density)
         drawWelds(canvas, drawing, viewport, colors, density)
-        drawDimensions(canvas, drawing, viewport, colors, selectedPartId, density)
-        if (showLabels) drawLabels(canvas, drawing, viewport, colors, selectedPartId, density, area)
+        // Dimension captions and part labels are placed together, so neither hides the other,
+        // and are painted after every line, so no arrow crosses a number.
+        val captions = mutableListOf<Caption>()
+        val bounds = DrawingBounds2D(
+            area.left.toDouble(), area.top.toDouble(), area.right.toDouble(), area.bottom.toDouble(),
+        )
+        drawDimensions(canvas, drawing, viewport, colors, selectedPartId, density, bounds, captions)
+        if (showLabels) placeLabels(drawing, viewport, colors, selectedPartId, density, bounds, captions)
+        drawCaptions(canvas, captions, colors, density)
         canvas.restore()
+    }
+
+    private class Caption(
+        val text: String,
+        val box: DrawingBounds2D,
+        /** The point the caption belongs to; a leader joins them once the caption had to move away. */
+        val anchor: DrawingPoint2D,
+        val baseline: Double,
+        val paint: Paint,
+    )
+
+    private fun drawCaptions(canvas: Canvas, captions: List<Caption>, colors: AssemblyDrawingColors, density: Float) {
+        captions.forEach { caption ->
+            val nearest = DrawingPoint2D(
+                caption.anchor.x.coerceIn(caption.box.minX, caption.box.maxX),
+                caption.anchor.y.coerceIn(caption.box.minY, caption.box.maxY),
+            )
+            if ((nearest - caption.anchor).length > 14.0 * density) {
+                val leader = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = caption.paint.color
+                    alpha = 150
+                    strokeWidth = 0.8f * density
+                }
+                canvas.drawLine(
+                    caption.anchor.x.toFloat(),
+                    caption.anchor.y.toFloat(),
+                    nearest.x.toFloat(),
+                    nearest.y.toFloat(),
+                    leader,
+                )
+            }
+        }
+        val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colors.background
+            alpha = 236
+            style = Paint.Style.FILL
+        }
+        captions.forEach { caption ->
+            canvas.drawRoundRect(
+                caption.box.minX.toFloat(),
+                caption.box.minY.toFloat(),
+                caption.box.maxX.toFloat(),
+                caption.box.maxY.toFloat(),
+                4f * density,
+                4f * density,
+                background,
+            )
+            canvas.drawText(caption.text, caption.box.center.x.toFloat(), caption.baseline.toFloat(), caption.paint)
+        }
     }
 
     private fun drawGrid(canvas: Canvas, area: RectF, colors: AssemblyDrawingColors, density: Float) {
@@ -173,6 +229,8 @@ internal object AssemblyDrawingRenderer {
         colors: AssemblyDrawingColors,
         selectedPartId: String?,
         density: Float,
+        area: DrawingBounds2D,
+        captions: MutableList<Caption>,
     ) {
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
@@ -205,24 +263,29 @@ internal object AssemblyDrawingRenderer {
             canvas.drawLine(a.x.toFloat(), a.y.toFloat(), b.x.toFloat(), b.y.toFloat(), linePaint)
             drawArrow(canvas, a, b, linePaint, density)
             drawArrow(canvas, b, a, linePaint, density)
-            val midX = ((a.x + b.x) / 2.0).toFloat()
-            val midY = ((a.y + b.y) / 2.0 - 4.0 * density).toFloat()
             val textWidth = textPaint.measureText(dimension.label)
-            val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = colors.background
-                alpha = 228
-                style = Paint.Style.FILL
+            val step = 15.0 * density
+            // Slide along the dimension line first; only then step off it.
+            val candidates = (0..8).flatMap { shift -> listOf(-shift * step, shift * step).distinct() }.flatMap { shift ->
+                listOf(0.5, 0.35, 0.65, 0.2, 0.8).map { along ->
+                    val x = a.x + (b.x - a.x) * along
+                    val y = a.y + (b.y - a.y) * along - 4.0 * density + shift
+                    DrawingBounds2D(
+                        x - textWidth / 2.0 - 4.0 * density,
+                        y - textPaint.textSize,
+                        x + textWidth / 2.0 + 4.0 * density,
+                        y + 3.0 * density,
+                    )
+                }
             }
-            canvas.drawRoundRect(
-                midX - textWidth / 2f - 4f * density,
-                midY - textPaint.textSize,
-                midX + textWidth / 2f + 4f * density,
-                midY + 3f * density,
-                4f * density,
-                4f * density,
-                background,
+            val box = freeCaptionBox(candidates, captions.map { it.box }, area)
+            captions += Caption(
+                text = dimension.label,
+                box = box,
+                anchor = (a + b) * 0.5,
+                baseline = box.maxY - 3.0 * density,
+                paint = Paint(textPaint),
             )
-            canvas.drawText(dimension.label, midX, midY, textPaint)
         }
     }
 
@@ -251,42 +314,32 @@ internal object AssemblyDrawingRenderer {
         )
     }
 
-    private fun drawLabels(
-        canvas: Canvas,
+    private fun placeLabels(
         drawing: AssemblyDrawing2D,
         viewport: DrawingViewport2D,
         colors: AssemblyDrawingColors,
         selectedPartId: String?,
         density: Float,
-        area: RectF,
+        area: DrawingBounds2D,
+        captions: MutableList<Caption>,
     ) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 10f * density
-            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-        }
-        val occupied = mutableListOf<RectF>()
-        drawing.labels.forEachIndexed { index, label ->
+        drawing.labels.forEach { label ->
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = 10f * density
+                textAlign = Paint.Align.CENTER
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                color = if (label.partId == selectedPartId) colors.selected else colors.foreground
+            }
             val anchor = viewport.map(label.position)
-            paint.color = if (label.partId == selectedPartId) colors.selected else colors.foreground
-            val text = label.text
-            val width = paint.measureText(text)
-            var x = (anchor.x + 7.0 * density).toFloat().coerceIn(area.left + 3f, max(area.left + 3f, area.right - width - 7f))
-            var y = (anchor.y - 7.0 * density + (index % 2) * 13.0 * density).toFloat()
-            var box = RectF(x - 3f, y - paint.textSize, x + width + 3f, y + 3f)
-            repeat(6) {
-                if (occupied.none { RectF.intersects(it, box) }) return@repeat
-                y += 13f * density
-                if (y > area.bottom - 4f) y = area.top + paint.textSize + 4f
-                box = RectF(x - 3f, y - paint.textSize, x + width + 3f, y + 3f)
+            val width = paint.measureText(label.text)
+            val x = anchor.x + 7.0 * density
+            val y = anchor.y - 7.0 * density
+            val step = 13.0 * density
+            val candidates = (0..12).flatMap { shift -> listOf(shift * step, -shift * step).distinct() }.map { shift ->
+                DrawingBounds2D(x - 3.0, y + shift - paint.textSize, x + width + 3.0, y + shift + 3.0)
             }
-            val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colors.background
-                alpha = 220
-                style = Paint.Style.FILL
-            }
-            canvas.drawRoundRect(box, 4f * density, 4f * density, bubble)
-            canvas.drawText(text, x, y, paint)
-            occupied += box
+            val box = freeCaptionBox(candidates, captions.map { it.box }, area)
+            captions += Caption(label.text, box, anchor, baseline = box.maxY - 3.0, paint = paint)
         }
     }
 }

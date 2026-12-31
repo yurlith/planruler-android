@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.planruler.designsystem.localization.localizedUi
+import com.planruler.designsystem.localization.measured
 import com.planruler.fabrication3d.AssemblyMesh3D
 import com.planruler.fabrication3d.ChainCommand3D
 import com.planruler.fabrication3d.ChainEditorState3D
@@ -131,6 +133,9 @@ internal fun Assembly3DViewerCard(
     var movePipeline by remember { mutableStateOf(false) }
     var controlHint by remember { mutableStateOf<String?>(null) }
     val selectedPart = assembly.parts.firstOrNull { it.id == activeSelection }
+    val fittingDimensions = remember(assembly, activeSelection, dimensionTarget) {
+        sceneFittingDimensions3D(assembly, activeSelection, showHeight = dimensionTarget == null)
+    }
 
     if (mesh == null) {
         ElevatedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
@@ -190,11 +195,7 @@ internal fun Assembly3DViewerCard(
                 if (editor != null) item {
                     FilterChip(selected = movePipeline, onClick = { movePipeline = !movePipeline },
                         modifier = Modifier.testTag("pipe-scene-move"),
-                        label = { Text(when (language) {
-                            AppLanguage.POLISH -> "Przesuń rurociąg"
-                            AppLanguage.GERMAN -> "Rohrleitung verschieben"
-                            else -> "Move pipeline"
-                        }) })
+                        label = { Text(localizedUi(language, "Двигать трубопровод", "Move pipeline")) })
                 }
                 items(ViewPreset3D.entries) { preset ->
                     FilterChip(
@@ -274,6 +275,9 @@ internal fun Assembly3DViewerCard(
                     )
                     drawAssemblyScene3D(
                         mesh = mesh,
+                        fittingDimensions = fittingDimensions,
+                        // The axis tray sits at the bottom edge; the other handles lie on the part.
+                        handles = directHandles.filterNot { it.kind in AXIS_HANDLES }.map { it.anchorWorld },
                         projector = sceneProjector,
                         selectedPartId = activeSelection,
                         dimensionTarget = dimensionTarget,
@@ -303,7 +307,10 @@ internal fun Assembly3DViewerCard(
                     }
                 }
 
+                val handleSizePx = with(LocalDensity.current) { DIRECT_HANDLE_SIZE.toPx() }
                 projector?.let { sceneProjector ->
+                    val angleGrip = directHandles.firstOrNull { it.kind == DirectHandleKind3D.ANGLE }
+                        ?.let { sceneProjector.project(it.anchorWorld) }?.takeIf { it.visible }?.screen
                     directHandles.forEach { spec ->
                         val projected = sceneProjector.project(spec.anchorWorld)
                         if (projected.visible) {
@@ -315,6 +322,15 @@ internal fun Assembly3DViewerCard(
                                     DirectHandleKind3D.START_X -> Offset(axisTraySpacing * 0.75f, viewportSize.height - axisTrayBottom)
                                     DirectHandleKind3D.START_Y -> Offset(axisTraySpacing * 1.75f, viewportSize.height - axisTrayBottom)
                                     DirectHandleKind3D.START_Z -> Offset(axisTraySpacing * 2.75f, viewportSize.height - axisTrayBottom)
+                                    DirectHandleKind3D.ROLL -> angleGrip?.let {
+                                        clearOfHandle(
+                                            fixed = it,
+                                            moving = projected.screen,
+                                            targetSize = handleSizePx,
+                                            width = viewportSize.width.toFloat(),
+                                            height = viewportSize.height.toFloat(),
+                                        )
+                                    } ?: projected.screen
                                     else -> projected.screen
                                 },
                                 projector = sceneProjector,
@@ -387,23 +403,26 @@ internal fun Assembly3DViewerCard(
                     color = palette.selection.copy(alpha = 0.10f),
                     modifier = Modifier.fillMaxWidth().testTag(PipeCalculatorTags.Assembly3DSelection),
                 ) {
-                    Row(
+                    Column(
                         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        Column {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("${text.selected}: ${part.code}", fontWeight = FontWeight.Black)
                             Text(text.partKind(part.definition.kind), style = MaterialTheme.typography.labelMedium)
                         }
-                        Text(
-                            partDimensions(part),
-                            fontWeight = FontWeight.Black,
-                            fontFamily = FontFamily.Monospace,
-                            color = palette.selection,
-                        )
+                        exactPartDimensions(part).map(::measured).forEach { line ->
+                            Text(
+                                line,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = FontFamily.Monospace,
+                                color = palette.selection,
+                            )
+                        }
                     }
                 }
             }
+            AssemblyDimensionsPanel3D(assembly, activeSelection, language)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 item { SceneLegend(palette.pipe, text.pipe) }
                 item { SceneLegend(palette.elbow, text.elbows) }
@@ -461,7 +480,7 @@ private fun DirectHandle3D(
     onLiveValue: (String?) -> Unit,
     onUncontrollable: (DirectHandleSpec3D) -> Unit,
 ) {
-    val handleSize = 52.dp
+    val handleSize = DIRECT_HANDLE_SIZE
     val radiusPx = with(LocalDensity.current) { handleSize.toPx() / 2f }
     val currentSpec by rememberUpdatedState(spec)
     val currentProjector by rememberUpdatedState(projector)
@@ -599,6 +618,8 @@ private data class ProjectedTriangle3D(
 
 private fun DrawScope.drawAssemblyScene3D(
     mesh: AssemblyMesh3D,
+    fittingDimensions: List<SceneDimension3D>,
+    handles: List<Vec3>,
     projector: SceneProjector3D,
     selectedPartId: String?,
     dimensionTarget: Vec3?,
@@ -669,7 +690,7 @@ private fun DrawScope.drawAssemblyScene3D(
         }
     }
 
-    dimensionTarget?.let { drawSceneDimensions(projector, mesh, it, overallLabel, heightLabel, palette) }
+    drawSceneDimensions(projector, mesh, dimensionTarget, fittingDimensions, handles, overallLabel, heightLabel, palette)
     drawPartLabels(mesh, projector, selectedPartId, palette)
     drawAxisTriad(projector, palette)
 }
@@ -709,43 +730,51 @@ private fun DrawScope.drawEngineeringGrid(
 private fun DrawScope.drawSceneDimensions(
     projector: SceneProjector3D,
     mesh: AssemblyMesh3D,
-    target: Vec3,
+    target: Vec3?,
+    fittingDimensions: List<SceneDimension3D>,
+    handles: List<Vec3>,
     overallLabel: String,
     heightLabel: String,
     palette: PlanRulerScenePalette,
 ) {
     val margin = (mesh.bounds.radius * 0.14).coerceAtLeast(35.0)
     // The run's dimension goes on the side the offset does not step to, so the two never cross.
-    val runSide = if (target.y < 0.0) margin else -margin
+    val runSide = if ((target?.y ?: 0.0) < 0.0) margin else -margin
     // Most important first: the layout below writes the values in this order.
     val wanted = buildList {
-        add(Triple(Vec3(0.0, runSide, 0.0), Vec3(target.x, runSide, 0.0), "$overallLabel X ${sceneNumber(target.x)} mm"))
-        if (abs(target.y) > 1e-7) {
-            add(Triple(Vec3(-margin, 0.0, 0.0), Vec3(-margin, target.y, 0.0), "$heightLabel Y ${sceneNumber(abs(target.y))} mm"))
+        if (target != null) {
+            add(SceneDimension3D(Vec3(0.0, runSide, 0.0), Vec3(target.x, runSide, 0.0), measured("$overallLabel X ${sceneNumber(target.x)} mm")))
+            if (abs(target.y) > 1e-7) {
+                add(SceneDimension3D(Vec3(-margin, 0.0, 0.0), Vec3(-margin, target.y, 0.0), measured("$heightLabel Y ${sceneNumber(abs(target.y))} mm")))
+            }
+            if (abs(target.z) > 1e-7) {
+                // H, not Z: Z is the fitting take-out everywhere in the app.
+                add(SceneDimension3D(Vec3(target.x, target.y, 0.0), target, measured("H ${sceneNumber(target.z)} mm")))
+            }
         }
-        if (abs(target.z) > 1e-7) {
-            add(Triple(Vec3(target.x, target.y, 0.0), Vec3(target.x, target.y, target.z), "Z ${sceneNumber(target.z)} mm"))
-        }
+        addAll(fittingDimensions.map { it.copy(label = measured(it.label)) })
     }
-    val shown = wanted.mapNotNull { (start, end, label) ->
-        val a = projector.project(start)
-        val b = projector.project(end)
+    val shown = wanted.mapNotNull { dimension ->
+        val a = projector.project(dimension.start)
+        val b = projector.project(dimension.end)
         // A dimension seen (nearly) end-on cannot be read in this view, so it is left out.
-        val readable = (b.screen - a.screen).getDistance() >= MIN_READABLE_DIMENSION_PX
-        if (a.visible && b.visible && readable) Triple(a.screen, b.screen, label) else null
+        val readable = !dimension.drawn || (b.screen - a.screen).getDistance() >= MIN_READABLE_DIMENSION_PX
+        if (a.visible && b.visible && readable) Triple(a.screen, b.screen, dimension) else null
     }
     if (shown.isEmpty()) return
-    shown.forEach { (a, b, _) -> drawDimensionLine3D(a, b, palette) }
+    shown.forEach { (a, b, dimension) -> if (dimension.drawn) drawDimensionLine3D(a, b, palette) }
 
     val paint = scenePaint(palette.dimension, 10.sp.toPx(), bold = true)
     val metrics = paint.fontMetrics
     val markers = mesh.labels.mapNotNull { label -> projector.project(label.position).takeIf { it.visible }?.screen }
     val boxes = layoutSceneDimensionLabels(
-        dimensions = shown.map { (a, b, label) ->
-            SceneDimensionLine(a.x, a.y, b.x, b.y, paint.measureText(label), metrics.descent - metrics.ascent)
+        dimensions = shown.map { (a, b, dimension) ->
+            SceneDimensionLine(a.x, a.y, b.x, b.y, paint.measureText(dimension.label), metrics.descent - metrics.ascent, dimension.drawn)
         },
         // Part markers are drawn over the values, so keep clear of the largest (selected) one.
-        markers = markers.map { SceneMarker(it.x, it.y, SELECTED_PART_MARKER_RADIUS) },
+        markers = markers.map { SceneMarker(it.x, it.y, SELECTED_PART_MARKER_RADIUS) } +
+            handles.map(projector::project).filter { it.visible }
+                .map { SceneMarker(it.screen.x, it.screen.y, DIRECT_HANDLE_SIZE.toPx() / 2f) },
         // The markers follow the parts in order, so joining them traces the route on screen.
         route = markers.zipWithNext { a, b -> SceneSegment(a.x, a.y, b.x, b.y) },
         width = size.width,
@@ -756,7 +785,7 @@ private fun DrawScope.drawSceneDimensions(
             if (box != null) {
                 // Centred in its box: the baseline sits half the font's height below the middle.
                 val baseline = box.centerY - (metrics.ascent + metrics.descent) / 2f
-                canvas.nativeCanvas.drawText(shown[index].third, box.centerX, baseline, paint)
+                canvas.nativeCanvas.drawText(shown[index].third.label, box.centerX, baseline, paint)
             }
         }
     }
@@ -771,6 +800,8 @@ private fun DrawScope.drawDimensionLine3D(a: Offset, b: Offset, palette: PlanRul
     drawLine(palette.dimension, b - normal, b + normal, 2f)
 }
 
+private val DIRECT_HANDLE_SIZE = 52.dp
+private val AXIS_HANDLES = setOf(DirectHandleKind3D.START_X, DirectHandleKind3D.START_Y, DirectHandleKind3D.START_Z)
 private const val PART_MARKER_RADIUS = 15f
 private const val SELECTED_PART_MARKER_RADIUS = 18f
 private const val MIN_READABLE_DIMENSION_PX = 16f
@@ -898,13 +929,6 @@ private fun Color.adjustBrightness(factor: Float): Color = Color(
     alpha = alpha,
 )
 
-private fun partDimensions(part: PartInstance3D): String = when (val geometry = part.definition.geometry) {
-    is StraightPipeGeometry3D -> "L ${sceneNumber(geometry.lengthMm)} mm"
-    is ElbowGeometry3D -> "${sceneNumber(abs(geometry.angleDeg))}° · R ${sceneNumber(geometry.centerlineRadiusMm)}"
-    is WeldNeckFlangeGeometry3D -> "D ${sceneNumber(geometry.outsideDiameterMm)} · h ${sceneNumber(geometry.faceToWeldMm)}"
-    else -> "DN ${part.definition.ports.first().nominalDiameter}"
-}
-
 private fun scenePaint(color: Color, sizePx: Float, bold: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     this.color = color.toArgb()
     textSize = sizePx
@@ -961,7 +985,7 @@ internal fun normalizeDegrees(value: Float): Float {
     return result
 }
 
-private fun sceneNumber(value: Double): String = String.format(Locale.US, "%.1f", value)
+internal fun sceneNumber(value: Double): String = String.format(Locale.US, "%.1f", value)
 
 private operator fun Offset.times(scale: Float) = Offset(x * scale, y * scale)
 
@@ -989,7 +1013,7 @@ private class Model3DText(private val language: AppLanguage) {
     val orthographic get() = t("Ortograficzny", "Orthographic", "Orthografisch", "Orthographique", "Ortografica", "Ортографический")
     val selected get() = t("Wybrano", "Selected", "Ausgewählt", "Sélection", "Selezionato", "Выбрано")
     val parts get() = t("części", "parts", "Bauteile", "pièces", "componenti", "деталей")
-    val welds get() = t("spoin", "welds", "Schweißnähte", "soudures", "saldature", "швов")
+    val welds get() = t("spoin", "welds", "Schweissnähte", "soudures", "saldature", "швов")
     val freePorts get() = t("wolne porty", "free ports", "freie Anschlüsse", "ports libres", "porte libere", "свободных портов")
     val pipe get() = t("Rura", "Pipe", "Rohr", "Tube", "Tubo", "Труба")
     val elbows get() = t("Kolana", "Elbows", "Bögen", "Coudes", "Curve", "Отводы")
@@ -1024,8 +1048,8 @@ private class Model3DText(private val language: AppLanguage) {
         FabricationPartKind.PIPE -> pipe
         FabricationPartKind.ELBOW -> elbows
         FabricationPartKind.FLANGE -> flanges
-        FabricationPartKind.TEE -> t("Trójnik", "Tee", "T-Stück", "Té", "Tee", "Тройник")
-        FabricationPartKind.REDUCER -> t("Redukcja", "Reducer", "Reduzierung", "Réducteur", "Riduzione", "Переход")
+        FabricationPartKind.TEE -> t("Trójnik", "Tee", "T-Stück", "Té", "Raccordo a T", "Тройник")
+        FabricationPartKind.REDUCER -> t("Redukcja", "Reducer", "Reduktion", "Réduction", "Riduzione", "Переход")
         FabricationPartKind.CAP -> t("Zaślepka", "Cap", "Kappe", "Bouchon", "Tappo", "Заглушка")
     }
 }

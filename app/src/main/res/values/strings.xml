@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PlanRuler</string>
+    <string name="app_name" translatable="false">PlanRuler</string>
+    <!-- Overrides the screen-reader label Compose gives the area that closes a bottom panel. -->
+    <string name="close_sheet">Close panel</string>
 </resources>

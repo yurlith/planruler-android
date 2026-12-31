@@ -17,6 +17,10 @@ data class IsoEndCut(
     val symbol: String = "Z",
     val issue: IsoCutIssue? = null,
     val automatic: Boolean = false,
+    /** Kind of an [automatic] fitting. */
+    val kind: FittingKind = FittingKind.ELBOW,
+    /** Weld gap deducted besides [zMm]; zero for press fittings and open ends. */
+    val gapMm: Double = 0.0,
 )
 
 data class IsoCut(
@@ -27,7 +31,10 @@ data class IsoCut(
     val minimumMm: Double?,
     val issue: IsoCutIssue?,
 ) {
-    val lengthMm: Double? get() = if (issue == null && a.zMm != null && b.zMm != null) spanMm - a.zMm - b.zMm else null
+    val lengthMm: Double? get() = if (issue == null && a.zMm != null && b.zMm != null) spanMm - a.zMm - b.zMm - a.gapMm - b.gapMm else null
+
+    /** Everything subtracted from [spanMm], in the order it is written out. */
+    val deductionsMm: List<Double?> get() = listOf(a.zMm, b.zMm) + listOf(a.gapMm, b.gapMm).filter { it > 0.0 }
 }
 
 /** All calculations use true 3D length. Display rounding happens only in the UI. */
@@ -72,7 +79,7 @@ object IsoCuts {
      * Place the node at ONE stop. Never charge that distance to both adjoining pipes. */
     private fun makeJoint(row: Fitting, ports: List<IsoPipeId?>, reference: Int?): IsoJoint {
         val z = ports.indices.map { i ->
-            if (i == reference) 0.0 else row.dimensions[symbol(row, i)]
+            if (row.hasConflictingRunZ) null else if (i == reference) 0.0 else row.dimensions[symbol(row, i)]
         }
         return IsoJoint(row.article, row.kind, row.diameters, ports, z, reference)
     }
@@ -175,7 +182,35 @@ object IsoCuts {
         })
     }
 
-    private fun end(network: IsoNetwork, pipe: IsoPipe, node: IsoNodeId): IsoEndCut {
+    /**
+     * Pipes joined to [pipe] in the same service that carry only a DN. A pipe with its own
+     * product, dimensions or material was chosen on purpose and is never listed. Press products
+     * publish no DN, so a line sketched in several sizes is left for the user to set by size.
+     */
+    fun sketchPipesOnLine(network: IsoNetwork, pipe: IsoPipe): List<IsoPipeId> {
+        if (SwissPipeLibrary.entryFor(pipe.spec) == null) return emptyList()
+        val seen = linkedSetOf(pipe.id)
+        val queue = ArrayDeque(listOf(pipe))
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            listOf(current.from, current.to).flatMap { network.incident[it].orEmpty() }.forEach { next ->
+                if (next.spec.system == pipe.spec.system && seen.add(next.id)) queue.addLast(next)
+            }
+        }
+        val sketch = seen.map { network.pipesById.getValue(it) }.filter {
+            it.spec.libraryFamilyId == null && it.spec.outsideDiameterMm == null && it.spec.material.isNullOrBlank()
+        }
+        val dn = pipe.spec.nominalDiameter
+        val matching = when {
+            dn != null -> sketch.filter { it.spec.nominalDiameter == dn }
+            sketch.map { it.spec.nominalDiameter }.distinct().size == 1 -> sketch
+            else -> emptyList()
+        }
+        return matching.map { it.id }
+    }
+
+    /** Deduction of the fitting at [node] for [pipe], from a chosen article or a matching elbow. */
+    fun end(network: IsoNetwork, pipe: IsoPipe, node: IsoNodeId): IsoEndCut {
         val joint = network.nodesById[node]?.fitting
         if (joint != null) {
             if (!verified(network, node, joint)) return IsoEndCut(joint.article, issue = IsoCutIssue.INCOMPATIBLE)
@@ -187,6 +222,9 @@ object IsoCuts {
         if (network.componentsAt(node).isNotEmpty()) return IsoEndCut(issue = IsoCutIssue.COMPONENT)
         val pipes = network.incident[node].orEmpty()
         if (pipes.size == 1) return IsoEndCut(zMm = 0.0)
+        if (IsoWeld.dn(pipe.spec) != null) {
+            return IsoWeld.end(network, pipe, node) ?: IsoEndCut(issue = IsoCutIssue.MISSING_Z)
+        }
         if (pipes.size == 2 && pipes.all { it.spec.system == pipe.spec.system }) {
             val angle = network.fittingAt(node)?.angleDeg
             if (angle != null) {
@@ -203,8 +241,8 @@ object IsoCuts {
         val a = end(network, pipe, pipe.from)
         val b = end(network, pipe, pipe.to)
         val span = network.length(pipe)
-        val net = span - (a.zMm ?: 0.0) - (b.zMm ?: 0.0)
-        val min = if (a.article != null && b.article != null) minimum(pipe.spec) else null
+        val net = span - (a.zMm ?: 0.0) - (b.zMm ?: 0.0) - a.gapMm - b.gapMm
+        val min = if (a.article != null && b.article != null) PressSpacing.minimumMm(pipe.spec) else null
         val issue = a.issue ?: b.issue ?: when {
             network.componentsOn(pipe.id).isNotEmpty() -> IsoCutIssue.COMPONENT
             !net.isFinite() || net < 0.1 -> IsoCutIssue.TOO_SHORT
@@ -213,29 +251,4 @@ object IsoCuts {
         }
         return IsoCut(pipe, span, a, b, min, issue)
     }
-
-    // Optipress Aquaplus §5.12.1 and Therm §5.10.1, minimum pipe between two presses.
-    private fun minimum(spec: IsoPipeSpec): Double? = if (spec.libraryFamilyId == "optipress") {
-        when (spec.outsideDiameterMm) {
-            15.0, 18.0 -> 44.0
-            22.0 -> 46.0
-            28.0 -> 48.0
-            35.0 -> 62.0
-            42.0 -> 87.0
-            54.0 -> 105.0
-            64.0 -> 101.0
-            76.1, 88.9 -> 115.0
-            108.0 -> 135.0
-            else -> null
-        }
-    } else if (spec.libraryFamilyId == "optiflex" && spec.libraryVariant == "Flowpress formstabil") {
-        // Nussbaum CH Optiflex §5.9.2–5.9.4, tables 19 and 21 (Flowpress only).
-        when (spec.outsideDiameterMm) {
-            16.0, 20.0 -> 36.0
-            25.0, 32.0 -> 46.0
-            40.0, 50.0 -> 57.0
-            63.0 -> 60.0
-            else -> null
-        }
-    } else null
 }

@@ -2,6 +2,7 @@ package com.planruler.feature.workspace
 
 import com.planruler.designsystem.component.IndicatorStatus
 import com.planruler.designsystem.localization.localizedUi
+import com.planruler.designsystem.localization.measured
 import com.planruler.document.api.DocumentError
 import com.planruler.document.api.CaptureReadiness
 import com.planruler.document.api.CaptureWarning
@@ -63,6 +64,7 @@ fun scaleConfidence(calibration: Calibration?, vectorPage: Boolean): ScaleConfid
     return when {
         verification != null ->
             if (verification.relativeError <= 0.01) ScaleConfidence.CONFIRMED else ScaleConfidence.NEEDS_CHECK
+        audit?.photoPlane?.readAgreed == true -> ScaleConfidence.LIKELY
         audit?.photoPlane != null -> ScaleConfidence.NEEDS_CHECK
         calibration.method == Calibration.Method.REFERENCE -> ScaleConfidence.CONFIRMED
         audit?.printSizeConfirmed == false -> ScaleConfidence.NEEDS_CHECK
@@ -118,6 +120,7 @@ fun exportLabels(text: Wt) = ExportLabels(
     controlPoints = text.controlPoints,
     note = text.note,
     categories = TradeCategory.entries.associateWith { categoryLabel(it, text) },
+    measure = ::measured,
 )
 
 /** Typed so the view layer can localise; the view model never builds user facing text. */
@@ -127,6 +130,7 @@ sealed interface UiMessage {
     data object ProjectMissing : UiMessage
     data object ProjectUnreadable : UiMessage
     data object ProjectNotCreated : UiMessage
+    data object DifferentFile : UiMessage
     data object ExportDone : UiMessage
     data object ExportFailed : UiMessage
     data object CalibrationSaved : UiMessage
@@ -173,7 +177,8 @@ class Wt(private val language: AppLanguage) {
     val projectMenu get() = t("Меню проекта", "Project menu")
     val zoomLabel get() = t("Масштаб экрана", "Zoom")
     val fitPage get() = t("Вписать страницу", "Fit page")
-    val actualSize get() = t("100 %", "100 %")
+    val zoomIn get() = t("Увеличить", "Zoom in")
+    val zoomOut get() = t("Уменьшить", "Zoom out")
     val toSelection get() = t("К выбранному", "Go to selection")
 
     fun tool(tool: WorkspaceTool) = when (tool) {
@@ -482,8 +487,8 @@ class Wt(private val language: AppLanguage) {
     // Coach tips
     val coachZoom
         get() = t(
-            "Двумя пальцами — масштаб и перемещение. Одним пальцем — постановка точек.",
-            "Two fingers zoom and pan. One finger places points.",
+            "Двумя пальцами — масштаб, одним — перемещение (инструмент «Навигация»). Кнопки + и − справа тоже меняют масштаб.",
+            "Pinch to zoom, drag with one finger to pan (Navigate tool). The + and − buttons on the right zoom too.",
         )
     val coachCalibration
         get() = t(
@@ -614,6 +619,10 @@ class Wt(private val language: AppLanguage) {
         UiMessage.ProjectMissing -> t("Проект не выбран", "No project selected")
         UiMessage.ProjectUnreadable -> t("Не удалось открыть проект", "The project could not be opened")
         UiMessage.ProjectNotCreated -> t("Не удалось создать проект", "Could not create the project")
+        UiMessage.DifferentFile -> t(
+            "Это другой файл: размер страниц не совпадает. Выберите тот же PDF или фото.",
+            "This is a different file: the page size does not match. Choose the same PDF or photo.",
+        )
         UiMessage.ExportDone -> exportDone
         UiMessage.ExportFailed -> exportFailed
         UiMessage.CalibrationSaved -> calibrationSaved
@@ -812,15 +821,30 @@ class Wt(private val language: AppLanguage) {
     val elbowsShort get() = t("отв.", "elb.")
     val risePoint get() = t("Точка", "Point")
 
+    val locateFile get() = t("Указать файл", "Locate file")
+    val locateOtherFile get() = t("Указать другой файл", "Locate another file")
+    val relinkTitle get() = t("Это тот же план?", "Is this the same plan?")
+    val relinkWarning get() = t(
+        "Замеры проекта лягут на этот файл. На другом чертеже они будут неверными.",
+        "The project's measurements will be placed on this file. On another drawing they would be wrong.",
+    )
+    val relinkConfirm get() = t("Да, открыть", "Yes, open it")
+    val relinkFile get() = t("Файл", "File")
+    val relinkProject get() = t("Проект", "Project")
+    val locateFileHint get() = t(
+        "Замеры и масштаб сохранены. Выберите тот же PDF или фото, и план откроется снова.",
+        "Measurements and scale are kept. Choose the same PDF or photo and the plan opens again.",
+    )
+
     fun documentError(error: DocumentError): String = when (error) {
         DocumentError.UnsupportedFormat -> t("Выберите файл PDF, PNG или JPEG.", "Choose a PDF, PNG or JPEG file.")
         DocumentError.AccessLost -> t(
-            "Доступ к документу потерян. Импортируйте файл заново.",
-            "Document access was lost. Import the file again.",
+            "Файл не найден или доступ к нему закрыт. Выберите его ещё раз.",
+            "The file is missing or access to it is closed. Choose it again.",
         )
         DocumentError.CorruptDocument -> t("Документ повреждён и не читается.", "The document is damaged or unreadable.")
         DocumentError.OutOfMemory -> t(
-            "Страница слишком большая для безопасного рендеринга.",
+            "Страница слишком большая для безопасного показа.",
             "The page is too large to render safely.",
         )
         is DocumentError.PageUnavailable -> t(

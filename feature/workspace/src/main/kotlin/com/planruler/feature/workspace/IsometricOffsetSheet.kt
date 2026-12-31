@@ -3,6 +3,7 @@ package com.planruler.feature.workspace
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.planruler.designsystem.localization.measured
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,11 +15,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.planruler.isometric.IsoAxis
+import com.planruler.isometric.IsoCutIssue
 import com.planruler.model.AppLanguage
 import com.planruler.model.IsoOffsetRequest
 import com.planruler.model.IsoPipeSpec
+import com.planruler.model.PressSpacing
 import com.planruler.model.SwissPipeLibrary
 import com.planruler.model.ElbowCatalog
+import com.planruler.model.FittingCatalog
 import com.planruler.designsystem.component.OffsetPipeBar
 import com.planruler.designsystem.component.FittingBrowser
 import com.planruler.designsystem.component.OffsetPipeProfile
@@ -70,7 +74,8 @@ internal fun IsoOffsetSheet(
     val draft = IsometricOffsetDraft(height, angle, radius, gap, lead, tail, forward, towards,
         takeout = actualZ.takeIf { useZ }, roll = roll, reverseRoll = reverseRoll)
     val geometry = draft.calculate(withCuts = false)
-    val result = if (withCuts) draft.calculate(withCuts = true) else geometry
+    val minimum = if (useZ) PressSpacing.minimumMm(chosenSpec) else null
+    val result = if (withCuts) draft.calculate(withCuts = true, minimumMm = minimum) else geometry
     val plan = result.plan
     val size = spec.outsideDiameterMm?.let { "Ø " + sizes.number(it) }
         ?: spec.nominalDiameter?.let { "DN $it" }.orEmpty()
@@ -124,7 +129,8 @@ internal fun IsoOffsetSheet(
                             contentPadding = PaddingValues(horizontal = 2.dp)) {
                             Text((if (autoZ) "✓ " else "") + sizes.catalogue + " · " + sizes.fitting(elbow))
                         }
-                        OutlinedButton({ readingFitting = true }, Modifier.testTag("iso-fitting-details"),
+                        // Drainage bends are not in the supply fitting reference.
+                        if (FittingCatalog.forElbow(elbow) != null) OutlinedButton({ readingFitting = true }, Modifier.testTag("iso-fitting-details"),
                             shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 10.dp)) {
                             Text(copy.details + " ›")
                         }
@@ -181,7 +187,11 @@ internal fun IsoOffsetSheet(
                 color = if (plan == null) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                     if (plan == null) {
-                        Text(copy.issue(requireNotNull(result.issue), text), style = MaterialTheme.typography.bodyMedium)
+                        val issue = requireNotNull(result.issue)
+                        val cutText = IsoCutText(language)
+                        Text(if (issue == OffsetIssue.BELOW_MINIMUM && minimum != null)
+                            cutText.issue(IsoCutIssue.BELOW_MINIMUM) + " · " + cutText.minimum + " " + cutText.mm(minimum)
+                            else copy.issue(issue, text), style = MaterialTheme.typography.bodyMedium)
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(if (withCuts) sizes.cutLength else copy.centres, Modifier.weight(1f),
@@ -193,7 +203,8 @@ internal fun IsoOffsetSheet(
                         if (withCuts) Text("A = ${displayLength(plan.cuts[0])} ${sizes.mm} · B = ${displayLength(plan.cuts[2])} ${sizes.mm}",
                             style = MaterialTheme.typography.bodySmall)
                         val distanceLabel = if (plan.geometry.rollDeg > 0.0) "T" else "H"
-                        Text("$distanceLabel = ${displayLength(plan.geometry.offsetMm)} ${sizes.mm} · X = ${displayLength(plan.geometry.advanceMm)} ${sizes.mm}",
+                        Text("$distanceLabel = ${displayLength(plan.geometry.offsetMm)} ${sizes.mm} · X = ${displayLength(plan.geometry.advanceMm)} ${sizes.mm}" +
+                            if (withCuts) " · L = ${displayLength(plan.geometry.travelMm)} ${sizes.mm}" else "",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -255,16 +266,16 @@ private fun OffsetAngles(angle: Double, onSelect: (Double) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         listOf(45.0, 90.0).forEach { candidate ->
-            FilterChip(angle == candidate, { onSelect(candidate) }, { Text("${isoWorkbenchNumber(candidate)}°") },
+            FilterChip(angle == candidate, { onSelect(candidate) }, { Text(measured("${isoWorkbenchNumber(candidate)}°")) },
                 Modifier.testTag("iso-offset-angle-${candidate.toInt()}"))
         }
         Box {
             val other = angle != 45.0 && angle != 90.0
-            FilterChip(other, { expanded = true }, { Text(if (other) "${isoWorkbenchNumber(angle)}°" else "…") },
+            FilterChip(other, { expanded = true }, { Text(if (other) measured("${isoWorkbenchNumber(angle)}°") else "…") },
                 Modifier.testTag("iso-offset-angles"))
             DropdownMenu(expanded, { expanded = false }) {
                 STANDARD_OFFSET_ANGLES.forEach { candidate ->
-                    DropdownMenuItem(text = { Text("${isoWorkbenchNumber(candidate)}°") },
+                    DropdownMenuItem(text = { Text(measured("${isoWorkbenchNumber(candidate)}°")) },
                         onClick = { onSelect(candidate); expanded = false })
                 }
             }
@@ -322,19 +333,19 @@ private class OffsetSheetText(private val language: AppLanguage) {
         AppLanguage.ITALIAN -> it
     }
 
-    val close get() = t("Закрыть", "Close", "Schließen", "Zamknij", "Fermer", "Chiudi")
+    val close get() = t("Закрыть", "Close", "Schliessen", "Zamknij", "Fermer", "Chiudi")
     val geometry get() = t("Геометрия", "Geometry", "Geometrie", "Geometria", "Géométrie", "Geometria")
     val side get() = t("Вбок", "Side", "Seitlich", "W bok", "Latéral", "Laterale")
     val cuts get() = t("Размеры реза", "Cut lengths", "Zuschnitte", "Cięcie", "Coupes", "Tagli")
     val details get() = t("Размеры", "Dimensions", "Masse", "Wymiary", "Cotes", "Quote")
     val centres get() = t("По осям L", "Centre to centre L", "Achsabstand L", "Rozstaw osi L", "Entraxe L", "Interasse L")
     val straights get() = t("Прямые", "Straight runs", "Geraden", "Proste", "Droites", "Tratti diritti")
-    val z get() = t("Размер Z", "Takeout Z", "Z-Maß", "Wymiar Z", "Cote Z", "Quota Z")
+    val z get() = t("Размер Z", "Takeout Z", "Z-Mass", "Wymiar Z", "Cote Z", "Quota Z")
     val r get() = t("Радиус R", "Radius R", "Radius R", "Promień R", "Rayon R", "Raggio R")
     val gap get() = t("Зазор, мм", "Gap, mm", "Spalt, mm", "Luz, mm", "Jeu, mm", "Gioco, mm")
     val zHint get() = t("Z — монтажный размер одного отвода выбранного угла. Зазор указан на одно соединение.",
         "Use the actual Z of one elbow at this angle. Gap applies to each joint.",
-        "Z-Maß eines Bogens für diesen Winkel eingeben. Spalt je Verbindung.",
+        "Z-Mass eines Bogens für diesen Winkel eingeben. Spalt je Verbindung.",
         "Podaj wymiar Z jednego kolana dla wybranego kąta. Luz na złącze.",
         "Saisissez la cote Z d’un coude à cet angle. Jeu par raccord.",
         "Inserisci la quota Z di una curva a questo angolo. Gioco per giunto.")
@@ -356,7 +367,7 @@ private class OffsetSheetText(private val language: AppLanguage) {
             OffsetIssue.RADIUS -> "R"
             OffsetIssue.TAKEOUT -> "Z"
             OffsetIssue.GAP -> gap
-            OffsetIssue.TOO_SHORT -> return text.offsetInvalid
+            OffsetIssue.TOO_SHORT, OffsetIssue.BELOW_MINIMUM -> return text.offsetInvalid
         }
         return when (issue) {
             OffsetIssue.RADIUS, OffsetIssue.TAKEOUT -> t("Для расчёта реза укажите $field отвода.",

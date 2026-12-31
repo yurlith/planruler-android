@@ -1,5 +1,6 @@
 package com.planruler.feature.pipecalculator
 
+import androidx.compose.ui.geometry.Offset
 import com.planruler.fabrication3d.ChainCommand3D
 import com.planruler.fabrication3d.ChainPath3D
 import com.planruler.fabrication3d.ChainPlan3D
@@ -12,6 +13,7 @@ import com.planruler.pipecalculator.calculateFlangedOffsetAssembly
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class DirectManipulation3DTest {
     private val engine = DefaultFabrication3DEngine()
@@ -104,6 +106,17 @@ class DirectManipulation3DTest {
             edit.command,
         )
         assertEquals(3, specs.size)
+    }
+
+    @Test
+    fun `the roll grip never covers the angle grip`() {
+        val angle = Offset(500f, 400f)
+        listOf(Offset(500f, 400f), Offset(530f, 350f), Offset(470f, 420f)).forEach { roll ->
+            val moved = clearOfHandle(angle, roll, 136f, 1_000f, 1_200f) - angle
+            assertEquals(136f, maxOf(abs(moved.x), abs(moved.y)), 0.01f)
+        }
+        assertEquals(Offset(500f, 200f), clearOfHandle(angle, Offset(500f, 200f), 136f, 1_000f, 1_200f))
+        assertEquals(Offset(500f, 186f), clearOfHandle(Offset(500f, 50f), Offset(500f, 20f), 136f, 1_000f, 1_200f))
     }
 
     private fun editor(plan: ChainPlan3D) = engine.chains.fromPlan(profile, plan).value()
