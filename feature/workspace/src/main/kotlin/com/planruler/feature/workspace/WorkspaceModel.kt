@@ -2,6 +2,7 @@ package com.planruler.feature.workspace
 
 import com.planruler.designsystem.component.IndicatorStatus
 import com.planruler.designsystem.localization.localizedUi
+import com.planruler.designsystem.localization.measured
 import com.planruler.document.api.DocumentError
 import com.planruler.document.api.CaptureReadiness
 import com.planruler.document.api.CaptureWarning
@@ -118,6 +119,7 @@ fun exportLabels(text: Wt) = ExportLabels(
     controlPoints = text.controlPoints,
     note = text.note,
     categories = TradeCategory.entries.associateWith { categoryLabel(it, text) },
+    measure = ::measured,
 )
 
 /** Typed so the view layer can localise; the view model never builds user facing text. */

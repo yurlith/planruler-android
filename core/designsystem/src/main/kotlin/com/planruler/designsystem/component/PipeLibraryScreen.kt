@@ -307,7 +307,7 @@ private class LibraryCopy(val language: AppLanguage) {
     val use get() = t("Использовать в трассе", "Use in drawing", "In Leitung verwenden", "Użyj na trasie", "Utiliser dans le tracé", "Usa nel percorso")
     val standardDimensions get() = t("Размеры стандартных деталей", "Standard fitting dimensions", "Masse der Normbauteile", "Wymiary kształtek normowych", "Cotes des pièces normalisées", "Quote dei pezzi standard")
     fun subtitle(f: PipeLibraryFamily): String = when (f.id) {
-        "steel" -> "EN 10220 · ŽP"
+        "steel" -> "EN 10220"
         "stainless" -> t("Нержавеющая сталь", "Stainless steel", "Edelstahl", "Stal nierdzewna", "Acier inoxydable", "Acciaio inox")
         "geberit-pe", "silent-db20" -> application(PipeApplication.DRAINAGE)
         "pe-sole" -> application(PipeApplication.BRINE) + " · GEROtherm"

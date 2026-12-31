@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.planruler.designsystem.localization.localizedUi
+import com.planruler.designsystem.localization.measured
 import com.planruler.fabrication3d.AssemblyMesh3D
 import com.planruler.fabrication3d.ChainCommand3D
 import com.planruler.fabrication3d.ChainEditorState3D
@@ -716,12 +717,12 @@ private fun DrawScope.drawSceneDimensions(
     val runSide = if (target.y < 0.0) margin else -margin
     // Most important first: the layout below writes the values in this order.
     val wanted = buildList {
-        add(Triple(Vec3(0.0, runSide, 0.0), Vec3(target.x, runSide, 0.0), "$overallLabel X ${sceneNumber(target.x)} mm"))
+        add(Triple(Vec3(0.0, runSide, 0.0), Vec3(target.x, runSide, 0.0), measured("$overallLabel X ${sceneNumber(target.x)} mm")))
         if (abs(target.y) > 1e-7) {
-            add(Triple(Vec3(-margin, 0.0, 0.0), Vec3(-margin, target.y, 0.0), "$heightLabel Y ${sceneNumber(abs(target.y))} mm"))
+            add(Triple(Vec3(-margin, 0.0, 0.0), Vec3(-margin, target.y, 0.0), measured("$heightLabel Y ${sceneNumber(abs(target.y))} mm")))
         }
         if (abs(target.z) > 1e-7) {
-            add(Triple(Vec3(target.x, target.y, 0.0), Vec3(target.x, target.y, target.z), "Z ${sceneNumber(target.z)} mm"))
+            add(Triple(Vec3(target.x, target.y, 0.0), Vec3(target.x, target.y, target.z), measured("Z ${sceneNumber(target.z)} mm")))
         }
     }
     val shown = wanted.mapNotNull { (start, end, label) ->
@@ -896,9 +897,9 @@ private fun Color.adjustBrightness(factor: Float): Color = Color(
 )
 
 private fun partDimensions(part: PartInstance3D): String = when (val geometry = part.definition.geometry) {
-    is StraightPipeGeometry3D -> "L ${sceneNumber(geometry.lengthMm)} mm"
-    is ElbowGeometry3D -> "${sceneNumber(abs(geometry.angleDeg))}° · R ${sceneNumber(geometry.centerlineRadiusMm)}"
-    is WeldNeckFlangeGeometry3D -> "D ${sceneNumber(geometry.outsideDiameterMm)} · h ${sceneNumber(geometry.faceToWeldMm)}"
+    is StraightPipeGeometry3D -> measured("L ${sceneNumber(geometry.lengthMm)} mm")
+    is ElbowGeometry3D -> measured("${sceneNumber(abs(geometry.angleDeg))}° · R ${sceneNumber(geometry.centerlineRadiusMm)}")
+    is WeldNeckFlangeGeometry3D -> measured("D ${sceneNumber(geometry.outsideDiameterMm)} · h ${sceneNumber(geometry.faceToWeldMm)}")
     else -> "DN ${part.definition.ports.first().nominalDiameter}"
 }
 

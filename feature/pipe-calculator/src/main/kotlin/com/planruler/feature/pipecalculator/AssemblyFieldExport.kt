@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import com.planruler.designsystem.localization.localizedMeasure
 import com.planruler.fabrication3d.FabricationPartKind
 import com.planruler.fabrication3d.ParametricAssembly3D
 import com.planruler.fabrication3d.StraightPipeGeometry3D
@@ -177,8 +178,8 @@ internal object AssemblyFieldCsvWriter {
                 part.definition.kind.fieldKindName(language).uppercase(),
                 part.drawingDescription(language),
                 1,
-                (part.definition.geometry as? StraightPipeGeometry3D)?.lengthMm?.let(::fieldNumber).orEmpty(),
-                (part.definition.geometry as? WeldNeckFlangeGeometry3D)?.faceToWeldMm?.let(::fieldNumber).orEmpty(),
+                (part.definition.geometry as? StraightPipeGeometry3D)?.lengthMm?.let { localizedMeasure(language, fieldNumber(it)) }.orEmpty(),
+                (part.definition.geometry as? WeldNeckFlangeGeometry3D)?.faceToWeldMm?.let { localizedMeasure(language, fieldNumber(it)) }.orEmpty(),
             )
         }
         row()
@@ -188,7 +189,7 @@ internal object AssemblyFieldCsvWriter {
             val parts = assembly.parts.filter { it.definition.kind == kind }
             if (parts.isNotEmpty()) {
                 val pipeLength = parts.sumOf { (it.definition.geometry as? StraightPipeGeometry3D)?.lengthMm ?: 0.0 }
-                row(kind.fieldKindName(language).uppercase(), parts.size, pipeLength.takeIf { it > 0.0 }?.let(::fieldNumber).orEmpty())
+                row(kind.fieldKindName(language).uppercase(), parts.size, pipeLength.takeIf { it > 0.0 }?.let { localizedMeasure(language, fieldNumber(it)) }.orEmpty())
             }
         }
     }

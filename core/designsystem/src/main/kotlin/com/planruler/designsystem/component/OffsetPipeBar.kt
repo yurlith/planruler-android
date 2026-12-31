@@ -170,6 +170,7 @@ class PipeSizeCopy(private val language: AppLanguage) {
         else -> SwissPipeLibrary.family(id)?.name.orEmpty()
     }
     fun variant(raw: String): String = when (raw) {
+        "EN 10220 · ŽP" -> "EN 10220"
         "Edelstahl 1.4401" -> family("stainless") + " 1.4401"
         "C-Stahl aussen verzinkt" -> t("Сталь с наружной оцинковкой", raw, "Stal ocynkowana zewnętrznie", "Externally galvanised steel", "Acier zingué extérieur", "Acciaio zincato esterno")
         "PE-Xc flexibel" -> "PE-Xc"

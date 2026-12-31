@@ -2,6 +2,7 @@ package com.planruler.feature.workspace
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.planruler.designsystem.localization.localizedMeasure
 import com.planruler.document.api.*
 import com.planruler.engine.api.*
 import com.planruler.export.api.*
@@ -749,7 +750,7 @@ class WorkspaceViewModel(
         (rawValue(measurement) as? MeasureValue.Length)
             ?.segmentsMeters
             ?.takeIf { it.size > 1 }
-            ?.map { engine.format(MeasureValue.Length(it), measurement.displayUnit) }
+            ?.map { localizedMeasure(settings.language, engine.format(MeasureValue.Length(it), measurement.displayUnit)) }
             .orEmpty()
     fun add(point: DocPoint) { report(engine.addPoint(point)) }
     fun updateLast(point: DocPoint) { report(engine.updateLastPoint(point)) }
@@ -929,7 +930,7 @@ class WorkspaceViewModel(
     fun setUnit(unit: LengthUnit) { engine.setDisplayUnit(unit); persistCriticalChange() }
     fun value(measurement: Measurement): String =
         (engine.evaluate(measurement) as? EngineResult.Ok)
-            ?.let { engine.format(it.value, measurement.displayUnit) }
+            ?.let { localizedMeasure(settings.language, engine.format(it.value, measurement.displayUnit)) }
             .orEmpty()
     fun rawValue(measurement: Measurement): MeasureValue? =
         (engine.evaluate(measurement) as? EngineResult.Ok)?.value

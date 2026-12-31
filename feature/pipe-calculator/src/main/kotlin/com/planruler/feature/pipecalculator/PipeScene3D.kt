@@ -101,10 +101,13 @@ internal fun ParametricAssembly3DCard(
     showAdvancedControls: Boolean = true,
     onInstallerAngle: ((Double) -> Unit)? = null,
 ) {
-    fun t(en: String, pl: String, de: String) = when (language) {
-        AppLanguage.POLISH -> pl
+    fun t(ru: String, en: String, de: String, pl: String, fr: String, it: String) = when (language) {
+        AppLanguage.RUSSIAN -> ru
+        AppLanguage.ENGLISH -> en
         AppLanguage.GERMAN -> de
-        else -> en
+        AppLanguage.POLISH -> pl
+        AppLanguage.FRENCH -> fr
+        AppLanguage.ITALIAN -> it
     }
     var recipe by rememberSaveable(jobKey, installerRequest?.taskType?.name) { mutableStateOf(initialChainRecipe) }
     val scene = remember(recipe) { decodePipeScene(recipe) }
@@ -121,12 +124,12 @@ internal fun ParametricAssembly3DCard(
                     FilterChip(selected = current.active == index,
                         onClick = { save(current.copy(active = index).encode()) },
                         modifier = Modifier.testTag("pipe-scene-run-$index"),
-                        label = { Text(t("Pipeline", "Rurociąg", "Rohrleitung") + " ${index + 1}") })
+                        label = { Text(t("Трубопровод", "Pipeline", "Rohrleitung", "Rurociąg", "Conduite", "Tubazione") + " ${index + 1}") })
                 }
             }
             if (scene == null) item {
                 OutlinedButton(onClick = { save(editableScene().encode()) }, modifier = Modifier.testTag("pipe-scene-edit")) {
-                    Text(t("Edit with fingers", "Edytuj palcami", "Mit Fingern bearbeiten"))
+                    Text(t("Править пальцами", "Edit with fingers", "Mit den Fingern bearbeiten", "Edytuj palcami", "Modifier avec les doigts", "Modifica con le dita"))
                 }
             }
             item {
@@ -137,17 +140,24 @@ internal fun ParametricAssembly3DCard(
                         terminal = ChainTerminal3D.OPEN_END), steps = listOf(ChainStep3D.Pipe(1000.0)))
                     save(PipeSceneRecipe(current.recipes.size, current.recipes + encodeChainPlan(plan)).encode())
                 }, modifier = Modifier.testTag("pipe-scene-add")) {
-                    Text(t("+ Pipeline", "+ Rurociąg", "+ Rohrleitung"))
+                    Text(t("+ Трубопровод", "+ Pipeline", "+ Rohrleitung", "+ Rurociąg", "+ Conduite", "+ Tubazione"))
                 }
             }
         }
         if (scene != null) Text(t(
+            "Выберите трубу и потяните за маркер длины. X / Y / Z двигают весь трубопровод. Кнопки видов показывают все трубопроводы.",
             "Select a pipe, then drag its length handle. X / Y / Z move the whole pipeline. View buttons fit all pipelines.",
+            "Rohr auswählen und Längengriff ziehen. X / Y / Z verschieben die ganze Rohrleitung. Ansichtstasten zeigen alle Leitungen.",
             "Wybierz rurę i przeciągnij uchwyt długości. X / Y / Z przesuwają cały rurociąg. Przyciski widoku pokazują całość.",
-            "Rohr auswählen und Längengriff ziehen. X / Y / Z verschieben die Rohrleitung. Ansichtstasten zeigen alle Leitungen.",
+            "Sélectionnez un tube, puis tirez sa poignée de longueur. X / Y / Z déplacent toute la conduite. Les boutons de vue montrent toutes les conduites.",
+            "Seleziona un tubo e trascina la maniglia della lunghezza. X / Y / Z spostano l’intera tubazione. I pulsanti di vista mostrano tutte le tubazioni.",
         ))
-        if (layerResult.loading) Text(t("Loading pipelines…", "Wczytywanie rurociągów…", "Rohrleitungen werden geladen…"))
-        else if (layers == null) Text(t("A pipeline could not be rendered.", "Nie można wyświetlić rurociągu.", "Eine Rohrleitung konnte nicht dargestellt werden."))
+        if (layerResult.loading) Text(t("Загрузка трубопроводов…", "Loading pipelines…", "Rohrleitungen werden geladen…", "Wczytywanie rurociągów…", "Chargement des conduites…", "Caricamento delle tubazioni…"))
+        else if (layers == null) Text(t(
+            "Не удалось показать трубопровод.", "A pipeline could not be rendered.",
+            "Eine Rohrleitung konnte nicht dargestellt werden.", "Nie można wyświetlić rurociągu.",
+            "Impossible d’afficher une conduite.", "Impossibile visualizzare una tubazione.",
+        ))
         key(scene?.active ?: -1) {
             SingleAssembly3DCard(
                 result, language, engine,

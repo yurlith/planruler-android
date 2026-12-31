@@ -1,5 +1,6 @@
 package com.planruler.feature.pipecalculator
 
+import com.planruler.designsystem.localization.localizedMeasure
 import com.planruler.fabrication3d.CapGeometry3D
 import com.planruler.fabrication3d.ElbowGeometry3D
 import com.planruler.fabrication3d.EqualTeeGeometry3D
@@ -12,7 +13,7 @@ import java.util.Locale
 import kotlin.math.abs
 
 /** Short words printed next to dimensions on the drawing, in the PDF, the image and the cut list. */
-internal class DrawingTerms(private val language: AppLanguage) {
+internal class DrawingTerms(val language: AppLanguage) {
     val cut get() = t("РЕЗ", "CUT", "ZUSCHNITT", "CIĘCIE", "COUPE", "TAGLIO")
     val radius get() = t("R", "CLR", "R", "R", "R", "R")
     val run get() = t("ПРОХОД", "RUN", "DURCHGANG", "PRZELOT", "PASSAGE", "PASSAGGIO")
@@ -37,7 +38,7 @@ internal class DrawingTerms(private val language: AppLanguage) {
 internal fun PartInstance3D.drawingDescription(language: AppLanguage): String {
     val terms = DrawingTerms(language)
     val name = definition.kind.fieldKindName(language).uppercase()
-    return when (val geometry = definition.geometry) {
+    val description = when (val geometry = definition.geometry) {
         is StraightPipeGeometry3D ->
             "$name · ${terms.cut} ${mm(geometry.lengthMm)} · Ø${mm(geometry.outsideDiameterMm)}×${mm(geometry.wallThicknessMm)}"
         is ElbowGeometry3D ->
@@ -53,6 +54,7 @@ internal fun PartInstance3D.drawingDescription(language: AppLanguage): String {
                 if (geometry.eccentric) " · ${terms.eccentric}" else ""
         is CapGeometry3D -> "$name · H ${mm(geometry.heightMm)} · Ø${mm(geometry.outsideDiameterMm)}"
     }
+    return localizedMeasure(language, description)
 }
 
 private fun mm(value: Double): String = if (abs(value - value.toLong()) < 1e-6) {

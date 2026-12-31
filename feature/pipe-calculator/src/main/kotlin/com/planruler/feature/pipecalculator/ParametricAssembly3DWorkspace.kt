@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.planruler.designsystem.localization.localizedUi
+import com.planruler.designsystem.localization.measured
 import com.planruler.fabrication3d.AssemblyIssue3D
 import com.planruler.fabrication3d.AssemblyProfile3D
 import com.planruler.fabrication3d.AssemblyProfileOverrides3D
@@ -382,7 +383,7 @@ private fun InstallerAutomaticSummary(
                 Text(
                     t("Маршрут готов", "Route ready") +
                         " · ${t("отводов", "elbows")}: ${solution.elbowCount}" +
-                        (solution.elbowAnglesDeg.firstOrNull()?.let { " · ${workspaceNumber(abs(it))}°" } ?: ""),
+                        (solution.elbowAnglesDeg.firstOrNull()?.let { measured(" · ${workspaceNumber(abs(it))}°") } ?: ""),
                     fontWeight = FontWeight.Black,
                 )
                 // What to cut, named by its place in the run: the list a fitter takes to the saw.
@@ -401,7 +402,7 @@ private fun InstallerAutomaticSummary(
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                                 Text(
-                                    "${workspaceNumber(cut.lengthMm)} mm",
+                                    measured("${workspaceNumber(cut.lengthMm)} mm"),
                                     fontFamily = FontFamily.Monospace,
                                     fontWeight = FontWeight.Black,
                                 )
@@ -411,7 +412,7 @@ private fun InstallerAutomaticSummary(
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(t("Всего трубы", "Pipe in total"), style = MaterialTheme.typography.bodySmall)
                                 Text(
-                                    "${workspaceNumber(solution.pipeCuts.sumOf { it.lengthMm })} mm",
+                                    measured("${workspaceNumber(solution.pipeCuts.sumOf { it.lengthMm })} mm"),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = FontFamily.Monospace,
                                 )
@@ -430,13 +431,13 @@ private fun InstallerAutomaticSummary(
                         t(
                             "Конец без фланца приваривается на месте: длины уже за вычетом зазора %s мм на стык.",
                             "An end without a flange is welded on site: lengths already allow a %s mm gap per joint.",
-                        ).format(workspaceNumber(request.siteWeldGapMm)),
+                        ).format(measured(workspaceNumber(request.siteWeldGapMm))),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 Text(
-                    t("Ошибка замыкания", "Closure error") + ": ${workspacePrecise(solution.targetErrorMm)} mm",
+                    t("Ошибка замыкания", "Closure error") + measured(": ${workspacePrecise(solution.targetErrorMm)} mm"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -459,7 +460,7 @@ private fun InstallerAutomaticSummary(
         if (abs(request.referenceCorrectionMm) > 1e-6) {
             Text(
                 t("Учтена поправка точек замера", "Measurement-point correction applied") +
-                    ": ${workspaceNumber(request.referenceCorrectionMm)} mm",
+                    measured(": ${workspaceNumber(request.referenceCorrectionMm)} mm"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -523,7 +524,7 @@ private fun OffsetAdvice(
                 t(
                     "При %1\$s нужно не меньше %2\$s мм вдоль трассы, сейчас %3\$s мм.",
                     "At %1\$s the run needs at least %2\$s mm, now %3\$s mm.",
-                ).format(angleText, ceil(setOut.minimumAlongMm).toInt(), workspaceNumber(setOut.alongMm)),
+                ).format(angleText, ceil(setOut.minimumAlongMm).toInt(), measured(workspaceNumber(setOut.alongMm))),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -532,7 +533,7 @@ private fun OffsetAdvice(
                 t(
                     "При %1\$s смещение должно быть не меньше %2\$s мм, сейчас %3\$s мм.",
                     "At %1\$s the offset must be at least %2\$s mm, now %3\$s mm.",
-                ).format(angleText, ceil(setOut.minimumOffsetMm).toInt(), workspaceNumber(setOut.offsetMm)),
+                ).format(angleText, ceil(setOut.minimumOffsetMm).toInt(), measured(workspaceNumber(setOut.offsetMm))),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -656,11 +657,11 @@ private fun VerifiedAssemblySummary(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SummaryFact("DN", "${result.input.dn}", Modifier.weight(1f))
             SummaryFact("PN", "${result.input.pn}", Modifier.weight(1f))
-            SummaryFact("∠", "${workspaceNumber(result.input.angleDeg)}°", Modifier.weight(1f))
+            SummaryFact("∠", measured("${workspaceNumber(result.input.angleDeg)}°"), Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SummaryFact("X", "${workspaceNumber(result.input.overallFaceToFaceMm)} mm", Modifier.weight(1f))
-            SummaryFact("Y", "${workspaceNumber(result.input.targetOffsetMm)} mm", Modifier.weight(1f))
+            SummaryFact("X", measured("${workspaceNumber(result.input.overallFaceToFaceMm)} mm"), Modifier.weight(1f))
+            SummaryFact("Y", measured("${workspaceNumber(result.input.targetOffsetMm)} mm"), Modifier.weight(1f))
         }
         Text(
             text.verifiedIsTemplate,
@@ -717,7 +718,7 @@ private fun AssemblyStatsSummary(assembly: ParametricAssembly3D, text: Workspace
         modifier = Modifier.fillMaxWidth().testTag(PipeCalculatorTags.Assembly3DMassSummary),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SummaryFact(text.straightPipeMass, "${workspaceNumber(straightPipeMassKg)} kg")
+            SummaryFact(text.straightPipeMass, measured("${workspaceNumber(straightPipeMassKg)} kg"))
             Text(
                 text.straightPipeMassHint,
                 style = MaterialTheme.typography.bodySmall,
@@ -825,7 +826,7 @@ private fun ChainControls(
                 value = pipeLength,
                 onValue = { pipeLength = it },
                 label = text.pipeLength,
-                suffix = "mm",
+                suffix = measured("mm"),
                 modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DPipeLength),
             )
             NumberField(roll, { roll = it }, text.roll, "°", Modifier.weight(1f))
@@ -842,7 +843,7 @@ private fun ChainControls(
                 FilterChip(
                     selected = abs((angle.toDoubleOrNull() ?: -1.0) - value) < 1e-9,
                     onClick = { angle = workspaceNumber(value) },
-                    label = { Text("${workspaceNumber(value)}°") },
+                    label = { Text(measured("${workspaceNumber(value)}°")) },
                 )
             }
             item {
@@ -971,17 +972,17 @@ private fun ChainControls(
                         suffix = "",
                         modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DReducerSmallDn),
                     )
-                    NumberField(reducerSmallOd, { reducerSmallOd = it }, text.reducerSmallOd, "mm", Modifier.weight(1f))
+                    NumberField(reducerSmallOd, { reducerSmallOd = it }, text.reducerSmallOd, measured("mm"), Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberField(
                         reducerSmallWall,
                         { reducerSmallWall = it },
                         text.reducerSmallWall,
-                        "mm",
+                        measured("mm"),
                         Modifier.weight(1f),
                     )
-                    NumberField(reducerLength, { reducerLength = it }, text.reducerLength, "mm", Modifier.weight(1f))
+                    NumberField(reducerLength, { reducerLength = it }, text.reducerLength, measured("mm"), Modifier.weight(1f))
                 }
             }
         }
@@ -996,9 +997,9 @@ private fun ChainControls(
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text.startFrame, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    NumberField(startX, { startX = it }, "X", "mm", Modifier.weight(1f))
-                    NumberField(startY, { startY = it }, "Y", "mm", Modifier.weight(1f))
-                    NumberField(startZ, { startZ = it }, "Z", "mm", Modifier.weight(1f))
+                    NumberField(startX, { startX = it }, "X", measured("mm"), Modifier.weight(1f))
+                    NumberField(startY, { startY = it }, "Y", measured("mm"), Modifier.weight(1f))
+                    NumberField(startZ, { startZ = it }, "Z", measured("mm"), Modifier.weight(1f))
                 }
                 OutlinedButton(
                     onClick = {
@@ -1089,7 +1090,7 @@ private fun StepInspector(
                         is ChainStep3D.Reducer -> text.reducerLength
                         else -> text.roll
                     },
-                    suffix = if (step is ChainStep3D.Pipe || step is ChainStep3D.Reducer) "mm" else "°",
+                    suffix = if (step is ChainStep3D.Pipe || step is ChainStep3D.Reducer) measured("mm") else "°",
                     modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DInspectorValue),
                 )
                 if (step is ChainStep3D.Elbow || step is ChainStep3D.Reducer) {
@@ -1149,21 +1150,21 @@ private fun SolverControls(
                 targetX,
                 { targetX = it },
                 "X",
-                "mm",
+                measured("mm"),
                 Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DTargetX),
             )
             NumberField(
                 targetY,
                 { targetY = it },
                 "Y",
-                "mm",
+                measured("mm"),
                 Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DTargetY),
             )
             NumberField(
                 targetZ,
                 { targetZ = it },
                 "Z",
-                "mm",
+                measured("mm"),
                 Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DTargetZ),
             )
         }
@@ -1200,7 +1201,7 @@ private fun SolverControls(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(minimumStraight, { minimumStraight = it }, text.minimumStraight, "mm", Modifier.weight(1f))
+            NumberField(minimumStraight, { minimumStraight = it }, text.minimumStraight, measured("mm"), Modifier.weight(1f))
             NumberField(preferredAngle, { preferredAngle = it }, text.autoAngle, "°", Modifier.weight(1f))
         }
         Button(
@@ -1241,7 +1242,7 @@ private fun SolutionSummary(
             Text(
                 "${text.topology}: ${text.topologyName(solution.topology)} · " +
                     "${text.elbows}: ${solution.elbowCount} · " +
-                    "${text.error}: ${workspacePrecise(solution.targetErrorMm)} mm",
+                    measured("${text.error}: ${workspacePrecise(solution.targetErrorMm)} mm"),
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
             )
@@ -1249,7 +1250,7 @@ private fun SolutionSummary(
                 items(solution.pipeCuts) { cut ->
                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surface) {
                         Text(
-                            "${cut.code} ${workspaceNumber(cut.lengthMm)} mm",
+                            measured("${cut.code} ${workspaceNumber(cut.lengthMm)} mm"),
                             Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
@@ -1314,23 +1315,23 @@ private fun EngineParameterControls(
             }
         }
         Text(
-            "${text.effectiveRadius}: ${workspaceNumber(profile?.elbow?.centerlineRadiusMm ?: 0.0)} mm",
+            measured("${text.effectiveRadius}: ${workspaceNumber(profile?.elbow?.centerlineRadiusMm ?: 0.0)} mm"),
             fontFamily = FontFamily.Monospace,
             modifier = Modifier.testTag(PipeCalculatorTags.Assembly3DEffectiveRadius),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(customRadius, onCustomRadius, text.customRadius, "mm", Modifier.weight(1f))
-            NumberField(wallOverride, onWallOverride, text.wallThickness, "mm", Modifier.weight(1f))
+            NumberField(customRadius, onCustomRadius, text.customRadius, measured("mm"), Modifier.weight(1f))
+            NumberField(wallOverride, onWallOverride, text.wallThickness, measured("mm"), Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumberField(
                 value = weldGapOverride,
                 onValue = onWeldGapOverride,
                 label = text.weldGap,
-                suffix = "mm",
+                suffix = measured("mm"),
                 modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DWeldGap),
             )
-            NumberField(minCutOverride, onMinCutOverride, text.minimumCut, "mm", Modifier.weight(1f))
+            NumberField(minCutOverride, onMinCutOverride, text.minimumCut, measured("mm"), Modifier.weight(1f))
         }
         Text("${text.elbowLimit}: ${if (elbowLimit > 0) elbowLimit else profile?.rules?.maxElbows ?: 0}")
         LazyRow(
@@ -1378,10 +1379,10 @@ private fun EngineParameterControls(
             CatalogPositionLine(text.tees, position.summary)
         }
         Text(
-            "${text.catalogValue}: Ø ${workspaceNumber(profile?.flange?.outsideDiameterMm ?: 0.0)} · " +
-                "h ${workspaceNumber(profile?.flange?.faceToWeldMm ?: 0.0)} · " +
+            measured("${text.catalogValue}: Ø ${workspaceNumber(profile?.flange?.outsideDiameterMm ?: 0.0)} · ") +
+                measured("h ${workspaceNumber(profile?.flange?.faceToWeldMm ?: 0.0)} · ") +
                 "${profile?.flange?.boltHoleCount ?: 0} × " +
-                "Ø ${workspaceNumber(profile?.flange?.boltHoleDiameterMm ?: 0.0)} mm",
+                measured("Ø ${workspaceNumber(profile?.flange?.boltHoleDiameterMm ?: 0.0)} mm"),
             style = MaterialTheme.typography.bodySmall,
             fontFamily = FontFamily.Monospace,
             modifier = Modifier.testTag(PipeCalculatorTags.Assembly3DFlangeSummary),
@@ -1391,13 +1392,13 @@ private fun EngineParameterControls(
                 value = flangeOutside,
                 onValue = onFlangeOutside,
                 label = text.flangeOutside,
-                suffix = "mm",
+                suffix = measured("mm"),
                 modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.Assembly3DFlangeOutside),
             )
-            NumberField(flangeFaceToWeld, onFlangeFaceToWeld, text.flangeFaceToWeld, "mm", Modifier.weight(1f))
+            NumberField(flangeFaceToWeld, onFlangeFaceToWeld, text.flangeFaceToWeld, measured("mm"), Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(flangeBoltCircle, onFlangeBoltCircle, text.flangeBoltCircle, "mm", Modifier.weight(1f))
+            NumberField(flangeBoltCircle, onFlangeBoltCircle, text.flangeBoltCircle, measured("mm"), Modifier.weight(1f))
             NumberField(
                 value = flangeBoltCount,
                 onValue = onFlangeBoltCount,

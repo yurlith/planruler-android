@@ -76,6 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.planruler.designsystem.localization.localizedUi
 import com.planruler.designsystem.localization.UiTextKey
+import com.planruler.designsystem.localization.measured
 import com.planruler.designsystem.localization.uiText
 import com.planruler.designsystem.theme.LocalScenePalette
 import com.planruler.designsystem.theme.PlanRulerScenePalette
@@ -295,7 +296,7 @@ private fun FabricationWorkshopEditor(
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ showManager = !showManager }, Modifier.weight(1f).testTag("workshop-project-toggle"), shape = MaterialTheme.shapes.medium) {
-                    Text(job.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(job.name, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
                 if (!isPipeScene) OutlinedButton({ showInputPanel = !showInputPanel }, Modifier.weight(1f).testTag("workshop-input-toggle"), shape = MaterialTheme.shapes.medium) {
                     Text(uiText(language, UiTextKey.WORKSHOP_PARAMETERS))
@@ -711,7 +712,7 @@ private fun WorkshopControls(
                     FilterChip(
                         selected = stockLength == value,
                         onClick = { onStockLength(value) },
-                        label = { Text("${value / 1_000} m") },
+                        label = { Text(measured("${value / 1_000} m")) },
                     )
                 }
             }
@@ -766,14 +767,14 @@ private fun AssemblyBlueprint(result: FlangedOffsetAssemblyResult, text: Worksho
                 Column {
                     Text(text.assemblyDrawing, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
-                        "DN ${result.pipe.dn} · PN ${result.flange.pn} · Ø ${technical(result.pipe.outsideDiameterMm)} × ${technical(result.pipe.wallThicknessMm)} mm",
+                        measured("DN ${result.pipe.dn} · PN ${result.flange.pn} · Ø ${technical(result.pipe.outsideDiameterMm)} × ${technical(result.pipe.wallThicknessMm)} mm"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Surface(shape = RoundedCornerShape(12.dp), color = palette.blueprintCut.copy(alpha = 0.13f)) {
                     Text(
-                        "P2 · ${technical(result.diagonalPipeCutMm)} mm",
+                        measured("P2 · ${technical(result.diagonalPipeCutMm)} mm"),
                         Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                         color = palette.blueprintCut,
                         fontWeight = FontWeight.Black,
@@ -781,7 +782,7 @@ private fun AssemblyBlueprint(result: FlangedOffsetAssemblyResult, text: Worksho
                 }
             }
             Text(
-                "${text.cutPipe}: C = ${technical(result.diagonalPipeCutMm)} mm",
+                measured("${text.cutPipe}: C = ${technical(result.diagonalPipeCutMm)} mm"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
                 color = palette.blueprintCut,
@@ -964,7 +965,7 @@ private fun DrawScope.drawBlueprint(
     val dimensionPaint = blueprintPaint(palette.blueprintDimension, 10.sp.toPx(), Paint.Align.CENTER, bold = true)
     drawIntoCanvas { canvas ->
         canvas.nativeCanvas.drawText(
-            "X = ${technical(result.input.overallFaceToFaceMm)} mm",
+            measured("X = ${technical(result.input.overallFaceToFaceMm)} mm"),
             (start.x + end.x) / 2f,
             bottomDimensionY - 8f,
             dimensionPaint,
@@ -972,7 +973,7 @@ private fun DrawScope.drawBlueprint(
         canvas.nativeCanvas.save()
         canvas.nativeCanvas.rotate(-90f, heightDimensionX - 7f, (start.y + end.y) / 2f)
         canvas.nativeCanvas.drawText(
-            "H = ${technical(result.input.targetOffsetMm)} mm",
+            measured("H = ${technical(result.input.targetOffsetMm)} mm"),
             heightDimensionX - 7f,
             (start.y + end.y) / 2f - 7f,
             dimensionPaint,
@@ -981,15 +982,15 @@ private fun DrawScope.drawBlueprint(
         canvas.nativeCanvas.save()
         canvas.nativeCanvas.rotate(angleOnCanvas, p2Mid.x, p2Mid.y)
         canvas.nativeCanvas.drawText(
-            "P2 · C ${technical(result.diagonalPipeCutMm)}",
+            measured("P2 · C ${technical(result.diagonalPipeCutMm)}"),
             p2Mid.x,
             p2Mid.y - pipeWidth,
             highlightPaint,
         )
         canvas.nativeCanvas.restore()
         canvas.nativeCanvas.drawText(
-            "α ${technical(result.input.angleDeg)}° · A ${technical(result.elbowTakeoutMm)} · " +
-                "R ${technical(result.elbow.centerlineRadiusMm)}",
+            measured("α ${technical(result.input.angleDeg)}° · A ${technical(result.elbowTakeoutMm)} · ") +
+                measured("R ${technical(result.elbow.centerlineRadiusMm)}"),
             center.x + 64f,
             center.y + 39f,
             paint,
@@ -1006,7 +1007,7 @@ private fun DrawScope.drawBlueprint(
         result.elements.filter { it.kind == FabricationElementKind.PIPE && it.code != "P2" }.forEach { element ->
             val mid = (map(element.start) + map(element.end)) * 0.5f
             canvas.nativeCanvas.drawText(
-                "${element.code} · ${technical(requireNotNull(element.cutLengthMm))}",
+                measured("${element.code} · ${technical(requireNotNull(element.cutLengthMm))}"),
                 mid.x,
                 mid.y - pipeWidth,
                 paint,
@@ -1083,10 +1084,10 @@ private fun CutListPanel(result: FlangedOffsetAssemblyResult, text: WorkshopText
                     ) {
                         Column {
                             Text(cut.code, fontWeight = FontWeight.Black, fontFamily = FontFamily.Monospace)
-                            Text("${cut.quantity} × · ${technical(cut.startCutDeg)}° / ${technical(cut.endCutDeg)}°", style = MaterialTheme.typography.labelMedium)
+                            Text(measured("${cut.quantity} × · ${technical(cut.startCutDeg)}° / ${technical(cut.endCutDeg)}°"), style = MaterialTheme.typography.labelMedium)
                         }
                         Text(
-                            "${technical(cut.lengthMm)} mm",
+                            measured("${technical(cut.lengthMm)} mm"),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Black,
                             color = if (index == 1) palette.blueprintCut else MaterialTheme.colorScheme.primary,
@@ -1094,8 +1095,8 @@ private fun CutListPanel(result: FlangedOffsetAssemblyResult, text: WorkshopText
                     }
                 }
             }
-            WorkshopMetric(text.betweenWeldFaces, "F = ${technical(result.diagonalFaceToFaceMm)} mm")
-            WorkshopMetric(text.insertCutLength, "C = ${technical(result.diagonalPipeCutMm)} mm")
+            WorkshopMetric(text.betweenWeldFaces, measured("F = ${technical(result.diagonalFaceToFaceMm)} mm"))
+            WorkshopMetric(text.insertCutLength, measured("C = ${technical(result.diagonalPipeCutMm)} mm"))
         }
     }
 }
@@ -1139,10 +1140,10 @@ private fun FlangeFrontView(
                     drawCircle(palette.blueprintFlange, holeRadius.coerceAtLeast(3.5f), hole, style = Stroke(1.8f))
                 }
             }
-            WorkshopMetric("D / k", "${technical(result.flange.outsideDiameterMm)} / ${technical(result.flange.boltCircleDiameterMm)} mm")
-            WorkshopMetric(text.boltHoles, "${result.flange.boltHoleCount} × Ø ${technical(result.flange.boltHoleDiameterMm)} mm")
-            WorkshopMetric(text.flangeHeight, "h = ${technical(result.flange.faceToWeldMm)} mm")
-            WorkshopMetric(text.flangeThickness, "b = ${technical(result.flange.thicknessMm)} mm")
+            WorkshopMetric("D / k", measured("${technical(result.flange.outsideDiameterMm)} / ${technical(result.flange.boltCircleDiameterMm)} mm"))
+            WorkshopMetric(text.boltHoles, measured("${result.flange.boltHoleCount} × Ø ${technical(result.flange.boltHoleDiameterMm)} mm"))
+            WorkshopMetric(text.flangeHeight, measured("h = ${technical(result.flange.faceToWeldMm)} mm"))
+            WorkshopMetric(text.flangeThickness, measured("b = ${technical(result.flange.thicknessMm)} mm"))
         }
     }
 }
@@ -1160,7 +1161,7 @@ private fun StockPlanGraph(
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text.stockPlan, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                "${result.stockBarsRequired} × ${technical(result.input.stockLengthMm / 1_000.0)} m · ${text.firstFitPlan}",
+                measured("${result.stockBarsRequired} × ${technical(result.input.stockLengthMm / 1_000.0)} m · ${text.firstFitPlan}"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1193,9 +1194,9 @@ private fun StockPlanGraph(
             if (result.stockBars.size > shownBars.size) {
                 Text("+${result.stockBars.size - shownBars.size} ${text.moreBars}", style = MaterialTheme.typography.labelMedium)
             }
-            WorkshopMetric(text.netPipe, "${technical(result.totalNetPipeLengthMm / 1_000.0)} m")
-            WorkshopMetric(text.kerfLoss, "${technical(result.totalKerfLossMm)} mm")
-            WorkshopMetric(text.offcut, "${technical(result.totalOffcutMm)} mm")
+            WorkshopMetric(text.netPipe, measured("${technical(result.totalNetPipeLengthMm / 1_000.0)} m"))
+            WorkshopMetric(text.kerfLoss, measured("${technical(result.totalKerfLossMm)} mm"))
+            WorkshopMetric(text.offcut, measured("${technical(result.totalOffcutMm)} mm"))
         }
     }
 }
@@ -1205,16 +1206,16 @@ private fun AssemblyMetrics(result: FlangedOffsetAssemblyResult, text: WorkshopT
     OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text.assemblyPassport, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            WorkshopMetric(text.centerTravel, "L = ${technical(result.diagonalCenterTravelMm)} mm")
-            WorkshopMetric(text.centerAdvance, "Xa = ${technical(result.horizontalCenterAdvanceMm)} mm")
-            WorkshopMetric(text.elbowTakeout, "A = ${technical(result.elbowTakeoutMm)} mm")
-            WorkshopMetric(text.betweenWeldFaces, "F = ${technical(result.diagonalFaceToFaceMm)} mm")
-            WorkshopMetric(text.pipeSpecification, "DN ${result.pipe.dn} · Ø ${technical(result.pipe.outsideDiameterMm)} × ${technical(result.pipe.wallThicknessMm)} mm")
-            WorkshopMetric(text.fittings, "2 × ${technical(result.input.angleDeg)}° · R ${technical(result.elbow.centerlineRadiusMm)} mm")
+            WorkshopMetric(text.centerTravel, measured("L = ${technical(result.diagonalCenterTravelMm)} mm"))
+            WorkshopMetric(text.centerAdvance, measured("Xa = ${technical(result.horizontalCenterAdvanceMm)} mm"))
+            WorkshopMetric(text.elbowTakeout, measured("A = ${technical(result.elbowTakeoutMm)} mm"))
+            WorkshopMetric(text.betweenWeldFaces, measured("F = ${technical(result.diagonalFaceToFaceMm)} mm"))
+            WorkshopMetric(text.pipeSpecification, measured("DN ${result.pipe.dn} · Ø ${technical(result.pipe.outsideDiameterMm)} × ${technical(result.pipe.wallThicknessMm)} mm"))
+            WorkshopMetric(text.fittings, measured("2 × ${technical(result.input.angleDeg)}° · R ${technical(result.elbow.centerlineRadiusMm)} mm"))
             WorkshopMetric(text.flanges, "2 × DN ${result.flange.dn} PN ${result.flange.pn} · ${text.sizes.type11}")
             WorkshopMetric(text.welds, result.weldCount.toString())
             WorkshopMetric(text.bolts, result.flangeBoltCount.toString())
-            WorkshopMetric(text.pipeMass, "${technical(result.totalPipeMassKg, 3)} kg")
+            WorkshopMetric(text.pipeMass, measured("${technical(result.totalPipeMassKg, 3)} kg"))
         }
     }
 }

@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.planruler.designsystem.component.CoachTip
 import com.planruler.designsystem.component.IndicatorStatus
 import com.planruler.designsystem.PlanRulerTestTags
+import com.planruler.designsystem.localization.measured
 import com.planruler.designsystem.theme.LocalPlanRulerDimens
 import com.planruler.designsystem.theme.Space
 import com.planruler.engine.api.SnapResult
@@ -475,7 +476,7 @@ fun WorkspaceScreen(
                             ScaleConfidence.MISSING -> text.notCalibrated
                         },
                         scaleStatus = confidence.status,
-                        unitLabel = engine.displayUnit.symbol,
+                        unitLabel = measured(engine.displayUnit.symbol),
                         snapMode = settings.snapMode,
                         text = text,
                         onPages = {

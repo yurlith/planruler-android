@@ -1,5 +1,6 @@
 package com.planruler.feature.pipecalculator
 
+import com.planruler.designsystem.localization.localizedMeasure
 import com.planruler.fabrication3d.CapGeometry3D
 import com.planruler.fabrication3d.ElbowGeometry3D
 import com.planruler.fabrication3d.EqualTeeGeometry3D
@@ -155,7 +156,7 @@ internal object AssemblyDrawingGenerator {
         val bounds = DrawingBounds2D.from(projectedPoints).expanded(maxRadius + 20.0)
         val dimensions = buildList {
             if (layer == AssemblyDrawingLayer.INSTALLATION || layer == AssemblyDrawingLayer.ALL) {
-                addAll(overallDimensions(assembly, basis))
+                addAll(overallDimensions(assembly, basis, language))
             }
             if (layer != AssemblyDrawingLayer.INSTALLATION) {
                 included.forEachIndexed { index, part ->
@@ -167,7 +168,7 @@ internal object AssemblyDrawingGenerator {
             val points = centerlines(part).flatten()
             if (points.isEmpty()) null else DrawingLabel2D(
                 partId = part.id,
-                text = if (layer == AssemblyDrawingLayer.INSTALLATION) part.code else partLabel(part, terms),
+                text = if (layer == AssemblyDrawingLayer.INSTALLATION) part.code else localizedMeasure(language, partLabel(part, terms)),
                 position = basis.project(points.reduce(Vec3::plus) / points.size.toDouble()),
             )
         }
@@ -240,7 +241,11 @@ internal object AssemblyDrawingGenerator {
         } else portCircles
     }
 
-    private fun overallDimensions(assembly: ParametricAssembly3D, basis: ProjectionBasis): List<DrawingDimension2D> {
+    private fun overallDimensions(
+        assembly: ParametricAssembly3D,
+        basis: ProjectionBasis,
+        language: AppLanguage,
+    ): List<DrawingDimension2D> {
         val points = assembly.parts.flatMap(::centerlines).flatten()
         if (points.isEmpty()) return emptyList()
         val minX = points.minOf { it.x }
@@ -257,7 +262,7 @@ internal object AssemblyDrawingGenerator {
         ).mapIndexedNotNull { index, (start, end, label) ->
             val a = basis.project(start)
             val b = basis.project(end)
-            if ((b - a).length < 1e-5) null else DrawingDimension2D(null, a, b, label, index + 1)
+            if ((b - a).length < 1e-5) null else DrawingDimension2D(null, a, b, localizedMeasure(language, label), index + 1)
         }
     }
 
@@ -282,7 +287,7 @@ internal object AssemblyDrawingGenerator {
             is ReducerGeometry3D -> "${part.code} L ${drawingNumber(geometry.lengthMm)} Ø${drawingNumber(geometry.largeOutsideDiameterMm)}/${drawingNumber(geometry.smallOutsideDiameterMm)}"
             is CapGeometry3D -> "${part.code} H ${drawingNumber(geometry.heightMm)}"
         }
-        return DrawingDimension2D(part.id, start, end, label, lane)
+        return DrawingDimension2D(part.id, start, end, localizedMeasure(terms.language, label), lane)
     }
 
     private fun partLabel(part: PartInstance3D, terms: DrawingTerms): String = when (val geometry = part.definition.geometry) {

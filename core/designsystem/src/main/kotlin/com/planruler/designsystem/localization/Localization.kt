@@ -12,7 +12,7 @@ fun localizedUi(language: AppLanguage, russian: String, english: String): String
     AppLanguage.GERMAN -> swissGerman(germanUi[english] ?: addedGermanUi[english] ?: dynamicGerman(english) ?: english)
     AppLanguage.FRENCH -> frenchUi[english] ?: addedFrenchUi[english] ?: dynamicFrench(english) ?: english
     AppLanguage.ITALIAN -> italianUi[english] ?: addedItalianUi[english] ?: dynamicItalian(english) ?: english
-    AppLanguage.RUSSIAN -> russian
+    AppLanguage.RUSSIAN -> russianMeasureUnits(russian)
 }
 
 /** The app formats German as de-CH, where ß is always written ss. */

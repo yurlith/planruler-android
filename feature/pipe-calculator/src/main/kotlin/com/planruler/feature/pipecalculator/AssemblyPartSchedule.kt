@@ -1,5 +1,6 @@
 package com.planruler.feature.pipecalculator
 
+import com.planruler.designsystem.localization.localizedMeasure
 import com.planruler.fabrication3d.CapGeometry3D
 import com.planruler.fabrication3d.ElbowGeometry3D
 import com.planruler.fabrication3d.EqualTeeGeometry3D
@@ -31,7 +32,7 @@ internal data class AssemblyMaterialFieldSummary(
 ) {
     fun label(language: AppLanguage): String = buildList {
         if (pipeCount > 0) {
-            add("${scheduleText(language, "Труба", "Pipe")}: $pipeCount × · ${scheduleNumber(totalPipeLengthMm)} mm")
+            add("${scheduleText(language, "Труба", "Pipe")}: $pipeCount × · ${localizedMeasure(language, scheduleNumber(totalPipeLengthMm) + " mm")}")
         }
         fittingCounts.forEach { (kind, count) ->
             add("${kind.fieldKindName(language)}: $count")
@@ -82,8 +83,8 @@ internal fun buildAssemblyPartFieldRows(
         code = part.code,
         kind = part.definition.kind,
         title = "${part.code} · ${part.definition.kind.fieldKindName(language)}",
-        primaryValue = primary,
-        specification = specification,
+        primaryValue = localizedMeasure(language, primary),
+        specification = localizedMeasure(language, specification),
         connectedCodes = connected,
     )
 }

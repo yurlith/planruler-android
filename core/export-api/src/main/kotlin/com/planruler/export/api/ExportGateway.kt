@@ -42,6 +42,8 @@ data class ExportLabels(
     val controlPoints: String = "Control points",
     val note: String = "Note",
     val categories: Map<TradeCategory, String> = TradeCategory.entries.associateWith { it.name },
+    /** Writes a printed value such as "4.20 m" the way the user's language does; CSV stays neutral. */
+    val measure: (String) -> String = { it },
 ) {
     fun category(category: TradeCategory) = categories[category] ?: category.name
 }

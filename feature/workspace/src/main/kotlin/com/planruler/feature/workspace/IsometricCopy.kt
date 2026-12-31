@@ -1,5 +1,6 @@
 package com.planruler.feature.workspace
 
+import com.planruler.designsystem.localization.localizedMeasure
 import com.planruler.isometric.IsoAxis
 import com.planruler.isometric.IsoBillOfMaterials
 import com.planruler.isometric.IsoCutIssue
@@ -149,12 +150,13 @@ fun isoBomLines(bom: IsoBillOfMaterials, text: Wt, language: AppLanguage): List<
     fun size(nominal: Int?, branch: Int? = null) =
         listOfNotNull(nominal, branch).joinToString("×") { "DN$it" }.ifEmpty { "—" }
     val pieces = text.pieces
+    val metre = localizedMeasure(language, "m")
     val lines = mutableListOf<IsoBomLine>()
     val wording = IsoCutText(language)
     val sizes = wording.size
     val labeler = IsometricLabeler(language)
     bom.pipes.forEach { pipe ->
-        val vertical = if (pipe.verticalMm > 0.5) " (${text.isoVertical} ${number(pipe.verticalMm / 1_000.0, 2)} m)" else ""
+        val vertical = if (pipe.verticalMm > 0.5) " (${text.isoVertical} ${number(pipe.verticalMm / 1_000.0, 2)} $metre)" else ""
         lines += IsoBomLine(
             text.isoPipes,
             text.isoPipe + vertical,
@@ -162,7 +164,7 @@ fun isoBomLines(bom: IsoBillOfMaterials, text: Wt, language: AppLanguage): List<
             size(pipe.nominalDiameter),
             pipe.material.orEmpty(),
             number(pipe.lengthMm / 1_000.0, 2),
-            "m",
+            metre,
         )
     }
     bom.cuts.forEachIndexed { index, cut ->
