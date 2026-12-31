@@ -151,6 +151,21 @@ internal fun directHandleSpecs(
     }
 }
 
+/**
+ * Where the roll grip is drawn. In a long scene a small elbow projects both grips onto the same
+ * spot and the upper one would take every touch, so it moves away until the square touch
+ * targets no longer overlap, to the other side when the viewport edge is in the way.
+ */
+internal fun clearOfHandle(fixed: Offset, moving: Offset, targetSize: Float, width: Float, height: Float): Offset {
+    val apart = moving - fixed
+    val distance = maxOf(abs(apart.x), abs(apart.y))
+    if (distance >= targetSize) return moving
+    val direction = if (distance < 1f) Offset(0f, -1f) else apart / distance
+    val away = fixed + direction * targetSize
+    val inside = away.x in 0f..width && away.y in 0f..height
+    return if (inside) away else fixed - direction * targetSize
+}
+
 /** Converts the complete screen drag from its immutable gesture baseline into one preview. */
 internal fun directEditForDrag(
     spec: DirectHandleSpec3D,

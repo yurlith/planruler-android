@@ -307,7 +307,10 @@ internal fun Assembly3DViewerCard(
                     }
                 }
 
+                val handleSizePx = with(LocalDensity.current) { DIRECT_HANDLE_SIZE.toPx() }
                 projector?.let { sceneProjector ->
+                    val angleGrip = directHandles.firstOrNull { it.kind == DirectHandleKind3D.ANGLE }
+                        ?.let { sceneProjector.project(it.anchorWorld) }?.takeIf { it.visible }?.screen
                     directHandles.forEach { spec ->
                         val projected = sceneProjector.project(spec.anchorWorld)
                         if (projected.visible) {
@@ -319,6 +322,15 @@ internal fun Assembly3DViewerCard(
                                     DirectHandleKind3D.START_X -> Offset(axisTraySpacing * 0.75f, viewportSize.height - axisTrayBottom)
                                     DirectHandleKind3D.START_Y -> Offset(axisTraySpacing * 1.75f, viewportSize.height - axisTrayBottom)
                                     DirectHandleKind3D.START_Z -> Offset(axisTraySpacing * 2.75f, viewportSize.height - axisTrayBottom)
+                                    DirectHandleKind3D.ROLL -> angleGrip?.let {
+                                        clearOfHandle(
+                                            fixed = it,
+                                            moving = projected.screen,
+                                            targetSize = handleSizePx,
+                                            width = viewportSize.width.toFloat(),
+                                            height = viewportSize.height.toFloat(),
+                                        )
+                                    } ?: projected.screen
                                     else -> projected.screen
                                 },
                                 projector = sceneProjector,

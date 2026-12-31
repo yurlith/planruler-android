@@ -20,7 +20,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -187,7 +186,11 @@ fun WorkspaceScreen(
             warning = null
         }
     }
-    LaunchedEffect(engine.calibration) { scaleWarned = false }
+    LaunchedEffect(engine.calibration) {
+        scaleWarned = false
+        // The scale is known now, so its advice only covers the plan.
+        if (engine.calibration != null && coach == COACH_CALIBRATION) coach = null
+    }
     LaunchedEffect(viewport, canvasSize, ui.renderedPage) {
         // Until the page is drawn the viewport is a placeholder; saving it would replace the
         // zoom and position the project was left with.
@@ -245,7 +248,7 @@ fun WorkspaceScreen(
         fieldSummary(engine.measurements, pageIndex, engine.calibration, selected)
     }
 
-    /** The bars that follow the first point lift an older message onto the plan, where it swallows the next tap. */
+    /** An older message would hide the part of the plan being measured. */
     fun dismissMessage() {
         snackbar.currentSnackbarData?.dismiss()
     }
@@ -858,7 +861,7 @@ fun WorkspaceScreen(
             BarsUnderMessages(
                 Modifier.align(Alignment.BottomCenter),
                 messages = {
-                    SnackbarHost(snackbar)
+                    PassThroughMessages(snackbar)
                     coach?.let { key ->
                         CoachTip(
                             text = if (key == COACH_ZOOM) text.coachZoom else text.coachCalibration,
