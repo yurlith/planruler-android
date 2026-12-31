@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.planruler.designsystem.localization.localizedUi
 import com.planruler.designsystem.localization.UiTextKey
+import com.planruler.designsystem.localization.technicalMessage
 import com.planruler.designsystem.localization.uiText
 import com.planruler.designsystem.component.PlanRulerIconButton
 import com.planruler.designsystem.icon.PlanRulerIcons
@@ -263,7 +264,7 @@ fun PipeCalculatorScreen(
                     }
                 }
             }
-            tab(CalculatorTool.OFFSET, localizedUi(language, "Этаж", "Offset"), PipeCalculatorTags.OffsetTab)
+            tab(CalculatorTool.OFFSET, localizedUi(language, "Отступ", "Offset"), PipeCalculatorTags.OffsetTab)
             tab(CalculatorTool.INSTALLATION, "3D", PipeCalculatorTags.WorkshopTab)
             tab(CalculatorTool.CATALOG, text.catalogShort, PipeCalculatorTags.CatalogTab)
         }
@@ -1024,7 +1025,7 @@ private class CalculatorText(private val language: AppLanguage) {
         CalculatorTool.GAS_CH -> t("Газ CH", "Gas CH")
     }
     val hydraulicsTitle get() = t("Расчёт контура", "Circuit calculation")
-    val hydraulicsBody get() = t("Расход, скорость, Reynolds, потери и объём трубы.", "Flow, velocity, Reynolds number, pressure loss and pipe volume.")
+    val hydraulicsBody get() = t("Расход, скорость, число Рейнольдса, потери и объём трубы.", "Flow, velocity, Reynolds number, pressure loss and pipe volume.")
     val water get() = t("Вода", "Water")
     val glycolManual get() = t("Гликоль вручную", "Manual glycol")
     val manual get() = t("Вручную", "Manual")
@@ -1073,7 +1074,7 @@ private class CalculatorText(private val language: AppLanguage) {
     val weldGapEach get() = t("Сварочный зазор каждый, mm", "Weld gap each, mm")
     val calculate get() = t("Рассчитать", "Calculate")
     val cutLength get() = t("Отрезная длина", "Cut length")
-    val twoElbowOffset get() = t("Смещение двумя отводами", "Two-elbow offset")
+    val twoElbowOffset get() = t("Отступ из двух отводов", "Offset with two elbows")
     val offset get() = t("Смещение, mm", "Offset, mm")
     val targetHeight get() = t("Требуемая высота H, mm", "Required height H, mm")
     val angle get() = t("Угол, градусы", "Angle, degrees")
@@ -1158,7 +1159,7 @@ private class CalculatorText(private val language: AppLanguage) {
     val gasBody get() = t("Модуль не выдаёт расчёты до лицензирования и экспертной приёмки.", "The module does not produce results until licensing and expert acceptance are complete.")
     val locked get() = t("Расчёт заблокирован", "Calculation locked")
     val gasLicense get() = t("Таблицы и алгоритмы SVGW нельзя переносить в сторонний IT-инструмент без отдельного разрешения.", "SVGW tables and algorithms require separate permission before implementation in a third-party IT tool.")
-    fun invalidInput(message: String?) = t("Проверьте введённые данные", "Check the entered values") + message?.let { ": $it" }.orEmpty()
+    fun invalidInput(message: String?) = t("Проверьте введённые данные", "Check the entered values") + technicalMessage(language, message)?.let { ": $it" }.orEmpty()
     fun warning(english: String) = when (english) {
         "Transition flow regime: friction has increased uncertainty." -> t("Переходный режим: коэффициент трения имеет повышенную неопределённость.", english)
         "Velocity exceeds 2 m/s; verify noise, erosion and project limits." -> t("Скорость выше 2 m/s: проверьте шум, эрозию и проектные ограничения.", english)

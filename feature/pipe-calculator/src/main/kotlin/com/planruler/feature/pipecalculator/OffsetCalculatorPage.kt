@@ -690,7 +690,7 @@ private class OffsetText(private val language: AppLanguage) {
     val geometryOnly get() = when (language) {
         AppLanguage.RUSSIAN -> "Только по осям"
         AppLanguage.ENGLISH -> "Centreline only"
-        AppLanguage.GERMAN -> "Nur Achsmaße"
+        AppLanguage.GERMAN -> "Nur Achsmasse"
         AppLanguage.POLISH -> "Tylko wymiary w osi"
         AppLanguage.FRENCH -> "Cotes d’axe uniquement"
         AppLanguage.ITALIAN -> "Solo quote in asse"
@@ -721,9 +721,9 @@ private class OffsetText(private val language: AppLanguage) {
     val faceToFace get() = t("Между торцами отводов F", "Between elbow ends F")
     val takeoutEach get() = t("Размер одного отвода A", "Take-out of one elbow A")
     val gapEach get() = t("Зазор на стык g", "Gap per joint g")
-    val minimum get() = t("Минимальный этаж с этими отводами", "Smallest offset with these elbows")
+    val minimum get() = t("Минимальный отступ с этими отводами", "Smallest offset with these elbows")
     val sketchDescription get() = t(
-        "Схема этажа в масштабе: вставка C, смещение H, между центрами L и сдвиг X.",
+        "Схема отступа в масштабе: вставка C, смещение H, между центрами L и сдвиг X.",
         "Offset sketch to scale: piece C, offset H, centre to centre L and advance X.",
     )
     val formula get() = t(
@@ -732,7 +732,7 @@ private class OffsetText(private val language: AppLanguage) {
     )
 
     fun tooSmall(minimum: String) = t(
-        "Этаж слишком мал для этих отводов — минимум %s мм. Возьмите угол поменьше или отводы меньшего размера.",
+        "Отступ слишком мал для этих отводов — минимум %s мм. Возьмите угол поменьше или отводы меньшего размера.",
         "The offset is too small for these elbows — at least %s mm. Use a smaller angle or smaller elbows.",
     ).format(minimum)
 

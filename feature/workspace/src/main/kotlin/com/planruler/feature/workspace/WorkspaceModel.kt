@@ -812,7 +812,7 @@ class Wt(private val language: AppLanguage) {
         )
         DocumentError.CorruptDocument -> t("Документ повреждён и не читается.", "The document is damaged or unreadable.")
         DocumentError.OutOfMemory -> t(
-            "Страница слишком большая для безопасного рендеринга.",
+            "Страница слишком большая для безопасного показа.",
             "The page is too large to render safely.",
         )
         is DocumentError.PageUnavailable -> t(

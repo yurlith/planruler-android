@@ -39,8 +39,8 @@ val verifyTranslationCoverage = tasks.register("verifyTranslationCoverage") {
             .replace("\\n", "\n")
             .replace("\\t", "\t")
             .replace("\\\\", "\\")
-        val pair = Regex("""(?s)\bt\(\s*"((?:\\.|[^"\\])*)"\s*,\s*"((?:\\.|[^"\\])*)"\s*\)""")
-        val direct = Regex("""(?s)localizedUi\(\s*[^,]+,\s*"((?:\\.|[^"\\])*)"\s*,\s*"((?:\\.|[^"\\])*)"\s*\)""")
+        val pair = Regex("""(?s)\bt\(\s*"((?:\\.|[^"\\])*)"\s*,\s*"((?:\\.|[^"\\])*)"\s*,?\s*\)""")
+        val direct = Regex("""(?s)\b(?:localizedUi|fieldText|scheduleText|drawingText)\(\s*[^,]+,\s*"((?:\\.|[^"\\])*)"\s*,\s*"((?:\\.|[^"\\])*)"\s*,?\s*\)""")
         val required = linkedSetOf<String>()
         kotlinSources.files.forEach { source ->
             val text = source.readText(Charsets.UTF_8)
@@ -56,7 +56,7 @@ val verifyTranslationCoverage = tasks.register("verifyTranslationCoverage") {
         listOf("German", "Polish", "French", "Italian").forEach { language ->
             // Runtime combines the generated, base and feature dictionaries. Check the same sources.
             val blocks = Regex(
-                """(?s)internal val (?:generated|base|isometric|offset|workshop)${language}Ui[^=\n]*=\s*mapOf\((.*?)\n\)""",
+                """(?s)internal val \w+${language}Ui[^=\n]*=\s*mapOf\((.*?)\n\)""",
             ).findAll(generated).map { it.groupValues[1] }.toList()
             check(blocks.isNotEmpty()) { "$language catalogue is missing" }
             val available = Regex("""(?m)^\s*"((?:\\.|[^"\\])*)"\s+to\s+"((?:\\.|[^"\\])*)"""")

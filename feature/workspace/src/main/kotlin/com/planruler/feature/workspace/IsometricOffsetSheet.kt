@@ -322,19 +322,19 @@ private class OffsetSheetText(private val language: AppLanguage) {
         AppLanguage.ITALIAN -> it
     }
 
-    val close get() = t("Закрыть", "Close", "Schließen", "Zamknij", "Fermer", "Chiudi")
+    val close get() = t("Закрыть", "Close", "Schliessen", "Zamknij", "Fermer", "Chiudi")
     val geometry get() = t("Геометрия", "Geometry", "Geometrie", "Geometria", "Géométrie", "Geometria")
     val side get() = t("Вбок", "Side", "Seitlich", "W bok", "Latéral", "Laterale")
     val cuts get() = t("Размеры реза", "Cut lengths", "Zuschnitte", "Cięcie", "Coupes", "Tagli")
     val details get() = t("Размеры", "Dimensions", "Masse", "Wymiary", "Cotes", "Quote")
     val centres get() = t("По осям L", "Centre to centre L", "Achsabstand L", "Rozstaw osi L", "Entraxe L", "Interasse L")
     val straights get() = t("Прямые", "Straight runs", "Geraden", "Proste", "Droites", "Tratti diritti")
-    val z get() = t("Размер Z", "Takeout Z", "Z-Maß", "Wymiar Z", "Cote Z", "Quota Z")
+    val z get() = t("Размер Z", "Takeout Z", "Z-Mass", "Wymiar Z", "Cote Z", "Quota Z")
     val r get() = t("Радиус R", "Radius R", "Radius R", "Promień R", "Rayon R", "Raggio R")
     val gap get() = t("Зазор, мм", "Gap, mm", "Spalt, mm", "Luz, mm", "Jeu, mm", "Gioco, mm")
     val zHint get() = t("Z — монтажный размер одного отвода выбранного угла. Зазор указан на одно соединение.",
         "Use the actual Z of one elbow at this angle. Gap applies to each joint.",
-        "Z-Maß eines Bogens für diesen Winkel eingeben. Spalt je Verbindung.",
+        "Z-Mass eines Bogens für diesen Winkel eingeben. Spalt je Verbindung.",
         "Podaj wymiar Z jednego kolana dla wybranego kąta. Luz na złącze.",
         "Saisissez la cote Z d’un coude à cet angle. Jeu par raccord.",
         "Inserisci la quota Z di una curva a questo angolo. Gioco per giunto.")

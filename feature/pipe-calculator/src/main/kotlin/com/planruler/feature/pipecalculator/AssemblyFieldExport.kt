@@ -6,12 +6,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
-import com.planruler.fabrication3d.CapGeometry3D
-import com.planruler.fabrication3d.ElbowGeometry3D
-import com.planruler.fabrication3d.EqualTeeGeometry3D
 import com.planruler.fabrication3d.FabricationPartKind
 import com.planruler.fabrication3d.ParametricAssembly3D
-import com.planruler.fabrication3d.ReducerGeometry3D
 import com.planruler.fabrication3d.StraightPipeGeometry3D
 import com.planruler.fabrication3d.WeldNeckFlangeGeometry3D
 import com.planruler.designsystem.localization.localizedUi
@@ -96,7 +92,7 @@ internal object AssemblyFieldImageWriter {
         canvas.drawText(view.fieldLabel(language), area.left + 12f, area.top + 31f, heading)
         AssemblyDrawingRenderer.draw(
             canvas,
-            AssemblyDrawingGenerator.generate(assembly, view, AssemblyDrawingLayer.INSTALLATION),
+            AssemblyDrawingGenerator.generate(assembly, view, AssemblyDrawingLayer.INSTALLATION, language),
             RectF(area.left + 4f, area.top + 42f, area.right - 4f, area.bottom - 4f),
             defaultPrintDrawingColors(),
             showLabels = view == AssemblyDrawingView.ISOMETRIC,
@@ -128,7 +124,10 @@ internal object AssemblyFieldImageWriter {
         canvas.drawText(fieldText(language, "РЕЗЫ И ДЕТАЛИ", "CUTS AND PARTS"), area.left + 12f, area.top + 31f, heading)
         assembly.parts.take(20).forEachIndexed { index, part ->
             val y = area.top + 68f + index * 27f
-            canvas.drawText("${part.code}  ${part.fieldDescription().take(38)}", area.left + 12f, y, body)
+            val line = "${part.code}  ${part.drawingDescription(language)}"
+            // Long trade words shrink the line instead of cutting off its last dimension.
+            val fit = ((area.width() - 24f) / body.measureText(line)).coerceIn(0.6f, 1f)
+            canvas.drawText(line, area.left + 12f, y, Paint(body).apply { textSize = body.textSize * fit })
         }
         if (assembly.parts.size > 20) {
             canvas.drawText("20 / ${assembly.parts.size} · CSV / PDF: ${assembly.parts.size}",
@@ -175,8 +174,8 @@ internal object AssemblyFieldCsvWriter {
         assembly.parts.forEach { part ->
             row(
                 part.code,
-                part.definition.kind.name,
-                part.fieldDescription(),
+                part.definition.kind.fieldKindName(language).uppercase(),
+                part.drawingDescription(language),
                 1,
                 (part.definition.geometry as? StraightPipeGeometry3D)?.lengthMm?.let(::fieldNumber).orEmpty(),
                 (part.definition.geometry as? WeldNeckFlangeGeometry3D)?.faceToWeldMm?.let(::fieldNumber).orEmpty(),
@@ -189,7 +188,7 @@ internal object AssemblyFieldCsvWriter {
             val parts = assembly.parts.filter { it.definition.kind == kind }
             if (parts.isNotEmpty()) {
                 val pipeLength = parts.sumOf { (it.definition.geometry as? StraightPipeGeometry3D)?.lengthMm ?: 0.0 }
-                row(kind.name, parts.size, pipeLength.takeIf { it > 0.0 }?.let(::fieldNumber).orEmpty())
+                row(kind.fieldKindName(language).uppercase(), parts.size, pipeLength.takeIf { it > 0.0 }?.let(::fieldNumber).orEmpty())
             }
         }
     }
@@ -271,16 +270,7 @@ internal fun verificationLabel(language: AppLanguage, checkedBy: String?, checke
         "${fieldText(language, "ПРОВЕРЕНО", "CHECKED")}: ${checkedBy.trim()} · ${fieldDate(checkedAtEpochMs)}"
     }
 
-private fun com.planruler.fabrication3d.PartInstance3D.fieldDescription(): String = when (val geometry = definition.geometry) {
-    is StraightPipeGeometry3D -> "PIPE · CUT ${fieldNumber(geometry.lengthMm)} · Ø${fieldNumber(geometry.outsideDiameterMm)}×${fieldNumber(geometry.wallThicknessMm)}"
-    is ElbowGeometry3D -> "ELBOW ${fieldNumber(abs(geometry.angleDeg))}° · CLR ${fieldNumber(geometry.centerlineRadiusMm)}"
-    is WeldNeckFlangeGeometry3D -> "FLANGE · L ${fieldNumber(geometry.faceToWeldMm)} mm · Ø${fieldNumber(geometry.outsideDiameterMm)} · PCD ${fieldNumber(geometry.boltCircleDiameterMm)} · ${geometry.boltHoleCount}×Ø${fieldNumber(geometry.boltHoleDiameterMm)}"
-    is EqualTeeGeometry3D -> "TEE · RUN ${fieldNumber(geometry.overallRunMm)} · BR ${fieldNumber(geometry.branchCenterToEndMm)}"
-    is ReducerGeometry3D -> "REDUCER · Ø${fieldNumber(geometry.largeOutsideDiameterMm)}/${fieldNumber(geometry.smallOutsideDiameterMm)} · L ${fieldNumber(geometry.lengthMm)}${if (geometry.eccentric) " · ECC" else ""}"
-    is CapGeometry3D -> "CAP · H ${fieldNumber(geometry.heightMm)} · Ø${fieldNumber(geometry.outsideDiameterMm)}"
-}
-
-private fun AssemblyDrawingView.fieldLabel(language: AppLanguage): String = when (this) {
+internal fun AssemblyDrawingView.fieldLabel(language: AppLanguage): String = when (this) {
     AssemblyDrawingView.ISOMETRIC -> fieldText(language, "ИЗОМЕТРИЯ", "ISOMETRIC")
     AssemblyDrawingView.TOP -> fieldText(language, "СВЕРХУ", "TOP")
     AssemblyDrawingView.SIDE -> fieldText(language, "СБОКУ", "SIDE")

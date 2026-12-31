@@ -6,17 +6,10 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
-import com.planruler.fabrication3d.CapGeometry3D
-import com.planruler.fabrication3d.ElbowGeometry3D
-import com.planruler.fabrication3d.EqualTeeGeometry3D
+import com.planruler.designsystem.localization.localizedUi
 import com.planruler.fabrication3d.ParametricAssembly3D
-import com.planruler.fabrication3d.ReducerGeometry3D
-import com.planruler.fabrication3d.StraightPipeGeometry3D
-import com.planruler.fabrication3d.WeldNeckFlangeGeometry3D
 import com.planruler.model.AppLanguage
 import java.io.OutputStream
-import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.floor
 
 internal enum class AssemblyDrawingPaper(val widthPoints: Int, val heightPoints: Int) {
@@ -122,7 +115,7 @@ internal object AssemblyDrawingPdfWriter {
         drawPageFrame(canvas, paper, margin)
         drawHeader(
             canvas,
-            if (language == AppLanguage.RUSSIAN) "$jobName · Резка и детали" else "$jobName · Cutting and details",
+            "$jobName · " + localizedUi(language, "Резка и детали", "Cutting and details"),
             language,
             margin,
             paper.widthPoints - margin,
@@ -187,11 +180,11 @@ internal object AssemblyDrawingPdfWriter {
             textSize = (area.height() / 19f).coerceIn(8f, 15f)
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText(view.pdfLabel(language), area.left + 6f, area.top + headingPaint.textSize + 3f, headingPaint)
+        canvas.drawText(view.fieldLabel(language), area.left + 6f, area.top + headingPaint.textSize + 3f, headingPaint)
         val drawingArea = RectF(area.left + 2f, area.top + headingPaint.textSize + 7f, area.right - 2f, area.bottom - 2f)
         AssemblyDrawingRenderer.draw(
             canvas,
-            AssemblyDrawingGenerator.generate(assembly, view, layer),
+            AssemblyDrawingGenerator.generate(assembly, view, layer, language),
             drawingArea,
             defaultPrintDrawingColors(),
             showLabels = showLabels,
@@ -218,7 +211,7 @@ internal object AssemblyDrawingPdfWriter {
         }
         canvas.drawText(jobName, left + 6f, top + height * 0.42f, title)
         canvas.drawText(
-            if (language == AppLanguage.RUSSIAN) "Монтажный чертёж · размеры в миллиметрах" else "Installation drawing · dimensions in millimetres",
+            localizedUi(language, "Монтажный чертёж · размеры в миллиметрах", "Installation drawing · dimensions in millimetres"),
             left + 6f,
             top + height * 0.76f,
             subtitle,
@@ -235,24 +228,15 @@ internal object AssemblyDrawingPdfWriter {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY; textSize = 8.5f }
-        canvas.drawText(if (language == AppLanguage.RUSSIAN) "МОНТАЖ" else "INSTALLATION", area.left + 7f, area.top + 16f, title)
-        val lines = if (language == AppLanguage.RUSSIAN) {
-            listOf(
-                "1. Проверить точки замера до резки.",
-                "2. Размеры имеют приоритет над масштабом.",
-                "3. Крестом отмечены сварные стыки.",
-                "4. Выдержать направление конечного торца.",
-                "5. DN ${assembly.metadata.nominalDiameter}; деталей ${assembly.parts.size}.",
-            )
-        } else {
-            listOf(
-                "1. Verify measurement points before cutting.",
-                "2. Written dimensions override drawing scale.",
-                "3. Cross marks identify welded joints.",
-                "4. Keep the shown terminal direction.",
-                "5. DN ${assembly.metadata.nominalDiameter}; ${assembly.parts.size} parts.",
-            )
-        }
+        canvas.drawText(localizedUi(language, "МОНТАЖ", "INSTALLATION"), area.left + 7f, area.top + 16f, title)
+        val lines = listOf(
+            localizedUi(language, "1. Проверить точки замера до резки.", "1. Verify measurement points before cutting."),
+            localizedUi(language, "2. Размеры имеют приоритет над масштабом.", "2. Written dimensions override drawing scale."),
+            localizedUi(language, "3. Крестом отмечены сварные стыки.", "3. Cross marks identify welded joints."),
+            localizedUi(language, "4. Выдержать направление конечного торца.", "4. Keep the shown terminal direction."),
+            localizedUi(language, "5. DN %1\$s; деталей %2\$s.", "5. DN %1\$s; %2\$s parts.")
+                .format(assembly.metadata.nominalDiameter, assembly.parts.size),
+        )
         lines.forEachIndexed { index, line -> canvas.drawText(line, area.left + 7f, area.top + 32f + index * 13f, body) }
     }
 
@@ -268,7 +252,7 @@ internal object AssemblyDrawingPdfWriter {
             textSize = (area.width() / 48f).coerceIn(7f, 10f)
         }
         canvas.drawRect(area, border)
-        canvas.drawText(if (language == AppLanguage.RUSSIAN) "ВЕДОМОСТЬ ДЕТАЛЕЙ" else "PART SCHEDULE", area.left + 7f, area.top + 17f, header)
+        canvas.drawText(localizedUi(language, "ВЕДОМОСТЬ ДЕТАЛЕЙ", "PART SCHEDULE"), area.left + 7f, area.top + 17f, header)
         val maxRows = floor((area.height() - 28f) / 14f).toInt().coerceAtLeast(1)
         val shownParts = assembly.parts.take(maxRows)
         val rowHeight = ((area.height() - 28f) / (shownParts.size + 1).coerceAtLeast(2)).coerceIn(14f, 25f)
@@ -276,7 +260,7 @@ internal object AssemblyDrawingPdfWriter {
         shownParts.forEach { part ->
             canvas.drawLine(area.left, y, area.right, y, border)
             canvas.drawText(part.code, area.left + 6f, y + rowHeight * 0.67f, body)
-            canvas.drawText(part.pdfDescription().take(72), area.left + area.width() * 0.18f, y + rowHeight * 0.67f, body)
+            canvas.drawText(part.drawingDescription(language).take(72), area.left + area.width() * 0.18f, y + rowHeight * 0.67f, body)
             y += rowHeight
         }
     }
@@ -302,7 +286,7 @@ internal object AssemblyDrawingPdfWriter {
         canvas.drawLine(area.left + area.width() * 0.58f, area.top, area.left + area.width() * 0.58f, area.bottom, border)
         canvas.drawText(jobName, area.left + 7f, area.top + height * 0.38f, strong)
         canvas.drawText(
-            "DN ${assembly.metadata.nominalDiameter} · ${if (language == AppLanguage.RUSSIAN) "деталей" else "parts"} ${assembly.parts.size}",
+            "DN ${assembly.metadata.nominalDiameter} · ${localizedUi(language, "деталей", "parts")}: ${assembly.parts.size}",
             area.left + 7f,
             area.top + height * 0.72f,
             text,
@@ -315,8 +299,8 @@ internal object AssemblyDrawingPdfWriter {
         }
         canvas.drawText(verification.take(74), area.left + area.width() * 0.30f, area.top + height * 0.72f, verificationPaint)
         val right = area.left + area.width() * 0.60f
-        canvas.drawText("${paper.name} · ${if (language == AppLanguage.RUSSIAN) "Лист" else "Sheet"} $pageNumber/2", right, area.top + height * 0.42f, strong)
-        canvas.drawText(if (language == AppLanguage.RUSSIAN) "НЕ МАСШТАБИРОВАТЬ" else "DO NOT SCALE", right, area.top + height * 0.75f, text)
+        canvas.drawText("${paper.name} · ${localizedUi(language, "Лист", "Sheet")} $pageNumber/2", right, area.top + height * 0.42f, strong)
+        canvas.drawText(localizedUi(language, "НЕ ИЗМЕРЯТЬ ПО ЧЕРТЕЖУ", "DO NOT SCALE"), right, area.top + height * 0.75f, text)
     }
 
     private fun drawPageFrame(canvas: Canvas, paper: AssemblyDrawingPaper, margin: Float) {
@@ -327,26 +311,3 @@ internal object AssemblyDrawingPdfWriter {
         )
     }
 }
-
-private fun AssemblyDrawingView.pdfLabel(language: AppLanguage): String = if (language == AppLanguage.RUSSIAN) {
-    when (this) {
-        AssemblyDrawingView.ISOMETRIC -> "ИЗОМЕТРИЯ"
-        AssemblyDrawingView.TOP -> "СВЕРХУ"
-        AssemblyDrawingView.SIDE -> "СБОКУ"
-        AssemblyDrawingView.RIGHT -> "СПРАВА"
-        AssemblyDrawingView.END -> "С ТОРЦА"
-    }
-} else name
-
-private fun com.planruler.fabrication3d.PartInstance3D.pdfDescription(): String = when (val geometry = definition.geometry) {
-    is StraightPipeGeometry3D -> "PIPE · CUT ${pdfNumber(geometry.lengthMm)} · Ø${pdfNumber(geometry.outsideDiameterMm)}×${pdfNumber(geometry.wallThicknessMm)}"
-    is ElbowGeometry3D -> "ELBOW ${pdfNumber(abs(geometry.angleDeg))}° · CLR ${pdfNumber(geometry.centerlineRadiusMm)} · Ø${pdfNumber(geometry.outsideDiameterMm)}"
-    is WeldNeckFlangeGeometry3D -> "FLANGE · Ø${pdfNumber(geometry.outsideDiameterMm)} · L ${pdfNumber(geometry.faceToWeldMm)} · PCD ${pdfNumber(geometry.boltCircleDiameterMm)} · ${geometry.boltHoleCount}×Ø${pdfNumber(geometry.boltHoleDiameterMm)}"
-    is EqualTeeGeometry3D -> "TEE · RUN ${pdfNumber(geometry.overallRunMm)} · BR ${pdfNumber(geometry.branchCenterToEndMm)} · Ø${pdfNumber(geometry.outsideDiameterMm)}"
-    is ReducerGeometry3D -> "REDUCER · Ø${pdfNumber(geometry.largeOutsideDiameterMm)}/${pdfNumber(geometry.smallOutsideDiameterMm)} · L ${pdfNumber(geometry.lengthMm)}${if (geometry.eccentric) " · ECC" else ""}"
-    is CapGeometry3D -> "CAP · H ${pdfNumber(geometry.heightMm)} · Ø${pdfNumber(geometry.outsideDiameterMm)}"
-}
-
-private fun pdfNumber(value: Double): String = if (abs(value - value.toLong()) < 1e-6) {
-    value.toLong().toString()
-} else String.format(Locale.US, "%.1f", value)

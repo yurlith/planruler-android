@@ -865,23 +865,23 @@ private class CrmText(private val language: AppLanguage) {
     val nextStage get() = t("Следующий этап", "Next stage")
     val deleteClientTitle get() = t("Удалить клиента?", "Delete client?")
     fun deleteClientBody(name: String) = t(
-        "«$name» и все его наряды будут удалены без возможности восстановления.",
-        "\"$name\" and all of its work orders will be permanently removed.",
-    )
+        "«%s» и все его наряды будут удалены без возможности восстановления.",
+        "“%s” and all of its work orders will be permanently removed.",
+    ).format(name)
     val deleteWorkOrderTitle get() = t("Удалить наряд?", "Delete work order?")
     fun deleteWorkOrderBody(title: String) = t(
-        "«$title» будет удалён без возможности восстановления.",
-        "\"$title\" will be permanently removed.",
-    )
+        "«%s» будет удалён без возможности восстановления.",
+        "“%s” will be permanently removed.",
+    ).format(title)
     val deleteProfileTitle get() = t("Удалить аккаунт?", "Delete account?")
     fun deleteProfileBody(name: String) = t(
-        "«$name» и все его клиенты и наряды будут удалены без возможности восстановления. Введите PIN для подтверждения.",
-        "\"$name\" and all of its clients and work orders will be permanently removed. Enter the PIN to confirm.",
-    )
+        "«%s» и все его клиенты и наряды будут удалены без возможности восстановления. Введите PIN для подтверждения.",
+        "“%s” and all of its clients and work orders will be permanently removed. Enter the PIN to confirm.",
+    ).format(name)
     fun pinLocked(seconds: Int) = t(
-        "Слишком много неверных попыток. Повторите через $seconds с.",
-        "Too many incorrect attempts. Try again in ${seconds}s.",
-    )
+        "Слишком много неверных попыток. Повторите через %s с.",
+        "Too many incorrect attempts. Try again in %s s.",
+    ).format(seconds)
     val linkedProject get() = t("Проект замеров", "Takeoff project")
     val projectRemoved get() = t("Проект удалён", "Project removed")
     val attachProject get() = t("Привязать проект", "Attach project")

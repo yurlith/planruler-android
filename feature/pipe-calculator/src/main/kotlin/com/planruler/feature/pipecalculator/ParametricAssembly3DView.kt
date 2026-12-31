@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.planruler.designsystem.localization.localizedUi
 import com.planruler.fabrication3d.AssemblyMesh3D
 import com.planruler.fabrication3d.ChainCommand3D
 import com.planruler.fabrication3d.ChainEditorState3D
@@ -190,11 +191,7 @@ internal fun Assembly3DViewerCard(
                 if (editor != null) item {
                     FilterChip(selected = movePipeline, onClick = { movePipeline = !movePipeline },
                         modifier = Modifier.testTag("pipe-scene-move"),
-                        label = { Text(when (language) {
-                            AppLanguage.POLISH -> "Przesuń rurociąg"
-                            AppLanguage.GERMAN -> "Rohrleitung verschieben"
-                            else -> "Move pipeline"
-                        }) })
+                        label = { Text(localizedUi(language, "Двигать трубопровод", "Move pipeline")) })
                 }
                 items(ViewPreset3D.entries) { preset ->
                     FilterChip(
@@ -989,7 +986,7 @@ private class Model3DText(private val language: AppLanguage) {
     val orthographic get() = t("Ortograficzny", "Orthographic", "Orthografisch", "Orthographique", "Ortografica", "Ортографический")
     val selected get() = t("Wybrano", "Selected", "Ausgewählt", "Sélection", "Selezionato", "Выбрано")
     val parts get() = t("części", "parts", "Bauteile", "pièces", "componenti", "деталей")
-    val welds get() = t("spoin", "welds", "Schweißnähte", "soudures", "saldature", "швов")
+    val welds get() = t("spoin", "welds", "Schweissnähte", "soudures", "saldature", "швов")
     val freePorts get() = t("wolne porty", "free ports", "freie Anschlüsse", "ports libres", "porte libere", "свободных портов")
     val pipe get() = t("Rura", "Pipe", "Rohr", "Tube", "Tubo", "Труба")
     val elbows get() = t("Kolana", "Elbows", "Bögen", "Coudes", "Curve", "Отводы")
@@ -1024,8 +1021,8 @@ private class Model3DText(private val language: AppLanguage) {
         FabricationPartKind.PIPE -> pipe
         FabricationPartKind.ELBOW -> elbows
         FabricationPartKind.FLANGE -> flanges
-        FabricationPartKind.TEE -> t("Trójnik", "Tee", "T-Stück", "Té", "Tee", "Тройник")
-        FabricationPartKind.REDUCER -> t("Redukcja", "Reducer", "Reduzierung", "Réducteur", "Riduzione", "Переход")
+        FabricationPartKind.TEE -> t("Trójnik", "Tee", "T-Stück", "Té", "Raccordo a T", "Тройник")
+        FabricationPartKind.REDUCER -> t("Redukcja", "Reducer", "Reduktion", "Réduction", "Riduzione", "Переход")
         FabricationPartKind.CAP -> t("Zaślepka", "Cap", "Kappe", "Bouchon", "Tappo", "Заглушка")
     }
 }

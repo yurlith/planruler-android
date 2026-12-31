@@ -236,11 +236,7 @@ internal fun SingleAssembly3DCard(
                     )
 
                     if (sceneIndex != null) OutlinedButton(onClick = { showSceneControls = !showSceneControls }) {
-                        Text(when (language) {
-                            AppLanguage.POLISH -> "Elementy i wymiary"
-                            AppLanguage.GERMAN -> "Bauteile und Maße"
-                            else -> "Parts and dimensions"
-                        })
+                        Text(localizedUi(language, "Детали и размеры", "Parts and dimensions"))
                     }
                     if (sceneIndex == null || showSceneControls) WorkspaceSection(title = text.sectionTitle(state.mode)) {
                         when (state.mode) {
@@ -521,7 +517,7 @@ private fun OffsetAdvice(
         Modifier.fillMaxWidth().testTag(PipeCalculatorTags.InstallerOffsetAdvice),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(t("Этаж не помещается", "The offset does not fit"), fontWeight = FontWeight.Black)
+        Text(t("Отступ не помещается", "The offset does not fit"), fontWeight = FontWeight.Black)
         if (setOut != null && !setOut.alongFits) {
             Text(
                 t(
@@ -544,7 +540,7 @@ private fun OffsetAdvice(
         if (setOut != null && setOut.fits && lead != null && lead.lengthMm > setOut.maximumLeadMm) {
             Text(
                 t(
-                    "Отрезок до этажа — не больше %s мм, иначе после этажа не останется трубы.",
+                    "Отрезок до отступа — не больше %s мм, иначе после отступа не останется трубы.",
                     "The cut before the offset can be at most %s mm, or no pipe is left after it.",
                 ).format(floor(setOut.maximumLeadMm).toInt().coerceAtLeast(0)),
                 style = MaterialTheme.typography.bodyMedium,
@@ -596,9 +592,9 @@ internal fun routeCutName(topology: RouteTopology3D, index: Int, count: Int, lan
     fun t(russian: String, english: String) = localizedUi(language, russian, english)
     return when {
         topology == RouteTopology3D.ROLLING_OFFSET && count == 3 -> when (index) {
-            0 -> t("До этажа", "Before the offset")
-            1 -> t("Вставка этажа", "Offset piece")
-            else -> t("После этажа", "After the offset")
+            0 -> t("До отступа", "Before the offset")
+            1 -> t("Вставка отступа", "Offset piece")
+            else -> t("После отступа", "After the offset")
         }
         topology == RouteTopology3D.STRAIGHT && count == 1 -> t("Прямая вставка", "Straight insert")
         else -> t("Труба %d", "Pipe %d").format(index + 1)
@@ -1507,34 +1503,34 @@ private class Workspace3DText(private val language: AppLanguage) {
     val verifiedSummary get() = t("Sprawdzone obliczenie", "Verified calculation", "Geprüfte Berechnung", "Calcul vérifié", "Calcolo verificato", "Проверенный расчёт")
     val elbows get() = t("Kolana", "Elbows", "Bögen", "Coudes", "Curve", "Отводы")
     val pipes get() = t("Rury", "Pipes", "Rohre", "Tubes", "Tubi", "Трубы")
-    val tees get() = t("Trójniki", "Tees", "T-Stücke", "Tés", "Tee", "Тройники")
+    val tees get() = t("Trójniki", "Tees", "T-Stücke", "Tés", "Raccordi a T", "Тройники")
     val mainRun get() = t("Magistrala", "Main run", "Hauptstrang", "Ligne principale", "Linea principale", "Магистраль")
     val manualHint get() = t("Dodaj element, dotknij części w modelu i zmień jej parametry.", "Add an element, tap a part in the model and change its parameters.", "Element hinzufügen, Bauteil antippen und Parameter ändern.", "Ajoutez un élément, touchez une pièce et modifiez ses paramètres.", "Aggiungi un elemento, tocca un componente e cambia i suoi parametri.", "Добавьте элемент, нажмите на деталь в модели и измените её параметры.")
     val pipeLength get() = t("Długość rury", "Pipe cut length", "Rohrlänge", "Longueur du tube", "Lunghezza tubo", "Длина трубы")
-    val roll get() = t("Obrót", "Roll", "Rollwinkel", "Roulis", "Rollio", "Крен")
+    val roll get() = t("Obrót", "Roll", "Rollwinkel", "Roulis", "Rollio", "Поворот вокруг оси")
     val angle get() = t("Kąt", "Angle", "Winkel", "Angle", "Angolo", "Угол")
     val positiveBend get() = t("+ kierunek", "+ bend", "+ Biegung", "+ courbe", "+ curva", "+ изгиб")
     val negativeBend get() = t("− kierunek", "− bend", "− Biegung", "− courbe", "− curva", "− изгиб")
     val addPipe get() = t("+ rura", "+ Pipe", "+ Rohr", "+ Tube", "+ Tubo", "+ труба")
     val addElbow get() = t("+ kolano", "+ Elbow", "+ Bogen", "+ Coude", "+ Curva", "+ отвод")
-    val addTee get() = t("+ trójnik", "+ Tee", "+ T-Stück", "+ Té", "+ Tee", "+ тройник")
-    val addReducer get() = t("+ redukcja", "+ Reducer", "+ Reduzierung", "+ Réducteur", "+ Riduzione", "+ переход")
+    val addTee get() = t("+ trójnik", "+ Tee", "+ T-Stück", "+ Té", "+ raccordo a T", "+ тройник")
+    val addReducer get() = t("+ redukcja", "+ Reducer", "+ Reduktion", "+ Réduction", "+ Riduzione", "+ переход")
     val addCap get() = t("+ zaślepka", "+ Cap", "+ Kappe", "+ Bouchon", "+ Tappo", "+ заглушка")
-    val reducers get() = t("Redukcje", "Reducers", "Reduzierungen", "Réducteurs", "Riduzioni", "Переходы")
+    val reducers get() = t("Redukcje", "Reducers", "Reduktionen", "Réductions", "Riduzioni", "Переходы")
     val reducerHint get() = t(
         "Redukcja zmniejsza średnicę dla wszystkich elementów za nią — kolano lub trójnik za redukcją wymaga oryginalnej średnicy katalogowej.",
         "A reducer necks the diameter down for everything after it — an elbow or tee past a reducer needs the original catalog diameter.",
-        "Eine Reduzierung verjüngt den Durchmesser für alles danach — ein Bogen oder T-Stück danach braucht den ursprünglichen Katalogdurchmesser.",
-        "Un réducteur rétrécit le diamètre pour tout ce qui suit — un coude ou un té après nécessite le diamètre catalogue d'origine.",
-        "Una riduzione restringe il diametro per tutto ciò che segue — una curva o un tee dopo richiede il diametro di catalogo originale.",
+        "Eine Reduktion verjüngt den Durchmesser für alles danach — ein Bogen oder T-Stück danach braucht den ursprünglichen Katalogdurchmesser.",
+        "Une réduction rétrécit le diamètre pour tout ce qui suit — un coude ou un té après nécessite le diamètre catalogue d'origine.",
+        "Una riduzione restringe il diametro per tutto ciò che segue — una curva o un raccordo a T dopo richiede il diametro di catalogo originale.",
         "Переход сужает диаметр для всего, что идёт дальше — отвод или тройник после перехода требуют исходного диаметра каталога.",
     )
-    val catalogReducer get() = t("Redukcja z katalogu", "Catalog reducer", "Reduzierung aus Katalog", "Réducteur du catalogue", "Riduzione a catalogo", "Переход каталога")
+    val catalogReducer get() = t("Redukcja z katalogu", "Catalog reducer", "Reduktion aus Katalog", "Réduction du catalogue", "Riduzione a catalogo", "Переход каталога")
     val reducerSmallDn get() = t("Mniejsza DN", "Small DN", "Kleinere DN", "DN réduit", "DN piccolo", "Меньший DN")
     val reducerSmallOd get() = t("Mniejsza średnica", "Small diameter", "Kleinerer Durchmesser", "Petit diamètre", "Diametro piccolo", "Меньший диаметр")
     val reducerSmallWall get() = t("Mniejsza ścianka", "Small wall", "Kleinere Wandstärke", "Petite épaisseur", "Parete piccola", "Меньшая стенка")
-    val reducerLength get() = t("Długość redukcji", "Reducer length", "Reduzierungslänge", "Longueur du réducteur", "Lunghezza riduzione", "Длина перехода")
-    val finishFlange get() = t("Zamknij kołnierzem", "Finish flange", "Mit Flansch schließen", "Terminer par bride", "Chiudi con flangia", "Завершить фланцем")
+    val reducerLength get() = t("Długość redukcji", "Reducer length", "Reduktionslänge", "Longueur de la réduction", "Lunghezza riduzione", "Длина перехода")
+    val finishFlange get() = t("Zamknij kołnierzem", "Finish flange", "Mit Flansch schliessen", "Terminer par bride", "Chiudi con flangia", "Завершить фланцем")
     val undo get() = t("Cofnij", "Undo", "Rückgängig", "Annuler", "Annulla", "Отменить")
     val redo get() = t("Ponów", "Redo", "Wiederholen", "Rétablir", "Ripeti", "Повторить")
     val reset get() = t("Reset", "Reset", "Zurücksetzen", "Réinitialiser", "Ripristina", "Сброс")
@@ -1543,7 +1539,7 @@ private class Workspace3DText(private val language: AppLanguage) {
     val removeStep get() = t("Usuń element", "Remove element", "Element entfernen", "Supprimer l'élément", "Rimuovi elemento", "Удалить элемент")
     val startFrame get() = t("Punkt startu montażu", "Installation start point", "Montagestartpunkt", "Point de départ du montage", "Punto di partenza del montaggio", "Точка начала монтажа")
     val applyStart get() = t("Ustaw start", "Set start", "Start setzen", "Définir le départ", "Imposta partenza", "Задать старт")
-    val autoHint get() = t("Podaj współrzędne i kierunek końcowego kołnierza; osie nie muszą być równoległe.", "Enter the end flange coordinates and direction; the axes need not be parallel.", "Koordinaten und Richtung des Endflansches eingeben; die Achsen müssen nicht parallel sein.", "Saisissez les coordonnées et la direction de la bride finale ; les axes ne doivent pas être parallèles.", "Inserisci coordinate e direzione della flangia finale; gli assi non devono essere paralleli.", "Введите координаты и направление конечного фланца; оси не обязаны быть параллельными.")
+    val autoHint get() = t("Podaj współrzędne i kierunek końcowego kołnierza; osie nie muszą być równoległe.", "Enter the end flange coordinates and direction; the axes need not be parallel.", "Koordinaten und Richtung des Endflansches eingeben; die Achsen müssen nicht parallel sein.", "Saisissez les coordonnées et la direction de la bride finale ; les axes n’ont pas besoin d’être parallèles.", "Inserisci coordinate e direzione della flangia finale; gli assi non devono essere paralleli.", "Введите координаты и направление конечного фланца; оси не обязаны быть параллельными.")
     val targetDirection get() = t("Kierunek osi na końcu", "Terminal axis direction", "Richtung der Endachse", "Direction de l'axe final", "Direzione dell'asse finale", "Направление конечной оси")
     val minimumStraight get() = t("Minimalny prosty odcinek", "Minimum straight cut", "Minimale gerade Länge", "Coupe droite minimale", "Taglio diritto minimo", "Минимальный прямой рез")
     val autoAngle get() = t("Preferowany kąt", "Preferred angle", "Bevorzugter Winkel", "Angle préféré", "Angolo preferito", "Предпочтительный угол")
@@ -1558,7 +1554,7 @@ private class Workspace3DText(private val language: AppLanguage) {
     val effectiveRadius get() = t("Aktywny promień", "Effective radius", "Wirksamer Radius", "Rayon effectif", "Raggio effettivo", "Действующий радиус")
     val customRadius get() = t("Własny promień", "Custom radius", "Eigener Radius", "Rayon personnalisé", "Raggio personalizzato", "Свой радиус")
     val wallThickness get() = t("Grubość ścianki", "Wall thickness", "Wandstärke", "Épaisseur de paroi", "Spessore parete", "Толщина стенки")
-    val weldGap get() = t("Szczelina spawalnicza", "Weld gap", "Schweißspalt", "Jeu de soudure", "Gioco di saldatura", "Зазор под сварку")
+    val weldGap get() = t("Szczelina spawalnicza", "Weld gap", "Schweissspalt", "Jeu de soudure", "Gioco di saldatura", "Зазор под сварку")
     val minimumCut get() = t("Minimalny rez", "Minimum cut", "Minimaler Zuschnitt", "Coupe minimale", "Taglio minimo", "Минимальный рез")
     val elbowLimit get() = t("Limit kolan", "Elbow limit", "Bogengrenze", "Limite de coudes", "Limite curve", "Лимит отводов")
     val catalogDefault get() = t("Katalog", "Catalog", "Katalog", "Catalogue", "Catalogo", "Каталог")
@@ -1567,7 +1563,7 @@ private class Workspace3DText(private val language: AppLanguage) {
     val catalogValue get() = t("Katalog", "Catalog", "Katalog", "Catalogue", "Catalogo", "Каталог")
     val flangeOutside get() = t("Średnica kołnierza", "Flange diameter", "Flanschdurchmesser", "Diamètre de bride", "Diametro flangia", "Диаметр фланца")
     val flangeFaceToWeld get() = t("Czoło do spoiny", "Face to weld", "Dichtfläche bis Naht", "Face à la soudure", "Faccia alla saldatura", "Торец до шва")
-    val flangeBoltCircle get() = t("Rozstaw śrub", "Bolt circle", "Lochkreis", "Cercle de perçage", "Cerchio bulloni", "Окружность болтов")
+    val flangeBoltCircle get() = t("Rozstaw śrub", "Bolt circle", "Lochkreis", "Cercle de perçage", "Cerchio bulloni", "Окружность центров болтов")
     val flangeBoltCount get() = t("Liczba śrub", "Bolt count", "Schraubenzahl", "Nombre de boulons", "Numero bulloni", "Число болтов")
     val catalogFlange get() = t(
         "Kołnierz z katalogu",
@@ -1580,7 +1576,7 @@ private class Workspace3DText(private val language: AppLanguage) {
     val flangeCatalogHint get() = t(
         "Wybierz pozycję z katalogu albo wpisz własne wymiary poniżej.",
         "Pick a catalog position, or type your own dimensions below.",
-        "Katalogposition wählen oder eigene Maße unten eintragen.",
+        "Katalogposition wählen oder eigene Masse unten eintragen.",
         "Choisissez une position du catalogue ou saisissez vos propres cotes.",
         "Scegli una posizione a catalogo oppure inserisci le tue quote.",
         "Выберите позицию каталога или впишите свои размеры ниже.",
@@ -1606,9 +1602,9 @@ private class Workspace3DText(private val language: AppLanguage) {
     val straightPipeMassHint get() = t(
         "Teoretyczna masa stali dla prostych odcinków; kolana, trójniki, redukcje i kołnierze nie są liczone.",
         "Theoretical steel mass of the straight cuts only; elbows, tees, reducers and flanges are not counted.",
-        "Theoretische Stahlmasse nur der geraden Zuschnitte; Bögen, T-Stücke, Reduzierungen und Flansche zählen nicht.",
-        "Masse théorique en acier des tronçons droits uniquement ; coudes, tés, réducteurs et brides exclus.",
-        "Massa teorica in acciaio dei soli tratti dritti; curve, tee, riduzioni e flange non sono conteggiati.",
+        "Theoretische Stahlmasse nur der geraden Zuschnitte; Bögen, T-Stücke, Reduktionen und Flansche zählen nicht.",
+        "Masse théorique en acier des tronçons droits uniquement ; coudes, tés, réductions et brides exclus.",
+        "Massa teorica in acciaio dei soli tratti dritti; curve, raccordi a T, riduzioni e flange non sono conteggiati.",
         "Теоретическая масса стали только для прямых участков; отводы, тройники, переходы и фланцы не учтены.",
     )
     fun supportSpan(meters: String) = t(

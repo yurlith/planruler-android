@@ -114,6 +114,9 @@ class WorkspaceViewModel(
     fun applySettings(settings: AppSettings) {
         this.settings = settings
         engine.setDisplayFormat(settings.decimals, settings.showUnits)
+        ui.value.project?.let { project ->
+            mutableUi.value = ui.value.copy(project = project.withLocalizedStarterTemplates(settings.language))
+        }
     }
 
     private suspend fun createProject(uri: String, mime: String) {
@@ -141,7 +144,7 @@ class WorkspaceViewModel(
                     pages = opened.value.pages,
                     displayUnit = settings.defaultUnit,
                     calibration = blankCalibration,
-                )
+                ).withLocalizedStarterTemplates(settings.language)
                 when (projects.save(project)) {
                     is ProjectResult.Ok -> {
                         // restore rather than setDisplayUnit: a fresh project must not start with an undo step.
@@ -204,7 +207,7 @@ class WorkspaceViewModel(
                     raster.metersPerPixel, Calibration.Method.REFERENCE,
                     "$suffix · $widthMm × $heightMm mm · 1:$ratio" + if (cameraHeight) " · ≈ EXIF" else "", audit,
                 ),
-            )
+            ).withLocalizedStarterTemplates(settings.language)
             // Do not delete the PNG if the dialog is torn down while the JSON commit is in flight.
             withContext(NonCancellable) { saved = projects.save(copy) is ProjectResult.Ok }
             return id.takeIf { saved }
@@ -238,7 +241,9 @@ class WorkspaceViewModel(
             is ProjectResult.Ok -> {
                 engine.restore(loaded.value.calibration, loaded.value.displayUnit, loaded.value.measurements)
                 isometric.attach(loaded.value.isometrics, loaded.value.activeIsometricId)
-                mutableUi.value = WorkspaceUiState(project = loaded.value)
+                mutableUi.value = WorkspaceUiState(
+                    project = loaded.value.withLocalizedStarterTemplates(settings.language),
+                )
                 render(loaded.value.selectedPage)
             }
         }

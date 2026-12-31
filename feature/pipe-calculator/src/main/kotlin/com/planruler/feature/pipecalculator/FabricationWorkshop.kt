@@ -3,6 +3,7 @@
 import android.graphics.Paint
 import com.planruler.designsystem.component.OffsetPipeBar
 import com.planruler.designsystem.component.PipeSizeCopy
+import com.planruler.designsystem.localization.technicalMessage
 import com.planruler.model.SwissPipeLibrary
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -567,7 +568,11 @@ private fun InstallationJobManager(
                 }
             }
             state.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    technicalMessage(language, it) ?: t("Не удалось сохранить проект", "Could not save the project"),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
     }
@@ -1288,7 +1293,7 @@ private class WorkshopText(private val language: AppLanguage) {
     )
     val inputGeometry get() = t("Исходная геометрия", "Input geometry")
     val diameter get() = t("Диаметр трубы", "Pipe diameter")
-    val pressureClass get() = t("Давление фланца", "Flange pressure class")
+    val pressureClass get() = t("Класс давления фланца (PN)", "Flange pressure class")
     val elbowAngle get() = t("Угол отвода", "Elbow angle")
     val axisOffset get() = t("Смещение осей H, mm", "Axis offset H, mm")
     val faceToFaceOverall get() = t("Между фланцами X, mm", "Flange face-to-face X, mm")
@@ -1341,7 +1346,7 @@ private class WorkshopText(private val language: AppLanguage) {
     val pipeCutsShort get() = t("реза", "cuts")
     val weldsShort get() = t("стыков", "welds")
     val checkInput get() = t("проверьте ввод", "check input")
-    fun invalidInput(message: String?) = t("Проверьте габариты узла", "Check the assembly envelope") + message?.let { ": $it" }.orEmpty()
+    fun invalidInput(message: String?) = t("Проверьте габариты узла", "Check the assembly envelope") + technicalMessage(language, message)?.let { ": $it" }.orEmpty()
     fun warning(english: String) = when (english) {
         "Custom angle uses A = R × tan(α/2); verify the actual manufactured or trimmed elbow" -> t(
             "Для нестандартного угла A = R × tan(α/2); проверьте фактический изготовленный или подрезанный отвод.",

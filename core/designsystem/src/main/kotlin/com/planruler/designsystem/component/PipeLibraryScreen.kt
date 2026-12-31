@@ -318,6 +318,6 @@ private class LibraryCopy(val language: AppLanguage) {
         PipeApplication.WATER -> t("Вода", "Water", "Wasser", "Woda", "Eau", "Acqua")
         PipeApplication.HEATING -> t("Отопление", "Heating", "Heizung", "Ogrzewanie", "Chauffage", "Riscaldamento")
         PipeApplication.DRAINAGE -> t("Слив", "Drainage", "Ablauf", "Odpływ", "Évacuation", "Scarico")
-        PipeApplication.BRINE -> "Sole"
+        PipeApplication.BRINE -> t("Рассол (геотермия)", "Brine", "Sole", "Solanka", "Saumure", "Salamoia")
     }
 }

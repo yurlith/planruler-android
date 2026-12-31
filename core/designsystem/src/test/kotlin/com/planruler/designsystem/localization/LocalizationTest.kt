@@ -137,10 +137,10 @@ class LocalizationTest {
         }
         val older = generatedEnglishKeySet() + baseGermanUi.keys + basePolishUi.keys + isometricGermanUi.keys
         assertEquals(emptySet<String>(), keys.intersect(older))
-        assertEquals("Etage", localizedUi(AppLanguage.GERMAN, "Этаж", "Offset"))
-        assertEquals("Odsadzka", localizedUi(AppLanguage.POLISH, "Этаж", "Offset"))
-        assertEquals("Baïonnette", localizedUi(AppLanguage.FRENCH, "Этаж", "Offset"))
-        assertEquals("Sfalsamento", localizedUi(AppLanguage.ITALIAN, "Этаж", "Offset"))
+        assertEquals("Etage", localizedUi(AppLanguage.GERMAN, "Отступ", "Offset"))
+        assertEquals("Odsadzka", localizedUi(AppLanguage.POLISH, "Отступ", "Offset"))
+        assertEquals("Baïonnette", localizedUi(AppLanguage.FRENCH, "Отступ", "Offset"))
+        assertEquals("Sfalsamento", localizedUi(AppLanguage.ITALIAN, "Отступ", "Offset"))
         assertEquals("Bögen", localizedUi(AppLanguage.GERMAN, "Отводы", "Elbows"))
     }
 
