@@ -61,7 +61,7 @@ internal class FittingCopy(val language: AppLanguage) {
         null -> t("Все", "Alle", "Wszystkie", "All", "Tous", "Tutti")
         FittingKind.ELBOW -> t("Отвод", "Bogen", "Kolano", "Elbow", "Coude", "Curva")
         FittingKind.REDUCER -> t("Переход", "Reduktion", "Redukcja", "Reducer", "Réduction", "Riduzione")
-        FittingKind.TEE -> t("Тройник", "T-Stück", "Trójnik", "Tee", "Té", "Tee")
+        FittingKind.TEE -> t("Тройник", "T-Stück", "Trójnik", "Tee", "Té", "Raccordo a T")
         FittingKind.FLANGE -> t("Фланец", "Flansch", "Kołnierz", "Flange", "Bride", "Flangia")
         FittingKind.COUPLING -> t("Муфта", "Muffe", "Mufa", "Coupling", "Manchon", "Manicotto")
     }
@@ -98,7 +98,7 @@ internal class FittingCopy(val language: AppLanguage) {
             val label = if (index == 1) branch else path
             label + " · Ø" + sizes.number(row.diameters[index])
         }
-        key.startsWith("Z") -> if (language == AppLanguage.GERMAN) "Z-Mass" else "Z-Maß"
+        key.startsWith("Z") -> t("Размер Z", "Z-Mass", "Wymiar Z", "Z dimension", "Cote Z", "Quota Z")
         key == "L" && row.kind == FittingKind.TEE -> path
         key == "L1" && row.kind == FittingKind.TEE && "L2" !in row.dimensions -> branch
         key == "L2" && row.kind == FittingKind.TEE && row.family == "optipress" -> branch

@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.planruler.designsystem.localization.localizedUi
+import com.planruler.designsystem.localization.measured
 import com.planruler.fabrication3d.AssemblyMesh3D
 import com.planruler.fabrication3d.ChainCommand3D
 import com.planruler.fabrication3d.ChainEditorState3D
@@ -190,11 +192,7 @@ internal fun Assembly3DViewerCard(
                 if (editor != null) item {
                     FilterChip(selected = movePipeline, onClick = { movePipeline = !movePipeline },
                         modifier = Modifier.testTag("pipe-scene-move"),
-                        label = { Text(when (language) {
-                            AppLanguage.POLISH -> "Przesuń rurociąg"
-                            AppLanguage.GERMAN -> "Rohrleitung verschieben"
-                            else -> "Move pipeline"
-                        }) })
+                        label = { Text(localizedUi(language, "Двигать трубопровод", "Move pipeline")) })
                 }
                 items(ViewPreset3D.entries) { preset ->
                     FilterChip(
@@ -719,12 +717,12 @@ private fun DrawScope.drawSceneDimensions(
     val runSide = if (target.y < 0.0) margin else -margin
     // Most important first: the layout below writes the values in this order.
     val wanted = buildList {
-        add(Triple(Vec3(0.0, runSide, 0.0), Vec3(target.x, runSide, 0.0), "$overallLabel X ${sceneNumber(target.x)} mm"))
+        add(Triple(Vec3(0.0, runSide, 0.0), Vec3(target.x, runSide, 0.0), measured("$overallLabel X ${sceneNumber(target.x)} mm")))
         if (abs(target.y) > 1e-7) {
-            add(Triple(Vec3(-margin, 0.0, 0.0), Vec3(-margin, target.y, 0.0), "$heightLabel Y ${sceneNumber(abs(target.y))} mm"))
+            add(Triple(Vec3(-margin, 0.0, 0.0), Vec3(-margin, target.y, 0.0), measured("$heightLabel Y ${sceneNumber(abs(target.y))} mm")))
         }
         if (abs(target.z) > 1e-7) {
-            add(Triple(Vec3(target.x, target.y, 0.0), Vec3(target.x, target.y, target.z), "Z ${sceneNumber(target.z)} mm"))
+            add(Triple(Vec3(target.x, target.y, 0.0), Vec3(target.x, target.y, target.z), measured("Z ${sceneNumber(target.z)} mm")))
         }
     }
     val shown = wanted.mapNotNull { (start, end, label) ->
@@ -899,9 +897,9 @@ private fun Color.adjustBrightness(factor: Float): Color = Color(
 )
 
 private fun partDimensions(part: PartInstance3D): String = when (val geometry = part.definition.geometry) {
-    is StraightPipeGeometry3D -> "L ${sceneNumber(geometry.lengthMm)} mm"
-    is ElbowGeometry3D -> "${sceneNumber(abs(geometry.angleDeg))}° · R ${sceneNumber(geometry.centerlineRadiusMm)}"
-    is WeldNeckFlangeGeometry3D -> "D ${sceneNumber(geometry.outsideDiameterMm)} · h ${sceneNumber(geometry.faceToWeldMm)}"
+    is StraightPipeGeometry3D -> measured("L ${sceneNumber(geometry.lengthMm)} mm")
+    is ElbowGeometry3D -> measured("${sceneNumber(abs(geometry.angleDeg))}° · R ${sceneNumber(geometry.centerlineRadiusMm)}")
+    is WeldNeckFlangeGeometry3D -> measured("D ${sceneNumber(geometry.outsideDiameterMm)} · h ${sceneNumber(geometry.faceToWeldMm)}")
     else -> "DN ${part.definition.ports.first().nominalDiameter}"
 }
 
@@ -989,7 +987,7 @@ private class Model3DText(private val language: AppLanguage) {
     val orthographic get() = t("Ortograficzny", "Orthographic", "Orthografisch", "Orthographique", "Ortografica", "Ортографический")
     val selected get() = t("Wybrano", "Selected", "Ausgewählt", "Sélection", "Selezionato", "Выбрано")
     val parts get() = t("części", "parts", "Bauteile", "pièces", "componenti", "деталей")
-    val welds get() = t("spoin", "welds", "Schweißnähte", "soudures", "saldature", "швов")
+    val welds get() = t("spoin", "welds", "Schweissnähte", "soudures", "saldature", "швов")
     val freePorts get() = t("wolne porty", "free ports", "freie Anschlüsse", "ports libres", "porte libere", "свободных портов")
     val pipe get() = t("Rura", "Pipe", "Rohr", "Tube", "Tubo", "Труба")
     val elbows get() = t("Kolana", "Elbows", "Bögen", "Coudes", "Curve", "Отводы")
@@ -1024,8 +1022,8 @@ private class Model3DText(private val language: AppLanguage) {
         FabricationPartKind.PIPE -> pipe
         FabricationPartKind.ELBOW -> elbows
         FabricationPartKind.FLANGE -> flanges
-        FabricationPartKind.TEE -> t("Trójnik", "Tee", "T-Stück", "Té", "Tee", "Тройник")
-        FabricationPartKind.REDUCER -> t("Redukcja", "Reducer", "Reduzierung", "Réducteur", "Riduzione", "Переход")
+        FabricationPartKind.TEE -> t("Trójnik", "Tee", "T-Stück", "Té", "Raccordo a T", "Тройник")
+        FabricationPartKind.REDUCER -> t("Redukcja", "Reducer", "Reduktion", "Réduction", "Riduzione", "Переход")
         FabricationPartKind.CAP -> t("Zaślepka", "Cap", "Kappe", "Bouchon", "Tappo", "Заглушка")
     }
 }

@@ -1,5 +1,6 @@
 package com.planruler.feature.pipecalculator
 
+import com.planruler.designsystem.localization.localizedMeasure
 import com.planruler.fabrication3d.CapGeometry3D
 import com.planruler.fabrication3d.ElbowGeometry3D
 import com.planruler.fabrication3d.EqualTeeGeometry3D
@@ -10,6 +11,7 @@ import com.planruler.fabrication3d.ReducerGeometry3D
 import com.planruler.fabrication3d.StraightPipeGeometry3D
 import com.planruler.fabrication3d.Vec3
 import com.planruler.fabrication3d.WeldNeckFlangeGeometry3D
+import com.planruler.model.AppLanguage
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
@@ -121,7 +123,9 @@ internal object AssemblyDrawingGenerator {
         assembly: ParametricAssembly3D,
         view: AssemblyDrawingView,
         layer: AssemblyDrawingLayer,
+        language: AppLanguage = AppLanguage.ENGLISH,
     ): AssemblyDrawing2D {
+        val terms = DrawingTerms(language)
         val basis = projectionBasis(assembly, view)
         val included = assembly.parts.filter { part ->
             when (layer) {
@@ -152,11 +156,11 @@ internal object AssemblyDrawingGenerator {
         val bounds = DrawingBounds2D.from(projectedPoints).expanded(maxRadius + 20.0)
         val dimensions = buildList {
             if (layer == AssemblyDrawingLayer.INSTALLATION || layer == AssemblyDrawingLayer.ALL) {
-                addAll(overallDimensions(assembly, basis))
+                addAll(overallDimensions(assembly, basis, language))
             }
             if (layer != AssemblyDrawingLayer.INSTALLATION) {
                 included.forEachIndexed { index, part ->
-                    partDimension(part, basis, lane = 4 + index % 5)?.let(::add)
+                    partDimension(part, basis, lane = 4 + index % 5, terms)?.let(::add)
                 }
             }
         }
@@ -164,7 +168,7 @@ internal object AssemblyDrawingGenerator {
             val points = centerlines(part).flatten()
             if (points.isEmpty()) null else DrawingLabel2D(
                 partId = part.id,
-                text = if (layer == AssemblyDrawingLayer.INSTALLATION) part.code else partLabel(part),
+                text = if (layer == AssemblyDrawingLayer.INSTALLATION) part.code else localizedMeasure(language, partLabel(part, terms)),
                 position = basis.project(points.reduce(Vec3::plus) / points.size.toDouble()),
             )
         }
@@ -237,7 +241,11 @@ internal object AssemblyDrawingGenerator {
         } else portCircles
     }
 
-    private fun overallDimensions(assembly: ParametricAssembly3D, basis: ProjectionBasis): List<DrawingDimension2D> {
+    private fun overallDimensions(
+        assembly: ParametricAssembly3D,
+        basis: ProjectionBasis,
+        language: AppLanguage,
+    ): List<DrawingDimension2D> {
         val points = assembly.parts.flatMap(::centerlines).flatten()
         if (points.isEmpty()) return emptyList()
         val minX = points.minOf { it.x }
@@ -254,7 +262,7 @@ internal object AssemblyDrawingGenerator {
         ).mapIndexedNotNull { index, (start, end, label) ->
             val a = basis.project(start)
             val b = basis.project(end)
-            if ((b - a).length < 1e-5) null else DrawingDimension2D(null, a, b, label, index + 1)
+            if ((b - a).length < 1e-5) null else DrawingDimension2D(null, a, b, localizedMeasure(language, label), index + 1)
         }
     }
 
@@ -262,6 +270,7 @@ internal object AssemblyDrawingGenerator {
         part: PartInstance3D,
         basis: ProjectionBasis,
         lane: Int,
+        terms: DrawingTerms,
     ): DrawingDimension2D? {
         val line = centerlines(part).maxByOrNull { points ->
             if (points.size < 2) 0.0 else points.zipWithNext().sumOf { (a, b) -> a.distanceTo(b) }
@@ -271,23 +280,23 @@ internal object AssemblyDrawingGenerator {
         if ((end - start).length < 1e-5) return null
         val geometry = part.definition.geometry
         val label = when (geometry) {
-            is StraightPipeGeometry3D -> "${part.code} CUT ${drawingNumber(geometry.lengthMm)} · Ø${drawingNumber(geometry.outsideDiameterMm)}×${drawingNumber(geometry.wallThicknessMm)}"
-            is ElbowGeometry3D -> "${part.code} ${drawingNumber(abs(geometry.angleDeg))}° CLR ${drawingNumber(geometry.centerlineRadiusMm)}"
-            is WeldNeckFlangeGeometry3D -> "${part.code} L ${drawingNumber(geometry.faceToWeldMm)} Ø${drawingNumber(geometry.outsideDiameterMm)} PCD ${drawingNumber(geometry.boltCircleDiameterMm)}"
-            is EqualTeeGeometry3D -> "${part.code} RUN ${drawingNumber(geometry.overallRunMm)} BR ${drawingNumber(geometry.branchCenterToEndMm)}"
+            is StraightPipeGeometry3D -> "${part.code} ${terms.cut} ${drawingNumber(geometry.lengthMm)} · Ø${drawingNumber(geometry.outsideDiameterMm)}×${drawingNumber(geometry.wallThicknessMm)}"
+            is ElbowGeometry3D -> "${part.code} ${drawingNumber(abs(geometry.angleDeg))}° ${terms.radius} ${drawingNumber(geometry.centerlineRadiusMm)}"
+            is WeldNeckFlangeGeometry3D -> "${part.code} L ${drawingNumber(geometry.faceToWeldMm)} Ø${drawingNumber(geometry.outsideDiameterMm)} ${terms.boltCircle} ${drawingNumber(geometry.boltCircleDiameterMm)}"
+            is EqualTeeGeometry3D -> "${part.code} ${terms.run} ${drawingNumber(geometry.overallRunMm)} ${terms.branch} ${drawingNumber(geometry.branchCenterToEndMm)}"
             is ReducerGeometry3D -> "${part.code} L ${drawingNumber(geometry.lengthMm)} Ø${drawingNumber(geometry.largeOutsideDiameterMm)}/${drawingNumber(geometry.smallOutsideDiameterMm)}"
             is CapGeometry3D -> "${part.code} H ${drawingNumber(geometry.heightMm)}"
         }
-        return DrawingDimension2D(part.id, start, end, label, lane)
+        return DrawingDimension2D(part.id, start, end, localizedMeasure(terms.language, label), lane)
     }
 
-    private fun partLabel(part: PartInstance3D): String = when (val geometry = part.definition.geometry) {
+    private fun partLabel(part: PartInstance3D, terms: DrawingTerms): String = when (val geometry = part.definition.geometry) {
         is StraightPipeGeometry3D -> "${part.code} · Ø${drawingNumber(geometry.outsideDiameterMm)} t${drawingNumber(geometry.wallThicknessMm)}"
         is ElbowGeometry3D -> "${part.code} · ${drawingNumber(abs(geometry.angleDeg))}° R${drawingNumber(geometry.centerlineRadiusMm)}"
-        is WeldNeckFlangeGeometry3D -> "${part.code} · ${geometry.boltHoleCount}×Ø${drawingNumber(geometry.boltHoleDiameterMm)} PCD${drawingNumber(geometry.boltCircleDiameterMm)}"
-        is EqualTeeGeometry3D -> "${part.code} · TEE Ø${drawingNumber(geometry.outsideDiameterMm)}"
-        is ReducerGeometry3D -> "${part.code} · Ø${drawingNumber(geometry.largeOutsideDiameterMm)}/${drawingNumber(geometry.smallOutsideDiameterMm)}${if (geometry.eccentric) " ECC" else ""}"
-        is CapGeometry3D -> "${part.code} · CAP Ø${drawingNumber(geometry.outsideDiameterMm)}"
+        is WeldNeckFlangeGeometry3D -> "${part.code} · ${geometry.boltHoleCount}×Ø${drawingNumber(geometry.boltHoleDiameterMm)} ${terms.boltCircle} ${drawingNumber(geometry.boltCircleDiameterMm)}"
+        is EqualTeeGeometry3D -> "${part.code} · ${terms.tee} Ø${drawingNumber(geometry.outsideDiameterMm)}"
+        is ReducerGeometry3D -> "${part.code} · Ø${drawingNumber(geometry.largeOutsideDiameterMm)}/${drawingNumber(geometry.smallOutsideDiameterMm)}${if (geometry.eccentric) " ${terms.eccentric}" else ""}"
+        is CapGeometry3D -> "${part.code} · ${terms.cap} Ø${drawingNumber(geometry.outsideDiameterMm)}"
     }
 
     private fun projectionBasis(assembly: ParametricAssembly3D, view: AssemblyDrawingView): ProjectionBasis = when (view) {

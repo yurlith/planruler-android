@@ -112,8 +112,8 @@ fun PipeLibraryScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 PipeIllustration(Modifier.size(42.dp), Color(item.colorArgb))
                                 Column(Modifier.weight(1f)) {
-                                    Text(words.sizes.family(item.id), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(words.subtitle(item), style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                    Text(words.sizes.family(item.id), style = MaterialTheme.typography.labelLarge)
+                                    Text(words.subtitle(item), style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -182,7 +182,7 @@ private fun PipeLibraryDetail(family: PipeLibraryFamily, current: IsoPipeSpec, w
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box {
                 OutlinedButton({ menu = true }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
-                    Text(words.sizes.variant(variant), Modifier.weight(1f), maxLines = 2); Text("⌄")
+                    Text(words.sizes.variant(variant), Modifier.weight(1f)); Text("⌄")
                 }
                 DropdownMenu(menu, { menu = false }) { family.variants.forEach { value ->
                     DropdownMenuItem(text = { Text(words.sizes.variant(value)) }, onClick = {
@@ -307,7 +307,7 @@ private class LibraryCopy(val language: AppLanguage) {
     val use get() = t("Использовать в трассе", "Use in drawing", "In Leitung verwenden", "Użyj na trasie", "Utiliser dans le tracé", "Usa nel percorso")
     val standardDimensions get() = t("Размеры стандартных деталей", "Standard fitting dimensions", "Masse der Normbauteile", "Wymiary kształtek normowych", "Cotes des pièces normalisées", "Quote dei pezzi standard")
     fun subtitle(f: PipeLibraryFamily): String = when (f.id) {
-        "steel" -> "EN 10220 · ŽP"
+        "steel" -> "EN 10220"
         "stainless" -> t("Нержавеющая сталь", "Stainless steel", "Edelstahl", "Stal nierdzewna", "Acier inoxydable", "Acciaio inox")
         "geberit-pe", "silent-db20" -> application(PipeApplication.DRAINAGE)
         "pe-sole" -> application(PipeApplication.BRINE) + " · GEROtherm"
@@ -318,6 +318,6 @@ private class LibraryCopy(val language: AppLanguage) {
         PipeApplication.WATER -> t("Вода", "Water", "Wasser", "Woda", "Eau", "Acqua")
         PipeApplication.HEATING -> t("Отопление", "Heating", "Heizung", "Ogrzewanie", "Chauffage", "Riscaldamento")
         PipeApplication.DRAINAGE -> t("Слив", "Drainage", "Ablauf", "Odpływ", "Évacuation", "Scarico")
-        PipeApplication.BRINE -> "Sole"
+        PipeApplication.BRINE -> t("Рассол (геотермия)", "Brine", "Sole", "Solanka", "Saumure", "Salamoia")
     }
 }

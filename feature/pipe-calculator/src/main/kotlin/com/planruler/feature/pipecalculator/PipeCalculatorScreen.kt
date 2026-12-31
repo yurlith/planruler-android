@@ -45,9 +45,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.planruler.designsystem.localization.localizedUi
 import com.planruler.designsystem.localization.UiTextKey
+import com.planruler.designsystem.localization.technicalMessage
 import com.planruler.designsystem.localization.uiText
 import com.planruler.designsystem.component.PlanRulerIconButton
 import com.planruler.designsystem.icon.PlanRulerIcons
+import com.planruler.designsystem.localization.measured
 import com.planruler.designsystem.theme.Space
 import com.planruler.fabrication3d.Fabrication3DEngine
 import com.planruler.model.AppLanguage
@@ -263,7 +265,7 @@ fun PipeCalculatorScreen(
                     }
                 }
             }
-            tab(CalculatorTool.OFFSET, localizedUi(language, "Этаж", "Offset"), PipeCalculatorTags.OffsetTab)
+            tab(CalculatorTool.OFFSET, localizedUi(language, "Отступ", "Offset"), PipeCalculatorTags.OffsetTab)
             tab(CalculatorTool.INSTALLATION, "3D", PipeCalculatorTags.WorkshopTab)
             tab(CalculatorTool.CATALOG, text.catalogShort, PipeCalculatorTags.CatalogTab)
         }
@@ -363,9 +365,9 @@ private fun HydraulicsPage(text: CalculatorText, onCriticalCircuit: (HydraulicIn
             item {
                 val selectedPipe = PIPE_INSTALLATION_SERIES.single { it.id == catalogPipeId }
                 Advisory(
-                    "DN ${selectedPipe.dn}: Ø ${format(selectedPipe.outsideDiameterMm, 1)} × " +
-                        "${format(selectedPipe.wallThicknessMm, 1)} mm · ${text.massPerMeter} " +
-                        "${format(selectedPipe.theoreticalMassKgM, 3)} kg/m",
+                    measured("DN ${selectedPipe.dn}: Ø ${format(selectedPipe.outsideDiameterMm, 1)} × ") +
+                        measured("${format(selectedPipe.wallThicknessMm, 1)} mm · ${text.massPerMeter} ") +
+                        measured("${format(selectedPipe.theoreticalMassKgM, 3)} kg/m"),
                 )
             }
         } else {
@@ -445,7 +447,7 @@ private fun HydraulicResultCard(result: HydraulicResult, text: CalculatorText) {
     ResultCard(text.results, Modifier.testTag(PipeCalculatorTags.HydraulicResults)) {
         Metric(text.volumeFlow, format(result.volumeFlowM3H, 3) + " m³/h")
         Metric(text.velocity, format(result.velocityMS, 3) + " m/s")
-        Metric(text.innerDiameter, format(result.innerDiameterMm, 2) + " mm")
+        Metric(text.innerDiameter, measured(format(result.innerDiameterMm, 2) + " mm"))
         Metric("Reynolds", format(result.reynolds, 0))
         Metric(text.totalPressureLoss, format(result.totalLossPa, 0) + " Pa")
         Metric(text.pipeVolume, format(result.pipeVolumeLitres, 2) + " l")
@@ -511,9 +513,9 @@ private fun InstallationPage(text: CalculatorText) {
             val elbow = ELBOW_45_3D_CATALOG.single { it.id == selectedElbowId }
             val pipe = PIPE_INSTALLATION_SERIES.single { it.dn == elbow.dn }
             Advisory(
-                "45° · R ${format(elbow.centerlineRadiusMm, 1)} mm · " +
-                    "A ${format(elbow.centerToEndMm, 1)} mm · " +
-                    "DN ${pipe.dn} Ø ${format(pipe.outsideDiameterMm, 1)} × ${format(pipe.wallThicknessMm, 1)} mm",
+                measured("45° · R ${format(elbow.centerlineRadiusMm, 1)} mm · ") +
+                    measured("A ${format(elbow.centerToEndMm, 1)} mm · ") +
+                    measured("DN ${pipe.dn} Ø ${format(pipe.outsideDiameterMm, 1)} × ${format(pipe.wallThicknessMm, 1)} mm"),
             )
         }
         item { SectionTitle(text.spoolCut) }
@@ -532,7 +534,7 @@ private fun InstallationPage(text: CalculatorText) {
                 }.onSuccess { cut = it; error = null }.onFailure { error = text.invalidInput(it.message) }
             }
         }
-        cut?.let { item { ResultCard(text.cutLength) { Metric(text.cutLength, format(it, 1) + " mm") } } }
+        cut?.let { item { ResultCard(text.cutLength) { Metric(text.cutLength, measured(format(it, 1) + " mm")) } } }
         item { SectionTitle(text.twoElbowOffset) }
         item { NumericField(offset, { offset = it }, text.targetHeight) }
         item { NumericField(angle, { angle = it }, text.angle) }
@@ -546,7 +548,7 @@ private fun InstallationPage(text: CalculatorText) {
                     FilterChip(
                         selected = stockLengthMm == length,
                         onClick = { stockLengthMm = length },
-                        label = { Text("${length / 1_000} m") },
+                        label = { Text(measured("${length / 1_000} m")) },
                     )
                 }
             }
@@ -598,18 +600,18 @@ private fun InstallationPage(text: CalculatorText) {
             }
             item {
                 ResultCard(text.insertCutPlan, Modifier.testTag(PipeCalculatorTags.OffsetAssemblyResults)) {
-                    Metric(text.targetHeight, format(it.targetHeightMm, 1) + " mm")
-                    Metric(text.centerTravel, format(it.centerTravelMm, 1) + " mm")
-                    Metric(text.advance, format(it.horizontalAdvanceMm, 1) + " mm")
-                    Metric(text.faceToFace, format(it.fittingFaceDistanceMm, 1) + " mm")
-                    Metric(text.insertCutLength, format(it.insertCutLengthMm, 1) + " mm")
-                    Metric(text.pipeSelection, "DN ${pipe.dn} · Ø ${format(pipe.outsideDiameterMm, 1)} × ${format(pipe.wallThicknessMm, 1)} mm")
-                    Metric(text.massEach, format(it.pipeMassEachKg, 3) + " kg")
-                    Metric(text.totalNetLength, format(it.totalNetPipeLengthMm / 1_000.0, 3) + " m")
+                    Metric(text.targetHeight, measured(format(it.targetHeightMm, 1) + " mm"))
+                    Metric(text.centerTravel, measured(format(it.centerTravelMm, 1) + " mm"))
+                    Metric(text.advance, measured(format(it.horizontalAdvanceMm, 1) + " mm"))
+                    Metric(text.faceToFace, measured(format(it.fittingFaceDistanceMm, 1) + " mm"))
+                    Metric(text.insertCutLength, measured(format(it.insertCutLengthMm, 1) + " mm"))
+                    Metric(text.pipeSelection, measured("DN ${pipe.dn} · Ø ${format(pipe.outsideDiameterMm, 1)} × ${format(pipe.wallThicknessMm, 1)} mm"))
+                    Metric(text.massEach, measured(format(it.pipeMassEachKg, 3) + " kg"))
+                    Metric(text.totalNetLength, measured(format(it.totalNetPipeLengthMm / 1_000.0, 3) + " m"))
                     Metric(text.piecesPerStock, it.piecesPerStock.toString())
-                    Metric(text.stockBars, "${it.stockBarsRequired} × ${format(it.stockLengthMm / 1_000.0, 0)} m")
-                    Metric(text.estimatedKerf, format(it.estimatedKerfLossMm, 1) + " mm")
-                    Metric(text.estimatedOffcut, format(it.estimatedOffcutMm, 1) + " mm")
+                    Metric(text.stockBars, measured("${it.stockBarsRequired} × ${format(it.stockLengthMm / 1_000.0, 0)} m"))
+                    Metric(text.estimatedKerf, measured(format(it.estimatedKerfLossMm, 1) + " mm"))
+                    Metric(text.estimatedOffcut, measured(format(it.estimatedOffcutMm, 1) + " mm"))
                 }
             }
             item { Advisory(text.offsetFormulaWarning) }
@@ -625,7 +627,7 @@ private fun InstallationPage(text: CalculatorText) {
                     .onFailure { error = text.invalidInput(it.message) }
             }
         }
-        trueLength?.let { item { ResultCard(text.trueLength) { Metric(text.trueLength, format(it, 1) + " mm") } } }
+        trueLength?.let { item { ResultCard(text.trueLength) { Metric(text.trueLength, measured(format(it, 1) + " mm")) } } }
         item { NumericField(od, { od = it }, text.outsideDiameter) }
         item { NumericField(wall, { wall = it }, text.wallThickness) }
         item { NumericField(pipeLength, { pipeLength = it }, text.lengthM) }
@@ -636,7 +638,7 @@ private fun InstallationPage(text: CalculatorText) {
                     .onFailure { error = text.invalidInput(it.message) }
             }
         }
-        mass?.let { item { ResultCard(text.theoreticalMass) { Metric(text.theoreticalMass, format(it, 3) + " kg") } } }
+        mass?.let { item { ResultCard(text.theoreticalMass) { Metric(text.theoreticalMass, measured(format(it, 3) + " kg")) } } }
         error?.let { item { ErrorCard(it) } }
         item { Advisory(text.takeoutWarning) }
     }
@@ -725,8 +727,8 @@ private fun CatalogPage(text: CalculatorText) {
                     catalogMatches(query, "DN${it.dn}", it.outsideDiameterMm.toString(), it.wallThicknessMm.toString(), it.material)
                 }, key = { it.id }) { pipe ->
                     CatalogRow(
-                        "DN ${pipe.dn} · Ø ${format(pipe.outsideDiameterMm, 1)} × ${format(pipe.wallThicknessMm, 1)} $unit",
-                        "Øi ${format(pipe.innerDiameterMm, 1)} $unit · ${format(pipe.theoreticalMassKgM, 3)} ${text.sizes.massPerMetre}",
+                        measured("DN ${pipe.dn} · Ø ${format(pipe.outsideDiameterMm, 1)} × ${format(pipe.wallThicknessMm, 1)} $unit"),
+                        measured("Øi ${format(pipe.innerDiameterMm, 1)} $unit · ${format(pipe.theoreticalMassKgM, 3)} ${text.sizes.massPerMetre}"),
                     )
                 }
                 item { CatalogSource(text, PIPE_INSTALLATION_SERIES.first().source.organisation, PIPE_INSTALLATION_SERIES.first().source.document) }
@@ -738,8 +740,8 @@ private fun CatalogPage(text: CalculatorText) {
                 }
                 items(visibleElbows, key = { it.id }) { elbow ->
                     CatalogRow(
-                        "DN ${elbow.dn} · Ø ${format(elbow.outsideDiameterMm, 1)} × ${format(elbow.wallThicknessMm, 1)} $unit",
-                        "45° · R ${format(elbow.centerlineRadiusMm, 1)} ± ${format(elbow.radiusToleranceMm, 1)} $unit · A ${format(elbow.centerToEndMm, 1)} $unit",
+                        measured("DN ${elbow.dn} · Ø ${format(elbow.outsideDiameterMm, 1)} × ${format(elbow.wallThicknessMm, 1)} $unit"),
+                        measured("45° · R ${format(elbow.centerlineRadiusMm, 1)} ± ${format(elbow.radiusToleranceMm, 1)} $unit · A ${format(elbow.centerToEndMm, 1)} $unit"),
                     )
                 }
                 item { CatalogSource(text, ELBOW_45_3D_CATALOG.first().source.organisation, ELBOW_45_3D_CATALOG.first().source.document) }
@@ -749,8 +751,8 @@ private fun CatalogPage(text: CalculatorText) {
                     catalogMatches(query, "DN${it.dn}", it.outsideDiameterMm.toString(), it.material)
                 }, key = { it.id }) { tee ->
                     CatalogRow(
-                        "DN ${tee.dn} · Ø ${format(tee.outsideDiameterMm, 1)} × ${format(tee.wallThicknessMm, 1)} $unit",
-                        "L ${format(tee.overallRunMm, 0)} $unit · A ${format(tee.centerToEndMm, 0)} $unit",
+                        measured("DN ${tee.dn} · Ø ${format(tee.outsideDiameterMm, 1)} × ${format(tee.wallThicknessMm, 1)} $unit"),
+                        measured("L ${format(tee.overallRunMm, 0)} $unit · A ${format(tee.centerToEndMm, 0)} $unit"),
                     )
                 }
                 item { CatalogSource(text, EQUAL_TEE_CATALOG.first().source.organisation, EQUAL_TEE_CATALOG.first().source.document) }
@@ -761,7 +763,7 @@ private fun CatalogPage(text: CalculatorText) {
                 }, key = { it.id }) { reducer ->
                     CatalogRow(
                         "DN ${reducer.largeDn} → DN ${reducer.smallDn}",
-                        "Ø ${format(reducer.largeOutsideDiameterMm, 1)} → ${format(reducer.smallOutsideDiameterMm, 1)} $unit · L ${format(reducer.lengthMm, 0)} $unit",
+                        measured("Ø ${format(reducer.largeOutsideDiameterMm, 1)} → ${format(reducer.smallOutsideDiameterMm, 1)} $unit · L ${format(reducer.lengthMm, 0)} $unit"),
                     )
                 }
                 item { CatalogSource(text, ECCENTRIC_REDUCER_CATALOG.first().source.organisation, ECCENTRIC_REDUCER_CATALOG.first().source.document) }
@@ -784,7 +786,7 @@ private fun CatalogPage(text: CalculatorText) {
                     val axial = WELD_NECK_FLANGE_TYPE11_CATALOG.firstOrNull { it.dn == flange.dn && it.pn == flange.pn }
                     CatalogRow(
                         "DN ${flange.dn} · PN ${flange.pn} · L ${axial?.faceToWeldMm?.let { format(it, 1) } ?: "—"} ${text.sizes.mm} · ${text.sizes.type11}",
-                        "D ${format(flange.outsideDiameterMm, 0)} · k ${format(flange.boltCircleDiameterMm, 0)} $unit · ${flange.boltHoleCount} × Ø ${format(flange.boltHoleDiameterMm, 0)} $unit",
+                        measured("D ${format(flange.outsideDiameterMm, 0)} · k ${format(flange.boltCircleDiameterMm, 0)} $unit · ${flange.boltHoleCount} × Ø ${format(flange.boltHoleDiameterMm, 0)} $unit"),
                     )
                 }
                 item { CatalogSource(text, FLANGE_CONNECTING_DIMENSIONS.first().source.organisation, FLANGE_CONNECTING_DIMENSIONS.first().source.document) }
@@ -804,7 +806,7 @@ private fun ElbowSizingCard(elbow: ElbowCatalogEntry, text: CalculatorText) {
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text.elbowDimensions, style = MaterialTheme.typography.titleMedium)
-            Text("DN${elbow.dn} · Ø${format(elbow.outsideDiameterMm, 1)} mm")
+            Text(measured("DN${elbow.dn} · Ø${format(elbow.outsideDiameterMm, 1)} mm"))
             NumericField(radius, { radius = it }, text.elbowRadius)
             NumericField(angle, { angle = it }, text.angle)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -815,9 +817,9 @@ private fun ElbowSizingCard(elbow: ElbowCatalogEntry, text: CalculatorText) {
             if (result == null) {
                 Text(text.elbowDimensionsInvalid, color = MaterialTheme.colorScheme.error)
             } else {
-                Metric("A", "${format(result.centerToEndMm, 1)} mm")
-                Metric(text.elbowCenterArc, "${format(result.centerlineArcMm, 1)} mm")
-                Metric(text.elbowInnerOuter, "${format(result.insideArcMm, 1)} / ${format(result.outsideArcMm, 1)} mm")
+                Metric("A", measured("${format(result.centerToEndMm, 1)} mm"))
+                Metric(text.elbowCenterArc, measured("${format(result.centerlineArcMm, 1)} mm"))
+                Metric(text.elbowInnerOuter, measured("${format(result.insideArcMm, 1)} / ${format(result.outsideArcMm, 1)} mm"))
             }
             Text(text.elbowGeometryHint, style = MaterialTheme.typography.bodySmall)
         }
@@ -1024,7 +1026,7 @@ private class CalculatorText(private val language: AppLanguage) {
         CalculatorTool.GAS_CH -> t("Газ CH", "Gas CH")
     }
     val hydraulicsTitle get() = t("Расчёт контура", "Circuit calculation")
-    val hydraulicsBody get() = t("Расход, скорость, Reynolds, потери и объём трубы.", "Flow, velocity, Reynolds number, pressure loss and pipe volume.")
+    val hydraulicsBody get() = t("Расход, скорость, число Рейнольдса, потери и объём трубы.", "Flow, velocity, Reynolds number, pressure loss and pipe volume.")
     val water get() = t("Вода", "Water")
     val glycolManual get() = t("Гликоль вручную", "Manual glycol")
     val manual get() = t("Вручную", "Manual")
@@ -1060,7 +1062,7 @@ private class CalculatorText(private val language: AppLanguage) {
         "These are open manufacturer catalog data associated with EN/DIN, not the full standard. Verify the actual material, execution and current product datasheet before ordering.",
     )
     val installationTitle get() = t("Монтажная геометрия", "Installation geometry")
-    val installationBody get() = t("Заготовка, смещение двумя отводами, 3D-длина и масса.", "Spool cut, two-elbow offset, 3D true length and theoretical mass.")
+    val installationBody get() = t("Заготовка, отступ из двух отводов, 3D-длина и масса.", "Spool cut, two-elbow offset, 3D true length and theoretical mass.")
     val elbowCatalog get() = t("Каталожный отвод 45° 3D", "Catalog 45° 3D elbow")
     val elbowAnimationDescription get() = t(
         "Технический контур отвода с внутренней и наружной дугой, сварными торцами, осевой линией и размерами α, R, A, ØD и s.",
@@ -1070,10 +1072,10 @@ private class CalculatorText(private val language: AppLanguage) {
     val overallLength get() = t("Общая длина, mm", "Overall length, mm")
     val takeoutA get() = t("Монтажный размер A, mm", "Take-out A, mm")
     val takeoutB get() = t("Монтажный размер B, mm", "Take-out B, mm")
-    val weldGapEach get() = t("Сварочный зазор каждый, mm", "Weld gap each, mm")
+    val weldGapEach get() = t("Сварочный зазор на шов, mm", "Weld gap each, mm")
     val calculate get() = t("Рассчитать", "Calculate")
     val cutLength get() = t("Отрезная длина", "Cut length")
-    val twoElbowOffset get() = t("Смещение двумя отводами", "Two-elbow offset")
+    val twoElbowOffset get() = t("Отступ из двух отводов", "Offset with two elbows")
     val offset get() = t("Смещение, mm", "Offset, mm")
     val targetHeight get() = t("Требуемая высота H, mm", "Required height H, mm")
     val angle get() = t("Угол, градусы", "Angle, degrees")
@@ -1158,7 +1160,7 @@ private class CalculatorText(private val language: AppLanguage) {
     val gasBody get() = t("Модуль не выдаёт расчёты до лицензирования и экспертной приёмки.", "The module does not produce results until licensing and expert acceptance are complete.")
     val locked get() = t("Расчёт заблокирован", "Calculation locked")
     val gasLicense get() = t("Таблицы и алгоритмы SVGW нельзя переносить в сторонний IT-инструмент без отдельного разрешения.", "SVGW tables and algorithms require separate permission before implementation in a third-party IT tool.")
-    fun invalidInput(message: String?) = t("Проверьте введённые данные", "Check the entered values") + message?.let { ": $it" }.orEmpty()
+    fun invalidInput(message: String?) = t("Проверьте введённые данные", "Check the entered values") + technicalMessage(language, message)?.let { ": $it" }.orEmpty()
     fun warning(english: String) = when (english) {
         "Transition flow regime: friction has increased uncertainty." -> t("Переходный режим: коэффициент трения имеет повышенную неопределённость.", english)
         "Velocity exceeds 2 m/s; verify noise, erosion and project limits." -> t("Скорость выше 2 m/s: проверьте шум, эрозию и проектные ограничения.", english)

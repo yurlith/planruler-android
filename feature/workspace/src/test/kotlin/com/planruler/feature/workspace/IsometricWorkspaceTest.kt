@@ -118,7 +118,7 @@ class IsometricWorkspaceTest {
         val csv = isometricDocument(sheet, IsometricExportFormat.CSV, Wt(AppLanguage.RUSSIAN), AppLanguage.RUSSIAN)
         assertTrue(csv.lines().any { "1237 − 47 − 47" in it && it.endsWith(";1143;мм") })
         assertTrue(csv.lines().single { "80049.24" in it }.contains(";2;"))
-        assertTrue(csv.lines().any { it.endsWith(";1,24;m") })
+        assertTrue(csv.lines().any { it.endsWith(";1,24;м") })
         assertTrue("Открытый конец" !in csv)
     }
 

@@ -46,7 +46,7 @@ internal class Fabrication3DMessages(private val language: AppLanguage) {
         is Fabrication3DError.PortNotFree -> t(
             "Końcówka ${error.reference} jest już zespawana",
             "Port ${error.reference} is already welded",
-            "Anschluss ${error.reference} ist bereits verschweißt",
+            "Anschluss ${error.reference} ist bereits verschweisst",
             "Le port ${error.reference} est déjà soudé",
             "La porta ${error.reference} è già saldata",
             "Порт ${error.reference} уже сварен",
@@ -57,7 +57,7 @@ internal class Fabrication3DMessages(private val language: AppLanguage) {
         is Fabrication3DError.AssemblyInvalid -> t(
             "Model nie domyka się: ${error.issues.size} usterek",
             "The model does not close: ${error.issues.size} issues",
-            "Das Modell schließt nicht: ${error.issues.size} Fehler",
+            "Das Modell schliesst nicht: ${error.issues.size} Fehler",
             "Le modèle ne se ferme pas : ${error.issues.size} défauts",
             "Il modello non si chiude: ${error.issues.size} problemi",
             "Модель не замыкается: ${error.issues.size} нарушений",
@@ -121,7 +121,7 @@ internal class Fabrication3DMessages(private val language: AppLanguage) {
         ParameterRule3D.OUT_OF_RANGE -> t(
             "poza dozwolonym zakresem",
             "outside the allowed range",
-            "außerhalb des zulässigen Bereichs",
+            "ausserhalb des zulässigen Bereichs",
             "hors de la plage autorisée",
             "fuori dall'intervallo consentito",
             "вне допустимого диапазона",
@@ -166,7 +166,7 @@ internal class Fabrication3DMessages(private val language: AppLanguage) {
         ParameterRule3D.ANGLE_NOT_ALLOWED -> t(
             "kąt spoza dozwolonego zakresu",
             "the angle is outside the allowed window",
-            "der Winkel liegt außerhalb des Fensters",
+            "der Winkel liegt ausserhalb des Fensters",
             "l'angle est hors de la fenêtre autorisée",
             "l'angolo è fuori dalla finestra consentita",
             "угол вне разрешённого окна",

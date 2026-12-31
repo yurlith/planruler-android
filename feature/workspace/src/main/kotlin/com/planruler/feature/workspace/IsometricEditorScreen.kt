@@ -75,6 +75,7 @@ import com.planruler.designsystem.component.PlanRulerIconButton
 import com.planruler.designsystem.component.SheetHeader
 import com.planruler.designsystem.component.ToolButton
 import com.planruler.designsystem.icon.PlanRulerIcons
+import com.planruler.designsystem.localization.measured
 import com.planruler.designsystem.theme.Space
 import com.planruler.isometric.IsoAxis
 import com.planruler.isometric.IsometricEngine
@@ -559,12 +560,17 @@ fun IsometricEditorScreen(
 
             HorizontalDivider()
             if (!keyboardVisible) Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton({ showLibrary = true }, Modifier.weight(1f).testTag("iso-pipe-settings")) {
+                TextButton({ showLibrary = true }, Modifier.weight(1f).testTag("iso-pipe-settings"),
+                    shape = androidx.compose.ui.graphics.RectangleShape, // a rounded one clips the first letters
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) {
                     val family = SwissPipeLibrary.family(spec.libraryFamilyId)
                     val sizeLabel = spec.outsideDiameterMm?.let { "Ø${sizeText.number(it)}" } ?: "DN ${spec.nominalDiameter ?: "—"}"
-                    Text(family?.let { sizeText.family(it.id) } ?: text.isoSystemName(spec.system), Modifier.weight(1f, fill = false),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(" · $sizeLabel ⌄", maxLines = 1)
+                    // Name above size: side by side the name was cut to "Nussb…" on a phone.
+                    Column(Modifier.weight(1f)) {
+                        Text(family?.let { sizeText.family(it.id) } ?: text.isoSystemName(spec.system),
+                            style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("$sizeLabel ⌄", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
                 }
                 PlanRulerIconButton(PlanRulerIcons.Grid, words.grid + " · " + words.grid(sheet.gridStyle),
                     { showGrid = true }, Modifier.testTag("iso-grid-settings"))
@@ -1076,7 +1082,7 @@ fun IsometricEditorScreen(
             Text(words.selected, style = MaterialTheme.typography.titleLarge)
             when (val current = pick) {
                 is IsoPick.Pipe -> network.pipesById[current.id]?.let { pipe ->
-                    Text(pipe.spec.material ?: text.isoSystemName(pipe.spec.system), style = MaterialTheme.typography.bodySmall)
+                    Text(pipe.spec.material?.let(sizeText::material) ?: text.isoSystemName(pipe.spec.system), style = MaterialTheme.typography.bodySmall)
                     TextButton({ showSelection = false; lengthEdit = pipe.id.value }) { Text("L ${labeler.editableLength(network.length(pipe))} ${sizeText.mm}") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(pipe.from to words.fromStart, pipe.to to words.fromEnd).forEach { (id, label) ->
@@ -1133,7 +1139,7 @@ private fun IsoValueDialog(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (numeric) {
                     IsoNumberField(value, { value = it }, label, "iso-edit-mm", Modifier.fillMaxWidth(), invalid = !valid)
-                    if (!valid) Text("1 – ${maxMm.toInt()} mm", color = MaterialTheme.colorScheme.error)
+                    if (!valid) Text(measured("1 – ${maxMm.toInt()} mm"), color = MaterialTheme.colorScheme.error)
                 } else {
                     OutlinedTextField(value, { value = it.take(120) }, label = { Text(label) },
                         singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -1233,7 +1239,7 @@ private fun IsoSheetsSheet(
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    Text(String.format(Locale.US, "%.1f m", total), style = MaterialTheme.typography.labelMedium)
+                    Text(measured(String.format(Locale.US, "%.1f m", total)), style = MaterialTheme.typography.labelMedium)
                 }
             }
             HorizontalDivider(Modifier.padding(vertical = Space.x2))

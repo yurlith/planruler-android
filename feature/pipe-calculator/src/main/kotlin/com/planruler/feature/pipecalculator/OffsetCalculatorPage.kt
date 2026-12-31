@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.planruler.designsystem.localization.localizedUi
+import com.planruler.designsystem.localization.measured
 import com.planruler.model.AppLanguage
 import com.planruler.model.IsoOffsetRequest
 import com.planruler.model.ElbowCatalog
@@ -169,12 +170,12 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("45", "90").forEach { value ->
                     FilterChip(angle == value, { focus.clearFocus(); angle = value },
-                        label = { Text("$value°", fontWeight = FontWeight.SemiBold) },
+                        label = { Text(measured("$value°"), fontWeight = FontWeight.SemiBold) },
                         modifier = Modifier.weight(1f).testTag(PipeCalculatorTags.offsetAngle(value)))
                 }
                 val other = angle != "45" && angle != "90"
                 FilterChip(other, { open(OffsetPanel.ANGLE) },
-                    label = { Text(if (other) "$angle° ▾" else text.customAngle + " ▾",
+                    label = { Text(if (other) measured("$angle° ▾") else text.customAngle + " ▾",
                         style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     modifier = Modifier.weight(1.65f).testTag("pipe_offset_other_angle"))
             }
@@ -250,7 +251,7 @@ internal fun OffsetCalculatorPage(language: AppLanguage, onDrawOffset: (IsoOffse
                                 row.forEach { value ->
                                     val label = angleText(value)
                                     FilterChip(angle == label, { angle = label; panel = null },
-                                        label = { Text("$label°") }, modifier = Modifier.weight(1f).testTag("pipe_offset_preset_$label"))
+                                        label = { Text(measured("$label°")) }, modifier = Modifier.weight(1f).testTag("pipe_offset_preset_$label"))
                                 }
                             }
                         }
@@ -473,7 +474,7 @@ private fun OffsetResultCard(
             outcome.nearestStockAngle?.let { stock ->
                 if (abs(stock - result.angleDeg) > 0.05) {
                     TextButton(onClick = { onUseStockAngle(stock) }) {
-                        Text(text.useStockAngle(angleText(stock)))
+                        Text(text.useStockAngle(measured(angleText(stock))))
                     }
                 }
             }
@@ -690,7 +691,7 @@ private class OffsetText(private val language: AppLanguage) {
     val geometryOnly get() = when (language) {
         AppLanguage.RUSSIAN -> "Только по осям"
         AppLanguage.ENGLISH -> "Centreline only"
-        AppLanguage.GERMAN -> "Nur Achsmaße"
+        AppLanguage.GERMAN -> "Nur Achsmasse"
         AppLanguage.POLISH -> "Tylko wymiary w osi"
         AppLanguage.FRENCH -> "Cotes d’axe uniquement"
         AppLanguage.ITALIAN -> "Solo quote in asse"
@@ -721,9 +722,9 @@ private class OffsetText(private val language: AppLanguage) {
     val faceToFace get() = t("Между торцами отводов F", "Between elbow ends F")
     val takeoutEach get() = t("Размер одного отвода A", "Take-out of one elbow A")
     val gapEach get() = t("Зазор на стык g", "Gap per joint g")
-    val minimum get() = t("Минимальный этаж с этими отводами", "Smallest offset with these elbows")
+    val minimum get() = t("Минимальный отступ с этими отводами", "Smallest offset with these elbows")
     val sketchDescription get() = t(
-        "Схема этажа в масштабе: вставка C, смещение H, между центрами L и сдвиг X.",
+        "Схема отступа в масштабе: вставка C, смещение H, между центрами L и сдвиг X.",
         "Offset sketch to scale: piece C, offset H, centre to centre L and advance X.",
     )
     val formula get() = t(
@@ -732,7 +733,7 @@ private class OffsetText(private val language: AppLanguage) {
     )
 
     fun tooSmall(minimum: String) = t(
-        "Этаж слишком мал для этих отводов — минимум %s мм. Возьмите угол поменьше или отводы меньшего размера.",
+        "Отступ слишком мал для этих отводов — минимум %s мм. Возьмите угол поменьше или отводы меньшего размера.",
         "The offset is too small for these elbows — at least %s mm. Use a smaller angle or smaller elbows.",
     ).format(minimum)
 

@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import com.planruler.designsystem.PlanRulerTestTags
 import com.planruler.designsystem.component.SheetHeader
+import com.planruler.designsystem.localization.measured
 import com.planruler.designsystem.theme.MeasurementPalette
 import com.planruler.designsystem.theme.Space
 import com.planruler.model.DistanceConstraint
@@ -308,7 +309,7 @@ fun TemplateEditorDialog(
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.x2)) {
                     FilterChip(unit == null, { unit = null }, { Text("auto") })
                     LengthUnit.entries.forEach { candidate ->
-                        FilterChip(unit == candidate, { unit = candidate }, { Text(candidate.symbol) })
+                        FilterChip(unit == candidate, { unit = candidate }, { Text(measured(candidate.symbol)) })
                     }
                 }
                 if (layers.isNotEmpty()) {
@@ -415,7 +416,7 @@ fun ExactLengthDialog(
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.x2)) {
                     LengthUnit.entries.forEach { candidate ->
-                        FilterChip(unit == candidate, { unit = candidate }, { Text(candidate.symbol) })
+                        FilterChip(unit == candidate, { unit = candidate }, { Text(measured(candidate.symbol)) })
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.x2)) {
