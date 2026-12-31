@@ -359,6 +359,14 @@ internal fun SingleAssembly3DCard(
                     }
                 },
             )
+            state.profile?.let { profile ->
+                AssemblyFieldCheckCard(
+                    assembly = remember(assembly) { assembly.activeRun() },
+                    profile = profile,
+                    intersections = state.selfIntersections.takeIf { state.intersectionsChecked },
+                    language = language,
+                )
+            }
         }
     }
 }
@@ -989,7 +997,7 @@ private fun ChainControls(
             }
         }
 
-        StepInspector(editor = editor, text = text, onCommand = onCommand)
+        StepInspector(editor = editor, language = text.language, text = text, onCommand = onCommand)
 
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -1044,29 +1052,31 @@ private fun ChainControls(
 @Composable
 private fun StepInspector(
     editor: ChainEditorState3D,
+    language: AppLanguage,
     text: Workspace3DText,
     onCommand: (ChainCommand3D) -> Unit,
 ) {
     val partId = editor.selectedPartId ?: return
     val path = editor.pathForPart(partId) ?: return
     val step = editor.plan.stepAt(path) ?: return
-    var value by rememberSaveable(partId) {
+    // Keyed by the step too: dragging a handle in the scene must refresh the typed values.
+    var value by rememberSaveable(partId, step) {
         mutableStateOf(
             when (step) {
-                is ChainStep3D.Pipe -> workspaceNumber(step.lengthMm)
-                is ChainStep3D.Elbow -> workspaceNumber(step.angleDeg)
-                is ChainStep3D.Reducer -> workspaceNumber(step.lengthMm)
+                is ChainStep3D.Pipe -> editableNumber(step.lengthMm)
+                is ChainStep3D.Elbow -> editableNumber(step.angleDeg)
+                is ChainStep3D.Reducer -> editableNumber(step.lengthMm)
                 is ChainStep3D.Tee -> workspaceNumber(step.rollDeg)
                 is ChainStep3D.Flange -> workspaceNumber(step.rollDeg)
                 is ChainStep3D.Cap -> workspaceNumber(step.rollDeg)
             },
         )
     }
-    var rollValue by rememberSaveable(partId) {
+    var rollValue by rememberSaveable(partId, step) {
         mutableStateOf(
             when (step) {
-                is ChainStep3D.Elbow -> workspaceNumber(step.rollDeg)
-                is ChainStep3D.Reducer -> workspaceNumber(step.rollDeg)
+                is ChainStep3D.Elbow -> editableNumber(step.rollDeg)
+                is ChainStep3D.Reducer -> editableNumber(step.rollDeg)
                 is ChainStep3D.Tee -> workspaceNumber(step.rollDeg)
                 is ChainStep3D.Flange -> workspaceNumber(step.rollDeg)
                 is ChainStep3D.Cap -> workspaceNumber(step.rollDeg)
@@ -1074,6 +1084,8 @@ private fun StepInspector(
             },
         )
     }
+    val elbow = step as? ChainStep3D.Elbow
+    val sizing = elbow?.let { rememberElbowSizing(partId, it, editor.profile.elbow.centerlineRadiusMm) }
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -1099,13 +1111,24 @@ private fun StepInspector(
                     NumberField(rollValue, { rollValue = it }, text.roll, "°", Modifier.weight(1f))
                 }
             }
+            if (sizing != null) {
+                ElbowSizingFields(sizing, value.toNumberOrNull(), editor.profile.elbow, language)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
                         val primary = value.toNumberOrNull() ?: return@Button
                         val replacement = when (step) {
                             is ChainStep3D.Pipe -> ChainStep3D.Pipe(primary)
-                            is ChainStep3D.Elbow -> ChainStep3D.Elbow(primary, rollValue.toNumber(0.0))
+                            is ChainStep3D.Elbow -> {
+                                val chosen = requireNotNull(sizing)
+                                val own = if (chosen.mode == ElbowSizingMode.ROUTE) {
+                                    null
+                                } else {
+                                    chosen.radiusMm(primary) ?: return@Button
+                                }
+                                step.copy(angleDeg = primary, rollDeg = rollValue.toNumber(0.0), centerlineRadiusMm = own)
+                            }
                             is ChainStep3D.Reducer -> step.copy(lengthMm = primary, rollDeg = rollValue.toNumber(0.0))
                             is ChainStep3D.Tee -> ChainStep3D.Tee(primary, step.branch)
                             is ChainStep3D.Flange -> ChainStep3D.Flange(primary)
@@ -1442,7 +1465,7 @@ private fun CatalogPositionLine(label: String, summary: String) {
 }
 
 @Composable
-private fun NumberField(
+internal fun NumberField(
     value: String,
     onValue: (String) -> Unit,
     label: String,
@@ -1479,7 +1502,7 @@ private fun InlineWorkspaceMessage(message: String, error: Boolean) {
     }
 }
 
-private fun String.toNumberOrNull(): Double? =
+internal fun String.toNumberOrNull(): Double? =
     trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
 
 private fun String.toNumber(fallback: Double): Double = toNumberOrNull() ?: fallback
@@ -1489,9 +1512,13 @@ private fun String.toOptionalNumber(): Double? =
 
 private fun workspaceNumber(value: Double): String = String.format(Locale.US, "%.1f", value)
 
+/** For a field that is parsed again: up to three decimals, so applying twice changes nothing. */
+internal fun editableNumber(value: Double): String =
+    String.format(Locale.US, "%.3f", value).replace(Regex("(\\.\\d+?)0+$"), "$1")
+
 private fun workspacePrecise(value: Double): String = String.format(Locale.US, "%.4f", abs(value))
 
-private class Workspace3DText(private val language: AppLanguage) {
+private class Workspace3DText(val language: AppLanguage) {
     private fun t(pl: String, en: String, de: String, fr: String, it: String, ru: String) = when (language) {
         AppLanguage.POLISH -> pl
         AppLanguage.ENGLISH -> en

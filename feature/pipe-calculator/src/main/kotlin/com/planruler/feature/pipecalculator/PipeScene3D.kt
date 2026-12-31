@@ -53,6 +53,12 @@ internal fun mergeSceneAssembly(active: ParametricAssembly3D, activeIndex: Int, 
         },
     )
 }
+/** The pipeline being edited, without the others shown beside it, whose ids carry a run prefix. */
+internal fun ParametricAssembly3D.activeRun(): ParametricAssembly3D {
+    fun other(id: String) = id.startsWith("run") && '/' in id
+    if (parts.none { other(it.id) }) return this
+    return copy(parts = parts.filterNot { other(it.id) }, connections = connections.filterNot { other(it.id) })
+}
 internal fun mergeSceneMesh(active: AssemblyMesh3D, others: List<SceneLayer3D>, activeIndex: Int? = null): AssemblyMesh3D {
     if (others.isEmpty() && activeIndex == null) return active
     return AssemblyMesh3D(
@@ -76,7 +82,7 @@ internal fun rememberSceneLayers(scene: PipeSceneRecipe?, result: FlangedOffsetA
         val builtLayers = if (otherRecipes.isEmpty()) emptyList() else withContext(Dispatchers.Default) {
             val profile = result.toAssemblyProfile3D().let { it.copy(rules = it.rules.copy(maxElbows = engine.limits.maxElbows)) }
             val built = otherRecipes.map { (index, encoded) ->
-                val assembly = engine.chains.fromPlan(profile, decodeChainPlan(encoded)).getOrNull()?.assembly
+                val assembly = engine.chains.fromPlan(profile, decodeChainPlan(encoded).withElbowRadiiFitting(profile)).getOrNull()?.assembly
                 val mesh = assembly?.let { engine.mesh.build(it, MeshQuality3D.DRAFT).getOrNull() }
                 if (assembly != null && mesh != null) SceneLayer3D(index, assembly, mesh) else null
             }

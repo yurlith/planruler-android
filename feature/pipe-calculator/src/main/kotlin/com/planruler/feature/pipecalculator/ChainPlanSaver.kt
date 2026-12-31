@@ -46,7 +46,10 @@ internal fun encodeChainPlan(plan: ChainPlan3D): String {
 private fun encodeSteps(steps: List<ChainStep3D>): String = steps.flatMap { step ->
     when (step) {
         is ChainStep3D.Pipe -> listOf("P$VALUE${number(step.lengthMm)}")
-        is ChainStep3D.Elbow -> listOf("E$VALUE${number(step.angleDeg)}$VALUE${number(step.rollDeg)}")
+        is ChainStep3D.Elbow -> listOf(
+            "E$VALUE${number(step.angleDeg)}$VALUE${number(step.rollDeg)}" +
+                step.centerlineRadiusMm?.let { "$VALUE${number(it)}" }.orEmpty(),
+        )
         is ChainStep3D.Reducer -> listOf(
             "R$VALUE${number(step.lengthMm)}$VALUE${step.smallNominalDiameter}$VALUE" +
                 "${number(step.smallOutsideDiameterMm)}$VALUE${number(step.smallWallThicknessMm)}$VALUE" +
@@ -102,7 +105,11 @@ private fun decodeSteps(tokens: List<String>, cursor: IntArray, depth: Int): Lis
         val values = parts.drop(1).map { it.toDoubleOrNull() ?: return null }
         steps += when (parts.firstOrNull()) {
             "P" -> ChainStep3D.Pipe(values.getOrNull(0) ?: return null)
-            "E" -> ChainStep3D.Elbow(values.getOrNull(0) ?: return null, values.getOrElse(1) { 0.0 })
+            "E" -> ChainStep3D.Elbow(
+                angleDeg = values.getOrNull(0) ?: return null,
+                rollDeg = values.getOrElse(1) { 0.0 },
+                centerlineRadiusMm = values.getOrNull(2),
+            )
             "R" -> ChainStep3D.Reducer(
                 lengthMm = values.getOrNull(0) ?: return null,
                 smallNominalDiameter = values.getOrNull(1)?.toInt() ?: return null,
