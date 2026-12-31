@@ -154,6 +154,7 @@ class PlanScaleScreenshotTest {
         open(a1, a1.point(7.5, 4.0), zoom = 2.0)
         applyRatio50()
         tapText("Пропустить проверку")
+        pickDistance()
         assertClear("Калибровка сохранена", "Без шаблона", "message-01-template-bar")
         tapText("Без шаблона")
         assertTrue(exists(hasText("Шаблоны работ")))
@@ -235,13 +236,17 @@ class PlanScaleScreenshotTest {
         settle()
     }
 
-    private fun measure(from: DocPoint, to: DocPoint, name: String) {
-        settle { !exists(hasTestTag(PlanRulerTestTags.CalibrationSheet)) }
+    private fun pickDistance() {
         // Tapping the tool that is already active opens its settings instead.
         val distance = hasTestTag(PlanRulerTestTags.tool("DISTANCE"))
         val active = SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription)
         if (!exists(distance and active)) compose.onNode(distance).performClick()
         settle()
+    }
+
+    private fun measure(from: DocPoint, to: DocPoint, name: String) {
+        settle { !exists(hasTestTag(PlanRulerTestTags.CalibrationSheet)) }
+        pickDistance()
         drag(from, to, "$name-magnifier")
         settle { stored()?.measurements?.isNotEmpty() == true }
         shot(name)
