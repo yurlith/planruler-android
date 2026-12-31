@@ -1061,7 +1061,7 @@ private class CalculatorText(private val language: AppLanguage) {
         "These are open manufacturer catalog data associated with EN/DIN, not the full standard. Verify the actual material, execution and current product datasheet before ordering.",
     )
     val installationTitle get() = t("Монтажная геометрия", "Installation geometry")
-    val installationBody get() = t("Заготовка, смещение двумя отводами, 3D-длина и масса.", "Spool cut, two-elbow offset, 3D true length and theoretical mass.")
+    val installationBody get() = t("Заготовка, отступ из двух отводов, 3D-длина и масса.", "Spool cut, two-elbow offset, 3D true length and theoretical mass.")
     val elbowCatalog get() = t("Каталожный отвод 45° 3D", "Catalog 45° 3D elbow")
     val elbowAnimationDescription get() = t(
         "Технический контур отвода с внутренней и наружной дугой, сварными торцами, осевой линией и размерами α, R, A, ØD и s.",
@@ -1071,7 +1071,7 @@ private class CalculatorText(private val language: AppLanguage) {
     val overallLength get() = t("Общая длина, mm", "Overall length, mm")
     val takeoutA get() = t("Монтажный размер A, mm", "Take-out A, mm")
     val takeoutB get() = t("Монтажный размер B, mm", "Take-out B, mm")
-    val weldGapEach get() = t("Сварочный зазор каждый, mm", "Weld gap each, mm")
+    val weldGapEach get() = t("Сварочный зазор на шов, mm", "Weld gap each, mm")
     val calculate get() = t("Рассчитать", "Calculate")
     val cutLength get() = t("Отрезная длина", "Cut length")
     val twoElbowOffset get() = t("Отступ из двух отводов", "Offset with two elbows")
