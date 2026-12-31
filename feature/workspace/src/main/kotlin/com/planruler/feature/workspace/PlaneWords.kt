@@ -65,6 +65,17 @@ internal class PlaneWords(private val language: AppLanguage) {
         "Hauteur estimée. Saisir les deux dimensions et vérifier une autre cote.",
         "Altezza stimata. Inserisci entrambe le misure e verifica un’altra quota.",
     )
+    val leaveTitle = tr("Выйти без копии?", "Ohne Kopie schliessen?", "Zamknąć bez kopii?", "Leave without a copy?", "Quitter sans copie ?", "Uscire senza copia?")
+    val leaveText = tr(
+        "Рамка и введённые размеры не сохранятся.",
+        "Rahmen und eingegebene Masse gehen verloren.",
+        "Ramka i wpisane wymiary nie zostaną zapisane.",
+        "The frame and the dimensions you entered will be lost.",
+        "Le cadre et les dimensions saisies seront perdus.",
+        "Il riquadro e le misure inserite andranno persi.",
+    )
+    val stay = tr("Остаться", "Bleiben", "Zostań", "Stay", "Rester", "Resta")
+    val leave = tr("Выйти", "Schliessen", "Zamknij", "Leave", "Quitter", "Esci")
     val create = tr("Создать копию", "Kopie erstellen", "Utwórz kopię", "Create copy", "Créer une copie", "Crea copia")
     val copy = tr("Выровнено", "Entzerrt", "Wyprostowane", "Straightened", "Redressé", "Raddrizzato")
     val verify = tr("Проверить по другому размеру", "Kontrollmass prüfen", "Sprawdź inny wymiar", "Check another distance", "Vérifier une autre cote", "Verifica un’altra quota")

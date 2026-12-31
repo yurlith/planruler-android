@@ -1,6 +1,7 @@
 package com.planruler.app
 
 import android.os.Looper
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -75,6 +78,49 @@ class ScaleFromPhotoScreenshotTest {
         shot("photo-05-unit-chosen")
         compose.onNode(hasTestTag("plane-create")).assertIsEnabled()
     }
+
+    @Test
+    fun cornersAtThePhotoEdgeSurviveTheBackGesture() {
+        openDialog("sheet-metres", 2400, 1800)
+        compose.onNode(hasTestTag("plane-full")).performScrollTo().performClick()
+        settle()
+        val dialog = requireNotNull(org.robolectric.shadows.ShadowDialog.getLatestDialog())
+        val density = app.resources.displayMetrics.density
+        val picker = compose.onNode(hasTestTag("plane-corners"))
+        val area = picker.fetchSemanticsNode().boundsInRoot
+        // The photo is centred, so its corners follow from the margins of 30 and 15 dp.
+        val fit = minOf((area.width - 60 * density) / 2400, (area.height - 30 * density) / 1800)
+        val xs = listOf(area.center.x - 1200 * fit, area.center.x + 1200 * fit)
+        val ys = listOf(area.center.y - 900 * fit, area.center.y + 900 * fit)
+        val own = exclusions(requireNotNull(dialog.window).decorView)
+        val screen = app.resources.displayMetrics.widthPixels
+        for (y in ys) {
+            assertTrue("left $own", own.any { it.contains(xs[0].toInt(), y.toInt()) && it.left <= 0 })
+            assertTrue("right $own", own.any { it.contains(xs[1].toInt() - 1, y.toInt()) && it.right >= screen })
+        }
+        picker.performTouchInput {
+            swipe(Offset(xs[0] - area.left, ys[1] - area.top), Offset(xs[0] - area.left + 40 * density, ys[1] - area.top), 200)
+        }
+        settle()
+        shot("photo-06-edge")
+
+        dialog.onBackPressed()
+        settle { exists(hasTestTag("plane-stay")) }
+        shot("photo-07-leave-question")
+        compose.onNode(hasTestTag("plane-stay")).performClick()
+        settle { !exists(hasTestTag("plane-stay")) }
+        assertTrue(exists(hasTestTag("plane-corners")))
+
+        dialog.onBackPressed()
+        settle { exists(hasTestTag("plane-leave")) }
+        compose.onNode(hasTestTag("plane-leave")).performClick()
+        settle { !exists(hasTestTag("plane-corners")) }
+        assertTrue(!exists(hasTestTag("plane-corners")))
+    }
+
+    private fun exclusions(view: android.view.View): List<android.graphics.Rect> =
+        view.systemGestureExclusionRects +
+            ((view as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).flatMap { exclusions(g.getChildAt(it)) } }.orEmpty())
 
     private fun create(): PlanProject {
         val before = projects().map { it.id }

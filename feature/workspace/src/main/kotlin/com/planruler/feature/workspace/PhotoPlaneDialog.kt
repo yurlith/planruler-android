@@ -116,14 +116,25 @@ internal fun PhotoPlaneDialog(
     )
     val landscape = aspect?.let { it > 1 } ?: (edge(0, 1) + edge(2, 3) > edge(0, 3) + edge(1, 2))
 
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    val changed = edited || unit != null || excluded.isNotEmpty() || w.isNotEmpty() || h.isNotEmpty()
+
     Dialog(
-        onDismissRequest = { if (!busy) onDismiss() },
+        // An accidental Back must not throw away the corners that were set by hand.
+        onDismissRequest = { if (!busy) { if (changed) leaving = true else onDismiss() } },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        if (leaving) AlertDialog(
+            onDismissRequest = { leaving = false },
+            title = { Text(words.leaveTitle) },
+            text = { Text(words.leaveText) },
+            confirmButton = { TextButton({ leaving = false }, Modifier.testTag("plane-stay")) { Text(words.stay) } },
+            dismissButton = { TextButton({ leaving = false; onDismiss() }, Modifier.testTag("plane-leave")) { Text(words.leave) } },
+        )
         Surface(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.safeDrawingPadding().imePadding().fillMaxSize().padding(horizontal = 14.dp)) {
                 val focus = LocalFocusManager.current
-                val fittedHeight = (maxWidth - 30.dp) * (page.pixelHeight.toFloat() / page.pixelWidth) + 30.dp
+                val fittedHeight = (maxWidth - PhotoSideMargin * 2) * (page.pixelHeight.toFloat() / page.pixelWidth) + PhotoTopMargin * 2
                 val preview = minOf(maxHeight - 497.dp, fittedHeight).coerceIn(176.dp, 620.dp)
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
