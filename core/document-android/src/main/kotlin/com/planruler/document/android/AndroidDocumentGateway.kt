@@ -91,7 +91,11 @@ class AndroidDocumentGateway(context: Context) : DocumentGateway, TileDocumentGa
             open[id] = Stored(
                 parsed,
                 name,
-                mime.ifBlank { if (kind == DocumentKind.PDF) "application/pdf" else "image/*" },
+                // Providers may answer octet-stream; the detected kind is what the file really is.
+                when (kind) {
+                    DocumentKind.PDF -> "application/pdf"
+                    else -> mime.takeIf { it.startsWith("image/") } ?: "image/*"
+                },
                 kind,
                 pages,
                 imageInfo?.orientation ?: ExifInterface.ORIENTATION_NORMAL,

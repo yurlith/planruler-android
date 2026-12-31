@@ -173,7 +173,8 @@ class Wt(private val language: AppLanguage) {
     val projectMenu get() = t("Меню проекта", "Project menu")
     val zoomLabel get() = t("Масштаб экрана", "Zoom")
     val fitPage get() = t("Вписать страницу", "Fit page")
-    val actualSize get() = t("100 %", "100 %")
+    val zoomIn get() = t("Увеличить", "Zoom in")
+    val zoomOut get() = t("Уменьшить", "Zoom out")
     val toSelection get() = t("К выбранному", "Go to selection")
 
     fun tool(tool: WorkspaceTool) = when (tool) {
@@ -482,8 +483,8 @@ class Wt(private val language: AppLanguage) {
     // Coach tips
     val coachZoom
         get() = t(
-            "Двумя пальцами — масштаб и перемещение. Одним пальцем — постановка точек.",
-            "Two fingers zoom and pan. One finger places points.",
+            "Двумя пальцами — масштаб, одним — перемещение (инструмент «Навигация»). Кнопки + и − справа тоже меняют масштаб.",
+            "Pinch to zoom, drag with one finger to pan (Navigate tool). The + and − buttons on the right zoom too.",
         )
     val coachCalibration
         get() = t(

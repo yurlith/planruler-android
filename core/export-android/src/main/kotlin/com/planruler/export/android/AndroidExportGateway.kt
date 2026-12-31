@@ -272,7 +272,9 @@ class AndroidExportGateway(context: Context) : ExportGateway {
                     page.canvas.drawColor(Color.WHITE)
                     val source = request.project.currentPageSource(sourceIndex)
                     val isPdf = source?.let {
-                        it.mimeType == "application/pdf" || it.documentUri.substringBefore('?').endsWith(".pdf", true)
+                        it.mimeType == "application/pdf" || it.documentUri.substringBefore('?').endsWith(".pdf", true) ||
+                            // Older projects may have stored PDFs from Downloads as JPEG.
+                            isProvidedAsPdf(it.documentUri)
                     } == true
                     val bitmap = if (source != null && isPdf) {
                         openSourceDescriptor(Uri.parse(source.documentUri)).use { descriptor ->
@@ -588,6 +590,9 @@ class AndroidExportGateway(context: Context) : ExportGateway {
 
     private fun timestamp(epochMs: Long) =
         SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(epochMs))
+
+    private fun isProvidedAsPdf(uri: String): Boolean =
+        runCatching { resolver.getType(Uri.parse(uri)) }.getOrNull() == "application/pdf"
 
     private fun openSourceDescriptor(uri: Uri): ParcelFileDescriptor =
         if (uri.scheme == "file") {

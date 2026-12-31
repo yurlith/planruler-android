@@ -197,8 +197,9 @@ internal val baseGermanUi: Map<String, String> = mapOf(
     "Export complete" to "Export abgeschlossen",
     "Export failed" to "Export fehlgeschlagen",
     "Check the options and export" to "Optionen prüfen und Export starten",
-    "Two fingers zoom and pan. One finger places points." to
-        "Mit zwei Fingern zoomen und verschieben. Mit einem Finger Punkte setzen.",
+    "Pinch to zoom, drag with one finger to pan (Navigate tool). The + and − buttons on the right zoom too." to "Mit zwei Fingern zoomen, mit einem Finger verschieben (Werkzeug «Navigieren»). Auch die Tasten + und − rechts ändern den Zoom.",
+    "Zoom in" to "Vergrössern",
+    "Zoom out" to "Verkleinern",
     "Start with a known distance: every measurement depends on it." to
         "Beginnen Sie mit einer bekannten Strecke – jede Messung hängt davon ab.",
     "Hold a point to open the magnifier and place it precisely." to
