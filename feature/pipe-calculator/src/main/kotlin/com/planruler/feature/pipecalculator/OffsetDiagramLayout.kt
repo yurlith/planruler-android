@@ -16,7 +16,7 @@ internal data class DiagramPoint(val x: Float, val y: Float) {
 
 internal data class DiagramSegment(val a: DiagramPoint, val b: DiagramPoint)
 
-internal enum class DiagramLabelKind { CUT, OFFSET, TRAVEL, ADVANCE, ANGLE }
+internal enum class DiagramLabelKind { CUT, OFFSET, TRAVEL, ADVANCE, ANGLE, TAKEOUT }
 
 internal data class DiagramLabel(
     val kind: DiagramLabelKind,
@@ -33,7 +33,12 @@ internal data class DiagramLabel(
 }
 
 /** A dimension: the line with arrows and the two extension lines that tie it to the geometry. */
-internal data class DiagramDimension(val line: DiagramSegment, val extensions: List<DiagramSegment>)
+internal data class DiagramDimension(
+    val line: DiagramSegment,
+    val extensions: List<DiagramSegment>,
+    /** Too short for two arrow heads: the ends are marked with ticks instead. */
+    val ticks: Boolean = false,
+)
 
 /**
  * Screen geometry of the offset sketch, drawn to scale: incoming run, sloped leg and
@@ -53,6 +58,8 @@ internal data class OffsetDiagram(
     val angleRadiusPx: Float,
     /** Slope of the sloped leg in screen degrees, measured from +x towards -y. */
     val angleDeg: Float,
+    /** Elbow centre to elbow end, to scale; zero when only the axes are drawn. */
+    val takeoutPx: Float = 0f,
 )
 
 internal data class OffsetDiagramTexts(
@@ -61,6 +68,8 @@ internal data class OffsetDiagramTexts(
     val travel: String,
     val advance: String,
     val angle: String,
+    /** Null when no elbow is chosen. */
+    val takeout: String? = null,
 )
 
 /**
@@ -93,7 +102,8 @@ internal fun layoutOffsetDiagram(
     val clear = overhang + 1f * unitPx + labelGap + 1f * unitPx
     val rightReserve = if (compact) margin else dimGap + clear + 12f * unitPx + offsetBox.first + margin
     val bottomReserve = if (!compact && result.advanceMm > 0.0) dimGap + clear + 12f * unitPx + advanceBox.second + margin else margin
-    val topReserve = if (compact) margin else labelHeightPx + 2 * pad + margin
+    val takeoutShown = !compact && texts.takeout != null && result.takeoutMm > 0.0
+    val topReserve = if (compact) margin else labelHeightPx + 2 * pad + margin + if (takeoutShown) dimGap + clear else 0f
 
     val offset = result.offsetMm
     val advance = result.advanceMm
@@ -129,6 +139,7 @@ internal fun layoutOffsetDiagram(
             cut = cut, pipeWidthPx = min(12f * unitPx, heightPx * .18f),
             dimensions = emptyList(), labels = emptyList(),
             angleCenter = p1, angleRadiusPx = 0f, angleDeg = result.angleDeg.toFloat(),
+            takeoutPx = (result.takeoutMm * scale).toFloat(),
         )
     }
 
@@ -192,6 +203,25 @@ internal fun layoutOffsetDiagram(
         null
     }
 
+    // Z of one elbow above the outgoing run: from the elbow centre to the end of the elbow.
+    val takeoutPx = (result.takeoutMm * scale).toFloat()
+    val takeoutLine = if (takeoutShown && p2.x + takeoutPx <= p3.x) {
+        val y = p2.y - pipeWidth / 2f - dimGap
+        DiagramSegment(DiagramPoint(p2.x, y), DiagramPoint(p2.x + takeoutPx, y)).also { line ->
+            addDimension(
+                DiagramDimension(
+                    line,
+                    listOf(line.a, line.b).map { end ->
+                        DiagramSegment(DiagramPoint(end.x, p2.y - pipeWidth / 2f), DiagramPoint(end.x, y - overhang))
+                    },
+                    ticks = takeoutPx < 22f * unitPx,
+                ),
+            )
+        }
+    } else {
+        null
+    }
+
     val placed = mutableListOf<DiagramLabel>()
     fun fits(label: DiagramLabel): Boolean =
         label.left >= 0f && label.top >= 0f && label.right <= widthPx && label.bottom <= heightPx &&
@@ -240,6 +270,14 @@ internal fun layoutOffsetDiagram(
     travelLine?.let { line ->
         place(DiagramLabelKind.TRAVEL, texts.travel, besideLine(line, upperLeft, texts.travel, clear))
     }
+    takeoutLine?.let { line ->
+        val text = requireNotNull(texts.takeout)
+        val (w, h) = box(text)
+        val side = listOf(0f, 4f, 10f).map { DiagramPoint(line.b.x + clear + w / 2f + it * unitPx, line.b.y) }
+        place(DiagramLabelKind.TAKEOUT, text,
+            side + besideLine(line, DiagramPoint(0f, -1f), text, clear) +
+                side.map { it + DiagramPoint(0f, -h / 2f) })
+    }
     val arcRadius = min(slopeLength * 0.28f, 30f * unitPx)
     val halfAngle = Math.toRadians(result.angleDeg / 2.0)
     val bisector = DiagramPoint(cos(halfAngle).toFloat(), -sin(halfAngle).toFloat())
@@ -263,6 +301,7 @@ internal fun layoutOffsetDiagram(
         angleCenter = p1,
         angleRadiusPx = arcRadius,
         angleDeg = result.angleDeg.toFloat(),
+        takeoutPx = takeoutPx,
     )
 }
 

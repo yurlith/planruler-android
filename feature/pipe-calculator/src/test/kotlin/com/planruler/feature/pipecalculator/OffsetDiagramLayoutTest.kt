@@ -37,6 +37,7 @@ class OffsetDiagramLayoutTest {
                 travel = "L = ${mm(result.travelMm)}",
                 advance = "X = ${mm(result.advanceMm)}",
                 angle = "${angleText(Math.round(result.angleDeg * 10) / 10.0)}°",
+                takeout = "Z = ${mm(result.takeoutMm)}".takeIf { result.takeoutMm > 0.0 },
             ),
         )
     }

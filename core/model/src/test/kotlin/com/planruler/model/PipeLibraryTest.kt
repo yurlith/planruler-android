@@ -10,7 +10,7 @@ class PipeLibraryTest {
     @Test fun dimensionsMatchActualSeriesAndEveryFittingIsReachable() {
         val pipes = SwissPipeLibrary.catalog
         assertEquals(pipes.size, pipes.distinctBy { it.key }.size)
-        assertEquals(182, ElbowCatalog.entries.size)
+        assertEquals(200, ElbowCatalog.entries.size)
         assertEquals(ElbowCatalog.entries.toSet(), pipes.flatMap(ElbowCatalog::available).toSet())
         for (size in pipes) {
             assertEquals(size, SwissPipeLibrary.entry(size.key))
@@ -33,7 +33,14 @@ class PipeLibraryTest {
         assertNull(ElbowCatalog.find(flow.copy(size = flow.size.copy(wallMm = 3.2)), 45.0))
         assertEquals(18.0, ElbowCatalog.find(entry("87133.21"), 90.0)!!.zMm, 0.0)
         assertNull(ElbowCatalog.find(entry("87133.21"), 45.0))
-        assertNull(ElbowCatalog.find(SwissPipeLibrary.catalog.first { it.familyId == "geberit-pe" }, 45.0))
+        fun pe(d: Double) = SwissPipeLibrary.catalog.single {
+            it.familyId == "geberit-pe" && it.variant == "Ablauf PE-HD" && it.size.outsideMm == d }
+        // Leg X of the butt-welded bend, catalog.geberit.ch PRO_101543; no 45° bend is sold in d32.
+        assertEquals(60.0, ElbowCatalog.find(pe(110.0), 45.0)!!.zMm, 0.0)
+        assertEquals("367.045.16.1", ElbowCatalog.find(pe(110.0), 45.0)!!.article)
+        assertEquals(95.0, ElbowCatalog.find(pe(110.0), 88.5)!!.zMm, 0.0)
+        assertNull(ElbowCatalog.find(pe(110.0), 90.0))
+        assertNull(ElbowCatalog.find(pe(32.0), 45.0))
     }
 
     private val sole = SwissPipeLibrary.family("pe-sole")!!

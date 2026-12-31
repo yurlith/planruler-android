@@ -14,6 +14,7 @@ private const val source9 = "https://www.nussbaum.ch/de/r/installationstechnik/o
 private const val source10 = "https://www.nussbaum.ch/de/r/installationstechnik/optiflex-flowpress/fittings/bogen-und-winkel/84240-optiflex-flowpress-bogen-90-7341915024399186151.html"
 private const val source11 = "https://www.nussbaum.ch/de/r/installationstechnik/optiflex-flowpress/fittings/bogen-und-winkel/84241-optiflex-flowpress-bogen-45-7341915024400186151.html"
 private const val source12 = "https://www.nussbaum.ch/de/r/installationstechnik/optiflex-profix/fittings/bogen-und-winkel/85140-optiflex-profix-bogen-7341915012406995729.html"
+private const val source13 = "https://catalog.geberit.ch/de-CH/product/PRO_101543"
 
 internal val importedElbows = listOf(
     ElbowDimension("mepla-pushfit", "PushFit ML", 16.0, 90.0, 24.0, "650.270.00.1", source0),
@@ -198,4 +199,22 @@ internal val importedElbows = listOf(
     ElbowDimension("optiflex", "Profix", 16.0, 90.0, 18.0, "85140.21", source12),
     ElbowDimension("optiflex", "Profix", 20.0, 90.0, 20.0, "85140.22", source12),
     ElbowDimension("optiflex", "Profix", 25.0, 90.0, 23.0, "85140.23", source12),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 40.0, 45.0, 40.0, "360.045.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 50.0, 45.0, 45.0, "361.045.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 56.0, 45.0, 45.0, "363.045.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 63.0, 45.0, 50.0, "364.045.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 75.0, 45.0, 50.0, "365.045.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 90.0, 45.0, 55.0, "366.045.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 110.0, 45.0, 60.0, "367.045.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 125.0, 45.0, 65.0, "368.045.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 160.0, 45.0, 69.0, "369.045.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 200.0, 45.0, 180.0, "370.045.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 50.0, 88.5, 60.0, "361.088.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 56.0, 88.5, 65.0, "363.088.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 63.0, 88.5, 70.0, "364.088.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 75.0, 88.5, 75.0, "365.088.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 90.0, 88.5, 80.0, "366.088.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 110.0, 88.5, 95.0, "367.088.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 125.0, 88.5, 100.0, "368.088.16.1", source13),
+    ElbowDimension("geberit-pe", "Ablauf PE-HD", 160.0, 88.5, 120.0, "369.088.16.1", source13),
 )

@@ -1,11 +1,11 @@
 {
-  "checked": "2026-12-14",
+  "checked": "2026-12-31",
   "sources": [
     {
       "family": "mepla-pushfit",
       "variant": "PushFit ML",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_102710",
-      "sha256": "d679d781e396aa43c723acd94b8746774f5a33487b3192dc1500214495463ed2",
+      "sha256": "a5aefd7b0242ae4706100ce2fc7f50df2502eca015f275c58c6a3145dc2a219c",
       "rows": [
         {
           "article": "650.270.00.1",
@@ -31,7 +31,7 @@
       "family": "mepla-pushfit",
       "variant": "Mepla ML",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_102840",
-      "sha256": "2d0359b6616dc6abc0edf134648e75daff2feb0fb1c8d9f1469b02ccc5a7cfb6",
+      "sha256": "15eb770fa3745c267acd6c1e8aaaf136d474e50ff89d74596817c6627a31dad3",
       "rows": [
         {
           "article": "623.245.00.5",
@@ -123,7 +123,7 @@
       "family": "mapress",
       "variant": "Edelstahl 1.4401",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_103025",
-      "sha256": "fe637ff4351dc278a566c78209862bc7ddb5fcdaa42f97f2d2dcb8857a09f7b1",
+      "sha256": "162e4975a084571914ab649bfae6cc6ed30b601420cc0fd842816e94a3b98e0a",
       "rows": [
         {
           "article": "36101",
@@ -425,7 +425,7 @@
       "family": "mapress",
       "variant": "C-Stahl aussen verzinkt",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_103184",
-      "sha256": "af7f4562fcff04c28767668f2cfeb58cf55bf0824096e225e19600eb45145976",
+      "sha256": "932a6a43c479d1331788edfe139fe65b1867e5791e2034575329a191431f6941",
       "rows": [
         {
           "article": "20601",
@@ -565,7 +565,7 @@
       "family": "flowfit",
       "variant": "FlowFit ML",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_528398",
-      "sha256": "d6b9feb9ac39c4c24882ab9df71bf7d6f7304f950431bb9ae4f3113423e893c1",
+      "sha256": "1a2733236e2c9b52ea4487e9a608844a0f64015d0742a9307831c62630f4aebf",
       "rows": [
         {
           "article": "620.061.00.1",
@@ -663,7 +663,7 @@
       "family": "mapress",
       "variant": "Therm 1.4520",
       "url": "https://catalog.geberit.ch/de-CH/product/PRO_3207561",
-      "sha256": "5d769214d45b340e3fa49a4d0631e02ca3362de08f2100f3ff796cf72080e1d8",
+      "sha256": "676d41496b8af5294febfef65ca760b31b0977d0b7e4abeecf6137989a5ea038",
       "rows": [
         {
           "article": "42802",
@@ -1196,6 +1196,123 @@
           "outsideMm": 25.0,
           "angleDeg": 90.0,
           "zMm": 23.0
+        }
+      ]
+    },
+    {
+      "family": "geberit-pe",
+      "variant": "Ablauf PE-HD",
+      "url": "https://catalog.geberit.ch/de-CH/product/PRO_101543",
+      "dimension": "X",
+      "sha256": "335e1a8ad1cb9c81fb3c121fb67236e53b7a45623ed9dbb02283750c4b76ba3b",
+      "rows": [
+        {
+          "article": "360.045.16.1",
+          "outsideMm": 40.0,
+          "angleDeg": 45.0,
+          "zMm": 40.0
+        },
+        {
+          "article": "361.045.16.1",
+          "outsideMm": 50.0,
+          "angleDeg": 45.0,
+          "zMm": 45.0
+        },
+        {
+          "article": "363.045.16.1",
+          "outsideMm": 56.0,
+          "angleDeg": 45.0,
+          "zMm": 45.0
+        },
+        {
+          "article": "364.045.16.1",
+          "outsideMm": 63.0,
+          "angleDeg": 45.0,
+          "zMm": 50.0
+        },
+        {
+          "article": "365.045.16.1",
+          "outsideMm": 75.0,
+          "angleDeg": 45.0,
+          "zMm": 50.0
+        },
+        {
+          "article": "366.045.16.1",
+          "outsideMm": 90.0,
+          "angleDeg": 45.0,
+          "zMm": 55.0
+        },
+        {
+          "article": "367.045.16.1",
+          "outsideMm": 110.0,
+          "angleDeg": 45.0,
+          "zMm": 60.0
+        },
+        {
+          "article": "368.045.16.1",
+          "outsideMm": 125.0,
+          "angleDeg": 45.0,
+          "zMm": 65.0
+        },
+        {
+          "article": "369.045.16.1",
+          "outsideMm": 160.0,
+          "angleDeg": 45.0,
+          "zMm": 69.0
+        },
+        {
+          "article": "370.045.16.1",
+          "outsideMm": 200.0,
+          "angleDeg": 45.0,
+          "zMm": 180.0
+        },
+        {
+          "article": "361.088.16.1",
+          "outsideMm": 50.0,
+          "angleDeg": 88.5,
+          "zMm": 60.0
+        },
+        {
+          "article": "363.088.16.1",
+          "outsideMm": 56.0,
+          "angleDeg": 88.5,
+          "zMm": 65.0
+        },
+        {
+          "article": "364.088.16.1",
+          "outsideMm": 63.0,
+          "angleDeg": 88.5,
+          "zMm": 70.0
+        },
+        {
+          "article": "365.088.16.1",
+          "outsideMm": 75.0,
+          "angleDeg": 88.5,
+          "zMm": 75.0
+        },
+        {
+          "article": "366.088.16.1",
+          "outsideMm": 90.0,
+          "angleDeg": 88.5,
+          "zMm": 80.0
+        },
+        {
+          "article": "367.088.16.1",
+          "outsideMm": 110.0,
+          "angleDeg": 88.5,
+          "zMm": 95.0
+        },
+        {
+          "article": "368.088.16.1",
+          "outsideMm": 125.0,
+          "angleDeg": 88.5,
+          "zMm": 100.0
+        },
+        {
+          "article": "369.088.16.1",
+          "outsideMm": 160.0,
+          "angleDeg": 88.5,
+          "zMm": 120.0
         }
       ]
     }

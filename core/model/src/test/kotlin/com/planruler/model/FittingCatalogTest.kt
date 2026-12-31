@@ -32,7 +32,10 @@ class FittingCatalogTest {
     }
 
     @Test fun onlyTheCorrectSocketFittingCanSupplyAnOffset() {
-        ElbowCatalog.entries.forEach { elbow ->
+        // The fitting reference covers supply systems; drainage bends exist only as offset elbows.
+        val (drainage, supply) = ElbowCatalog.entries.partition { it.family == "geberit-pe" }
+        assertTrue(drainage.isNotEmpty() && drainage.all { FittingCatalog.forElbow(it) == null })
+        supply.forEach { elbow ->
             val row = requireNotNull(FittingCatalog.forElbow(elbow)) { elbow.toString() }
             assertFalse(row.isSpigot)
             assertEquals(elbow.zMm, row.dimensions["Z"])

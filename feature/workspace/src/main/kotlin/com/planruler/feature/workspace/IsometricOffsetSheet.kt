@@ -21,6 +21,7 @@ import com.planruler.model.IsoPipeSpec
 import com.planruler.model.PressSpacing
 import com.planruler.model.SwissPipeLibrary
 import com.planruler.model.ElbowCatalog
+import com.planruler.model.FittingCatalog
 import com.planruler.designsystem.component.OffsetPipeBar
 import com.planruler.designsystem.component.FittingBrowser
 import com.planruler.designsystem.component.OffsetPipeProfile
@@ -127,7 +128,8 @@ internal fun IsoOffsetSheet(
                             contentPadding = PaddingValues(horizontal = 2.dp)) {
                             Text((if (autoZ) "✓ " else "") + sizes.catalogue + " · " + sizes.fitting(elbow))
                         }
-                        OutlinedButton({ readingFitting = true }, Modifier.testTag("iso-fitting-details"),
+                        // Drainage bends are not in the supply fitting reference.
+                        if (FittingCatalog.forElbow(elbow) != null) OutlinedButton({ readingFitting = true }, Modifier.testTag("iso-fitting-details"),
                             shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 10.dp)) {
                             Text(copy.details + " ›")
                         }
@@ -200,7 +202,8 @@ internal fun IsoOffsetSheet(
                         if (withCuts) Text("A = ${displayLength(plan.cuts[0])} ${sizes.mm} · B = ${displayLength(plan.cuts[2])} ${sizes.mm}",
                             style = MaterialTheme.typography.bodySmall)
                         val distanceLabel = if (plan.geometry.rollDeg > 0.0) "T" else "H"
-                        Text("$distanceLabel = ${displayLength(plan.geometry.offsetMm)} ${sizes.mm} · X = ${displayLength(plan.geometry.advanceMm)} ${sizes.mm}",
+                        Text("$distanceLabel = ${displayLength(plan.geometry.offsetMm)} ${sizes.mm} · X = ${displayLength(plan.geometry.advanceMm)} ${sizes.mm}" +
+                            if (withCuts) " · L = ${displayLength(plan.geometry.travelMm)} ${sizes.mm}" else "",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }

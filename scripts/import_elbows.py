@@ -14,7 +14,7 @@ DOCS = ROOT / 'docs/catalog'
 OUTPUT = ROOT / 'core/model/src/main/kotlin/com/planruler/model/ImportedElbows.kt'
 
 
-def geberit(html):
+def geberit(html, dimension='Z'):
     chunks = []
     for m in re.finditer(r'self\.__next_f\.push\((.*?)\)</script>', html):
         chunks.extend(x for x in json.loads(m[1]) if isinstance(x, str))
@@ -32,7 +32,11 @@ def geberit(html):
             return number(a['values'][0]['value'])
 
         # L and Z are different. Only the published Z is a centre-to-pipe-end deduction.
-        yield article['id'], read('d, ø', 'mm'), read('arc', '°'), round(10 * read('Z', 'cm'), 5)
+        # Butt-welded PE bends have no socket: their leg X runs from the axis intersection to
+        # the welded face. Bends with a second, different leg (X1) have no single deduction.
+        if dimension == 'X' and any(key.startswith('X') and key != 'X' for key in attrs):
+            raise ValueError(f"Two different legs for {article['id']}")
+        yield article['id'], read('d, ø', 'mm'), read('arc', '°'), round(10 * read(dimension, 'cm'), 5)
 
 
 def nussbaum(html):
@@ -57,8 +61,9 @@ def parse(source, offline):
             file.write_bytes(response.read())
     data = file.read_bytes()
     rows = []
-    extractor = geberit if url.startswith('https://catalog.geberit.ch/') else nussbaum
-    for article, outside, angle, z in extractor(data.decode('utf-8')):
+    html = data.decode('utf-8')
+    table = geberit(html, source.get('dimension', 'Z')) if url.startswith('https://catalog.geberit.ch/') else nussbaum(html)
+    for article, outside, angle, z in table:
         if not (0 < angle <= 90 and 0 < z < 1000 and 0 < outside <= 500):
             raise ValueError((url, article, outside, angle, z))
         rows.append(dict(article=article, outsideMm=outside, angleDeg=angle, zMm=z))

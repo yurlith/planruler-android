@@ -32,10 +32,10 @@ the exact source URL are retained in saved isometric pipe specifications.
 
 ## Two-socket elbows
 
-The 14 December 2026 import adds 182 distinct combinations of system, series,
-outside diameter and angle from 13 Swiss product tables. Of these, 123 are
-Geberit FlowFit, Mepla, PushFit ML or Mapress and 59 are Nussbaum Optipress
-or Optiflex. Each record has an article number, a product page and the published
+The import, last checked on 31 December 2026, holds 200 distinct combinations of
+system, series, outside diameter and angle from 14 Swiss product tables. Of these,
+123 are Geberit FlowFit, Mepla, PushFit ML or Mapress, 18 are butt-welded Geberit PE
+bends (45° and 88.5°) and 59 are Nussbaum Optipress or Optiflex. Each record has an article number, a product page and the published
 Z from the intersection of the axes to the end of the inserted pipe. Geberit
 publishes these Z values in centimetres. The importer converts them to millimetres.
 The Nussbaum tables give z in millimetres. The separate angle and compatibility
@@ -49,7 +49,10 @@ insert is 500 / sin(45°) − 46 = 661.1 mm to one decimal place.
 
 Only exact matches have automatic Z. The pipe must match a catalogue entry
 including its wall. A different angle, a custom dimension or a product without
-a verified Z (including PE drainage) still supports axis geometry. Check the
+a verified Z still supports axis geometry. For Geberit PE the deduction is the leg X,
+from the axis intersection to the welded face; the length lost in the weld is not
+included and can be entered as the joint allowance. Silent-db20 bends publish two
+different legs, X and X1, so they are not used until the drawing is checked. Check the
 actual fitting article before using a cut dimension. Steel 3D bend radii are
 a separate explicit calculation.
 
