@@ -28,6 +28,8 @@ this review stay open and are marked "reported". The previous checklist, for the
 - [x] Debug and preview APK build, install and run without crashes
 - [ ] Full UI test suite: 80 of 89 passed; the two plan failures were fixed later, and six of the
       other seven also fail without these changes (some look for screens removed in 1.7.0)
+- [x] Backup from 2.3.0 (`com.planruler.field`) restores in 1.16.0: projects, scale, measurements, 3D job
+- [ ] "Locate file" reconnects a restored project to its PDF or photo
 - [ ] Same checks on the final commit, including Z, height and angles in the 3D editor
 
 ## Reported in PR 7, not repeated here
@@ -44,7 +46,7 @@ this review stay open and are marked "reported". The previous checklist, for the
 
 ## Owner steps
 
-- [ ] Projects moved from the 2.x test app (`com.planruler.field`) with a backup
+- [ ] The owner's projects moved from the 2.x test app with a backup
 - [ ] Merge the release branch into `main`, then tag `v1.16.0` (the F-Droid recipe refers to this tag)
 - [ ] Minified release APK and AAB signed with the owner's key
 - [ ] Signature verified with `apksigner`, certificate matches the published 1.5.0 APK

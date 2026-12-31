@@ -551,6 +551,39 @@ class WorkspaceViewModel(
         }
     }
 
+    /** Reconnects a project whose file is gone, for example after a restored backup, to a chosen copy. */
+    fun relinkDocument(uri: String, mimeType: String) {
+        val state = ui.value
+        val project = state.project ?: return
+        if (state.loading || state.renderedPage != null) return
+        val lost = project.currentPageSource(project.selectedPage)?.documentUri ?: return
+        mutableUi.value = state.copy(loading = true)
+        viewModelScope.launch {
+            val opened = when (val result = documents.open(uri)) {
+                is DocumentResult.Error -> {
+                    mutableUi.value = ui.value.copy(loading = false, message = UiMessage.Document(result.error))
+                    return@launch
+                }
+                is DocumentResult.Ok -> result.value
+            }
+            val relinked = (ui.value.project ?: project).relinkDocument(
+                lostUri = lost,
+                newUri = uri,
+                newMimeType = documentMimeType(opened.mimeType, mimeType),
+                newPages = opened.pages,
+            )
+            if (relinked == null) {
+                documents.close(opened.id)
+                mutableUi.value = ui.value.copy(loading = false, message = UiMessage.DifferentFile)
+                return@launch
+            }
+            openDocuments.put(uri, opened)?.let { documents.close(it.id) }
+            mutableUi.value = ui.value.copy(project = relinked, thumbnails = emptyMap(), message = null)
+            persistCriticalChange()
+            render(relinked.selectedPage)
+        }
+    }
+
     fun preparePageRevision(uri: String, mimeType: String) {
         val project = ui.value.project ?: return
         if (ui.value.renderedPage == null || ui.value.pendingRevision != null) return

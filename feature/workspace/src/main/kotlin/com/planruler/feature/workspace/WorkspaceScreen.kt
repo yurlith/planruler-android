@@ -101,6 +101,7 @@ fun WorkspaceScreen(
     onBack: () -> Unit,
     onExport: (ExportFormat, ExportPageSelection, Int, Int) -> Unit,
     onImportRevision: () -> Unit,
+    onLocateFile: () -> Unit,
     onCalculateAssembly: () -> Unit,
     onExportIsometric: (IsometricExportFormat) -> Unit = {},
     openIsometricInitially: Boolean = false,
@@ -806,11 +807,19 @@ fun WorkspaceScreen(
                     },
                 )
                 else -> ElevatedCard(Modifier.align(Alignment.Center).padding(Space.x6)) {
-                    Text(
-                        ui.fatal?.let(text::message) ?: text.noPage,
-                        Modifier.padding(Space.x6),
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                    Column(Modifier.padding(Space.x6)) {
+                        Text(
+                            ui.fatal?.let(text::message) ?: text.noPage,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        if (ui.project != null && ui.fatal is UiMessage.Document) {
+                            Text(text.locateFileHint, Modifier.padding(top = Space.x2))
+                            TextButton(
+                                onClick = onLocateFile,
+                                modifier = Modifier.align(Alignment.End).testTag("workspace-locate-file"),
+                            ) { Text(text.locateFile) }
+                        }
+                    }
                 }
             }
 

@@ -3,6 +3,9 @@ package com.planruler.designsystem.localization
 // Copy that used to fall back to English: drawing PDF, field pack, part schedule and confirmations.
 
 internal val addedGermanUi: Map<String, String> = mapOf(
+    "This is a different file: the page size does not match. Choose the same PDF or photo." to "Das ist eine andere Datei: Die Seitengrösse stimmt nicht überein. Wählen Sie dasselbe PDF oder Foto.",
+    "Locate file" to "Datei auswählen",
+    "Measurements and scale are kept. Choose the same PDF or photo and the plan opens again." to "Messungen und Massstab bleiben erhalten. Wählen Sie dasselbe PDF oder Foto, dann öffnet sich der Plan wieder.",
     "Offset with two elbows" to "Etage mit zwei Bögen",
     "CHECKED" to "GEPRÜFT",
     "Contents" to "Inhalt",
@@ -58,6 +61,9 @@ internal val addedGermanUi: Map<String, String> = mapOf(
 )
 
 internal val addedPolishUi: Map<String, String> = mapOf(
+    "This is a different file: the page size does not match. Choose the same PDF or photo." to "To inny plik: rozmiar stron się nie zgadza. Wybierz ten sam PDF lub to samo zdjęcie.",
+    "Locate file" to "Wskaż plik",
+    "Measurements and scale are kept. Choose the same PDF or photo and the plan opens again." to "Pomiary i skala są zachowane. Wybierz ten sam PDF lub to samo zdjęcie, a plan otworzy się ponownie.",
     "Offset with two elbows" to "Odsadzka z dwóch kolan",
     "CHECKED" to "SPRAWDZONE",
     "Contents" to "Zawartość",
@@ -113,6 +119,9 @@ internal val addedPolishUi: Map<String, String> = mapOf(
 )
 
 internal val addedFrenchUi: Map<String, String> = mapOf(
+    "This is a different file: the page size does not match. Choose the same PDF or photo." to "C'est un autre fichier : la taille des pages ne correspond pas. Choisissez le même PDF ou la même photo.",
+    "Locate file" to "Choisir le fichier",
+    "Measurements and scale are kept. Choose the same PDF or photo and the plan opens again." to "Les mesures et l'échelle sont conservées. Choisissez le même PDF ou la même photo pour rouvrir le plan.",
     "Offset with two elbows" to "Baïonnette à deux coudes",
     "CHECKED" to "VÉRIFIÉ",
     "Contents" to "Contenu",
@@ -170,6 +179,9 @@ internal val addedFrenchUi: Map<String, String> = mapOf(
 )
 
 internal val addedItalianUi: Map<String, String> = mapOf(
+    "This is a different file: the page size does not match. Choose the same PDF or photo." to "È un altro file: le dimensioni delle pagine non corrispondono. Scegli lo stesso PDF o la stessa foto.",
+    "Locate file" to "Indica il file",
+    "Measurements and scale are kept. Choose the same PDF or photo and the plan opens again." to "Misure e scala sono conservate. Scegli lo stesso PDF o la stessa foto per riaprire il piano.",
     "Offset with two elbows" to "Sfalsamento con due curve",
     "CHECKED" to "VERIFICATO",
     "Contents" to "Contenuto",

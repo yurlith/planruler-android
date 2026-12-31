@@ -643,6 +643,36 @@ fun PlanProject.currentPageSource(pageIndex: Int): RevisionPageSource? {
     )
 }
 
+/**
+ * Points every page that used [lostUri] at another copy of the same file. Measurements are stored
+ * in page coordinates, so a file whose used pages have another size is refused with null.
+ */
+fun PlanProject.relinkDocument(
+    lostUri: String,
+    newUri: String,
+    newMimeType: String,
+    newPages: List<PageMetadata>,
+): PlanProject? {
+    val used = pageRevisions.flatMap { listOf(it.previousSource, it.currentSource) } +
+        pages.indices.mapNotNull { currentPageSource(it) }
+    val fits = used.filter { it.documentUri == lostUri }.all { source ->
+        val page = newPages.getOrNull(source.sourcePageIndex)
+        page != null && page.coordinateUnit == source.metadata.coordinateUnit &&
+            kotlin.math.abs(page.width - source.metadata.width) <= 1.0 &&
+            kotlin.math.abs(page.height - source.metadata.height) <= 1.0
+    }
+    if (!fits) return null
+    fun RevisionPageSource.relinked() =
+        if (documentUri == lostUri) copy(documentUri = newUri, mimeType = newMimeType) else this
+    return copy(
+        documentUri = if (documentUri == lostUri) newUri else documentUri,
+        mimeType = if (documentUri == lostUri) newMimeType else mimeType,
+        pageRevisions = pageRevisions.map {
+            it.copy(previousSource = it.previousSource.relinked(), currentSource = it.currentSource.relinked())
+        },
+    )
+}
+
 fun carryMeasurementsToRevision(
     measurements: List<Measurement>,
     pageIndex: Int,

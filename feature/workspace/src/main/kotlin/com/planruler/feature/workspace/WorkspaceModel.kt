@@ -130,6 +130,7 @@ sealed interface UiMessage {
     data object ProjectMissing : UiMessage
     data object ProjectUnreadable : UiMessage
     data object ProjectNotCreated : UiMessage
+    data object DifferentFile : UiMessage
     data object ExportDone : UiMessage
     data object ExportFailed : UiMessage
     data object CalibrationSaved : UiMessage
@@ -618,6 +619,10 @@ class Wt(private val language: AppLanguage) {
         UiMessage.ProjectMissing -> t("Проект не выбран", "No project selected")
         UiMessage.ProjectUnreadable -> t("Не удалось открыть проект", "The project could not be opened")
         UiMessage.ProjectNotCreated -> t("Не удалось создать проект", "Could not create the project")
+        UiMessage.DifferentFile -> t(
+            "Это другой файл: размер страниц не совпадает. Выберите тот же PDF или фото.",
+            "This is a different file: the page size does not match. Choose the same PDF or photo.",
+        )
         UiMessage.ExportDone -> exportDone
         UiMessage.ExportFailed -> exportFailed
         UiMessage.CalibrationSaved -> calibrationSaved
@@ -815,6 +820,12 @@ class Wt(private val language: AppLanguage) {
     )
     val elbowsShort get() = t("отв.", "elb.")
     val risePoint get() = t("Точка", "Point")
+
+    val locateFile get() = t("Указать файл", "Locate file")
+    val locateFileHint get() = t(
+        "Замеры и масштаб сохранены. Выберите тот же PDF или фото, и план откроется снова.",
+        "Measurements and scale are kept. Choose the same PDF or photo and the plan opens again.",
+    )
 
     fun documentError(error: DocumentError): String = when (error) {
         DocumentError.UnsupportedFormat -> t("Выберите файл PDF, PNG или JPEG.", "Choose a PDF, PNG or JPEG file.")

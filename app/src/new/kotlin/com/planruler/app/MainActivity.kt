@@ -321,6 +321,7 @@ private fun PlanRulerRoot(
                 SettingsScreen(
                     settings = settings,
                     onSettings = onSettings,
+                    appVersion = BuildConfig.VERSION_NAME,
                     modifier = modifier,
                     backupStatus = backupStatus,
                     onExportBackup = { password ->
@@ -411,6 +412,17 @@ private fun PlanRulerRoot(
                 vm.preparePageRevision(it.toString(), thisMimeType(context, it.toString()))
             }
         }
+        val fileLocator = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        it,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
+                vm.relinkDocument(it.toString(), thisMimeType(context, it.toString()))
+            }
+        }
         androidx.compose.runtime.key(key) {
             WorkspaceScreen(
                 viewModel = vm,
@@ -460,6 +472,9 @@ private fun PlanRulerRoot(
                 },
                 onImportRevision = {
                     revisionImporter.launch(arrayOf("application/pdf", "image/png", "image/jpeg"))
+                },
+                onLocateFile = {
+                    fileLocator.launch(arrayOf("application/pdf", "image/png", "image/jpeg"))
                 },
                 onCalculateAssembly = {
                     projectsInitialTab = ProjectsTab.WORKSHOP

@@ -278,6 +278,31 @@ class PlanRulerDocumentJourneysTest {
         return label.substringBefore(' ').toInt()
     }
 
+    /** A restored backup carries no PDF: the project must accept the same file from another place. */
+    @Test
+    fun lostPdfIsLocatedAgainWithoutRestart() {
+        val stamp = System.currentTimeMillis()
+        val original = openWithSystemSaf("lost-$stamp.pdf", "application/pdf", twoPagePdf())
+        context.contentResolver.delete(original, null, null)
+        // The view model survives recreation and would keep the opened document.
+        compose.activityRule.scenario.onActivity { it.viewModelStore.clear() }
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(20_000) {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag("workspace-locate-file")).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val copy = "found-$stamp.pdf"
+        seedDownload(copy, "application/pdf", twoPagePdf())
+        compose.onNodeWithTag("workspace-locate-file").performClick()
+        selectFromSystemPicker(copy)
+        waitForCanvas()
+        compose.onNodeWithText("Page 1/2", substring = true).assertIsDisplayed()
+
+        compose.activityRule.scenario.onActivity { it.viewModelStore.clear() }
+        compose.activityRule.scenario.recreate()
+        waitForCanvas()
+    }
+
     @Test
     fun corruptPdfJourneyShowsTypedErrorAndReturnsSafely() {
         openWithSystemSaf(

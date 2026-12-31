@@ -55,6 +55,7 @@ const val SettingsListTag = "pr:settings:list"
 fun SettingsScreen(
     settings: AppSettings,
     onSettings: (AppSettings) -> Unit,
+    appVersion: String,
     modifier: Modifier = Modifier,
     backupStatus: String? = null,
     onExportBackup: (String) -> Unit = {},
@@ -231,7 +232,7 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text.version,
+                    "PlanRuler $appVersion",
                     Modifier.padding(horizontal = Space.x4, vertical = Space.x4),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -392,7 +393,6 @@ class St(private val currentLanguage: AppLanguage) {
             "Все документы обрабатываются локально. Приложение не загружает проекты на сервер и не требует аккаунта.",
             "Everything is processed locally. The app uploads nothing and needs no account.",
         )
-    val version get() = "PlanRuler 1.5.1"
 
     fun themeLabel(theme: ThemePreference) = when (theme) {
         ThemePreference.SYSTEM -> t("Системная", "System")
