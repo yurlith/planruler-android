@@ -2,6 +2,7 @@ package com.planruler.app
 
 import android.os.Looper
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
@@ -25,6 +27,7 @@ import com.planruler.model.PlanProject
 import com.planruler.model.ProjectId
 import com.planruler.model.ViewportState
 import com.planruler.project.api.ProjectResult
+import com.planruler.testing.pdf.HostPdf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -155,6 +158,8 @@ class PlanScaleScreenshotTest {
         requireNotNull(javaClass.getResourceAsStream("/plans/${plan.file}")).use { input ->
             pdf.outputStream().use(input::copyTo)
         }
+        // The first page PDFBox draws indexes the host's fonts, which takes seconds.
+        HostPdf(pdf.readBytes()).use { it.render(0, 8, 8, floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)) }
         app.getSharedPreferences("planruler-settings", 0).edit().clear()
             .putString("language", "RUSSIAN")
             .putStringSet("coach_seen", setOf("coach-zoom", "coach-calibration"))
@@ -196,7 +201,8 @@ class PlanScaleScreenshotTest {
 
     private fun measure(from: DocPoint, to: DocPoint, name: String) {
         settle { !exists(hasTestTag(PlanRulerTestTags.CalibrationSheet)) }
-        compose.onNode(hasTestTag(PlanRulerTestTags.tool("DISTANCE"))).performClick()
+        // A touch here is taken for a long press by the hand-driven clock and opens "More".
+        compose.onNode(hasTestTag(PlanRulerTestTags.tool("DISTANCE"))).performSemanticsAction(SemanticsActions.OnClick)
         settle()
         drag(from, to, "$name-magnifier")
         settle { stored()?.measurements?.isNotEmpty() == true }

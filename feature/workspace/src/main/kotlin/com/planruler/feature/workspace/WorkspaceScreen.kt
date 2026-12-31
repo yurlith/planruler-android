@@ -178,6 +178,9 @@ fun WorkspaceScreen(
     }
     LaunchedEffect(engine.calibration) { scaleWarned = false }
     LaunchedEffect(viewport, canvasSize, ui.renderedPage) {
+        // Until the page is drawn the viewport is a placeholder; saving it would replace the
+        // zoom and position the project was left with.
+        if (ui.renderedPage == null) return@LaunchedEffect
         // Keep gesture frames local. Persisting and rendering tiles on every pointer
         // event caused a StateFlow/project copy, autosave and render cancellation loop.
         delay(VIEWPORT_SETTLE_MS)
