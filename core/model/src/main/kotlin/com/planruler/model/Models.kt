@@ -1,10 +1,7 @@
 package com.planruler.model
 
 import kotlinx.serialization.Serializable
-import kotlin.math.ceil
 import kotlin.math.hypot
-import kotlin.math.log2
-import kotlin.math.pow
 
 @Serializable
 @JvmInline value class ProjectId(val value: String)
@@ -32,12 +29,6 @@ data class ViewportState(
     val centerY: Double = 0.0,
 )
 
-/** Stable power-of-two scale used by the deep-zoom tile cache. */
-fun quantizedRenderScale(zoom: Double): Double {
-    val safeZoom = zoom.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
-    return 2.0.pow(ceil(log2(safeZoom))).coerceIn(0.01, 64.0)
-}
-
 /**
  * Reversible transform whose stored center is in document coordinates.
  * Resizing the screen therefore does not move the viewed document center.
@@ -47,7 +38,7 @@ data class ViewportTransform(
     val viewportHeight: Double,
     val state: ViewportState,
     val minZoom: Double = 0.000001,
-    val maxZoom: Double = 32.0,
+    val maxZoom: Double = 64.0,
 ) {
     private val zoom = (state.zoom.takeIf { it.isFinite() && it > 0.0 } ?: 1.0).coerceIn(minZoom, maxZoom)
     fun screenToDocument(point: ScreenPoint) = DocPoint(

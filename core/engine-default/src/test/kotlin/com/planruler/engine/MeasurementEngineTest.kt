@@ -122,18 +122,6 @@ class MeasurementEngineTest {
         assertTrue(panned.zoom.isFinite() && panned.centerX.isFinite() && panned.centerY.isFinite())
     }
 
-    @Test fun `nearby zoom frames reuse one sharp render bucket`() {
-        assertEquals(2.0, quantizedRenderScale(1.01), 0.0)
-        assertEquals(2.0, quantizedRenderScale(1.37), 0.0)
-        assertEquals(2.0, quantizedRenderScale(2.0), 0.0)
-        listOf(0.13, 0.75, 1.01, 3.2, 31.9).forEach { zoom ->
-            val renderScale = quantizedRenderScale(zoom)
-            assertTrue(renderScale >= zoom)
-            assertTrue(renderScale < zoom * 2.0)
-        }
-        assertEquals(1.0, quantizedRenderScale(Double.NaN), 0.0)
-    }
-
     @Test fun `recalibration recomputes and undo restores`() {
         val engine = engine()
         engine.calibrateByReference(DocPoint(0.0, 0.0), DocPoint(100.0, 0.0), 1.0, LengthUnit.METER)

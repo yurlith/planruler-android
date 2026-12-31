@@ -3,6 +3,7 @@ package com.planruler.feature.projects
 import com.planruler.designsystem.component.PipeIllustration
 import com.planruler.designsystem.component.PipeGlyph
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -148,6 +149,16 @@ fun ProjectsScreen(
                     it
                 }
             }
+    }
+
+    // Back walks up the shell (search, then menu settings, then Home) before leaving the app.
+    // Screens inside a tab register their own handlers later, so they still go first.
+    BackHandler(enabled = searching || menuSettingsOpen || tab != ProjectsTab.HOME) {
+        when {
+            searching -> { searching = false; query = "" }
+            menuSettingsOpen -> menuSettingsOpen = false
+            else -> tab = ProjectsTab.HOME
+        }
     }
 
     val compactCalculator = tab == ProjectsTab.WORKSHOP && LocalConfiguration.current.screenHeightDp < 650
