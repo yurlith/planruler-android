@@ -24,9 +24,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
-import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sqrt
 
 data class PageThumbnail(val width: Int, val height: Int, val argb: IntArray) {
@@ -41,6 +38,10 @@ fun Measurement.matches(filter: RevisionMeasurementFilter): Boolean = when (filt
     RevisionMeasurementFilter.REVISION -> revisionId != null
     RevisionMeasurementFilter.NEEDS_REVIEW -> reviewStatus == MeasurementReviewStatus.NEEDS_REVIEW
 }
+
+/** The gateway looked inside the file; the caller only guessed, so its hint is a fallback. */
+internal fun documentMimeType(detected: String, hint: String): String =
+    detected.takeUnless { it.isBlank() || it.endsWith("/*") } ?: hint.ifBlank { detected }
 
 data class PendingPageRevision(
     val documentUri: String,
@@ -137,7 +138,7 @@ class WorkspaceViewModel(
                     createdAtEpochMs = now,
                     modifiedAtEpochMs = now,
                     documentUri = uri,
-                    mimeType = mime.ifBlank { opened.value.mimeType },
+                    mimeType = documentMimeType(opened.value.mimeType, mime),
                     pages = opened.value.pages,
                     displayUnit = settings.defaultUnit,
                     calibration = blankCalibration,
@@ -376,42 +377,32 @@ class WorkspaceViewModel(
         }
         tileJob = viewModelScope.launch {
             delay(TILE_DEBOUNCE_MS)
-            val transform = ViewportTransform(canvasWidth.toDouble(), canvasHeight.toDouble(), viewport)
-            val topLeft = transform.screenToDocument(ScreenPoint(0.0, 0.0))
-            val bottomRight = transform.screenToDocument(
-                ScreenPoint(canvasWidth.toDouble(), canvasHeight.toDouble()),
-            )
-            // A stable power-of-two render scale makes adjacent pinch frames reuse the
-            // same tile boundaries and LRU-cache keys. It is never below display zoom.
-            val renderScale = quantizedRenderScale(viewport.zoom)
-            val step = TILE_PIXELS / renderScale
-            if (step <= 0.0 || !step.isFinite()) return@launch
-            val firstColumn = floor(max(0.0, topLeft.x) / step).toInt()
-            val lastColumn = floor(min(page.source.width, bottomRight.x) / step).toInt()
-            val firstRow = floor(max(0.0, topLeft.y) / step).toInt()
-            val lastRow = floor(min(page.source.height, bottomRight.y) / step).toInt()
-            if (lastColumn < firstColumn || lastRow < firstRow) return@launch
-
+            val plan = viewportTilePlan(
+                viewport = viewport,
+                canvasWidth = canvasWidth,
+                canvasHeight = canvasHeight,
+                pageWidth = page.source.width,
+                pageHeight = page.source.height,
+            ) ?: return@launch
+            // Earlier tiles stay underneath until their replacements arrive, so a pan or a
+            // zoom step never flashes the blurry page render.
+            val previous = tilesToKeepUnder(ui.value.tiles, plan)
             val rendered = mutableListOf<RenderedTile>()
-            outer@ for (row in firstRow..lastRow) {
-                for (column in firstColumn..lastColumn) {
-                    if (rendered.size >= TILE_LIMIT) break@outer
-                    val result = gateway.renderTile(
-                        document.id,
-                        TileRequest(
-                            pageIndex = page.pageIndex,
-                            left = column * step,
-                            top = row * step,
-                            right = min((column + 1) * step, page.source.width),
-                            bottom = min((row + 1) * step, page.source.height),
-                            scale = renderScale,
-                        ),
-                    )
-                    if (result is DocumentResult.Ok) {
-                        rendered += result.value
-                        // Publish as they arrive: a partially sharpened page beats a blank wait.
-                        mutableUi.value = ui.value.copy(tiles = rendered.toList())
-                    }
+            plan.cells.forEach { cell ->
+                val result = gateway.renderTile(
+                    document.id,
+                    TileRequest(
+                        pageIndex = page.pageIndex,
+                        left = cell.left,
+                        top = cell.top,
+                        right = cell.right,
+                        bottom = cell.bottom,
+                        scale = plan.scale,
+                    ),
+                )
+                if (result is DocumentResult.Ok) {
+                    rendered += result.value
+                    mutableUi.value = ui.value.copy(tiles = previous + rendered)
                 }
             }
             mutableUi.value = ui.value.copy(tiles = rendered.toList())
@@ -526,7 +517,7 @@ class WorkspaceViewModel(
                 is DocumentResult.Ok -> mutableUi.value = ui.value.copy(
                     pendingRevision = PendingPageRevision(
                         documentUri = uri,
-                        mimeType = mimeType.ifBlank { sourceDocument.mimeType },
+                        mimeType = documentMimeType(sourceDocument.mimeType, mimeType),
                         document = sourceDocument,
                         sourcePageIndex = 0,
                         renderedPage = rendered.value,
@@ -1064,12 +1055,12 @@ class WorkspaceViewModel(
         openDocuments.clear()
     }
 
-    private companion object {
+    internal companion object {
         const val THUMBNAIL_LIMIT = 24
-        const val TILE_PIXELS = 512.0
+        const val TILE_PIXELS = 1024.0
         const val TILE_LIMIT = 12
         const val TILE_DEBOUNCE_MS = 180L
         /** Below this the page render is already sharper than the screen asks for. */
-        const val TILE_TRIGGER = 1.2
+        const val TILE_TRIGGER = 1.0
     }
 }

@@ -108,6 +108,8 @@ class PlanRulerDocumentJourneysTest {
             compose.onAllNodes(hasText("Calibration saved")).fetchSemanticsNodes().isEmpty()
         }
 
+        // A plan opens in the Navigate tool; the template bar belongs to the drawing tools.
+        compose.onNodeWithTag(PlanRulerTestTags.tool("DISTANCE")).performClick()
         compose.onNodeWithTag(PlanRulerTestTags.TemplatesOpen).performClick()
         compose.waitUntil(5_000) {
             runCatching {
@@ -194,7 +196,7 @@ class PlanRulerDocumentJourneysTest {
             "Pinch must increase zoom without losing the gesture: before=$zoomBefore after=$zoomAfter",
             zoomAfter > zoomBefore,
         )
-        compose.onNodeWithText("Fit page").performClick()
+        compose.onNodeWithContentDescription("Fit page").performClick()
 
         compose.onNodeWithTag(PlanRulerTestTags.IndicatorScale).performClick()
         compose.onNodeWithText("By a known distance").performClick()
@@ -264,7 +266,7 @@ class PlanRulerDocumentJourneysTest {
     }
 
     private fun visibleZoomPercent(): Int {
-        val zoomLabel = hasText("%", substring = true).and(hasClickAction().not())
+        val zoomLabel = hasText("%", substring = true)
         val node = compose.onAllNodes(zoomLabel).fetchSemanticsNodes()
             .first { semantics ->
                 semantics.config.contains(SemanticsProperties.Text) &&
