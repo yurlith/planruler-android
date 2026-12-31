@@ -108,6 +108,8 @@ class PlanRulerDocumentJourneysTest {
             compose.onAllNodes(hasText("Calibration saved")).fetchSemanticsNodes().isEmpty()
         }
 
+        // A plan opens in the Navigate tool; the template bar belongs to the drawing tools.
+        compose.onNodeWithTag(PlanRulerTestTags.tool("DISTANCE")).performClick()
         compose.onNodeWithTag(PlanRulerTestTags.TemplatesOpen).performClick()
         compose.waitUntil(5_000) {
             runCatching {
