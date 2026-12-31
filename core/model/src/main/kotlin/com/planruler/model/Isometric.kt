@@ -144,6 +144,8 @@ data class IsometricSheet(
     val createdAtEpochMs: Long,
     val modifiedAtEpochMs: Long,
     val gridStyle: IsoGridStyle = IsoGridStyle.ISOMETRIC,
+    /** Z dimensions of the fittings, written next to their joints. */
+    val showTakeouts: Boolean = true,
 )
 
 /**

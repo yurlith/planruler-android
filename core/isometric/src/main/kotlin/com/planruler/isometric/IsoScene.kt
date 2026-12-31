@@ -19,7 +19,7 @@ import kotlin.math.sin
 
 enum class IsoWeight { THICK, MEDIUM, THIN }
 
-enum class IsoRole { PIPE, SYMBOL, FITTING, DIMENSION, ELEVATION, TAG, LABEL, PREVIEW }
+enum class IsoRole { PIPE, SYMBOL, FITTING, DIMENSION, ELEVATION, TAG, LABEL, PREVIEW, TAKEOUT }
 
 enum class IsoTextAlign { START, CENTER, END }
 
@@ -78,6 +78,7 @@ data class IsoSceneStyle(
     val inkArgb: Long = 0xFF1F2937,
     val selectionArgb: Long = 0xFF2563EB,
     val previewArgb: Long = 0xFF0EA5E9,
+    val takeoutArgb: Long = 0xFF00695C,
 ) {
     companion object {
         /** Sizes that stay the same number of pixels at [pxPerMm] (screen pixels per drawing mm). */
@@ -106,6 +107,9 @@ interface IsoLabeler {
     fun length(mm: Double): String
     fun elevation(mm: Double): String
     fun pipeTag(spec: IsoPipeSpec): String?
+    /** Z of a fitting; [symbol] is the manufacturer's (Z, Z1, Z2…). Fractions are kept. */
+    fun takeout(symbol: String, mm: Double): String =
+        "$symbol " + String.format(Locale.US, "%.1f", mm).removeSuffix(".0")
 }
 
 /** Language-neutral defaults: millimetres, metres for levels, DN sizes. */
@@ -294,6 +298,8 @@ object IsoSceneBuilder {
                 }
             }
         }
+        // Z belongs right at its joint, while a level mark can reach out on a leader.
+        if (sheet.showTakeouts) takeouts(network, projected, style, labeler, occupancy, strokes, texts)
         val markStrokes = mutableListOf<IsoStroke>()
         val markTexts = mutableListOf<IsoText>()
         if (sheet.showElevations) {
@@ -744,6 +750,103 @@ object IsoSceneBuilder {
                     occupancy.add(candidate)
                     return
                 }
+            }
+        }
+    }
+
+    /**
+     * Z dimensions at the joints. A joint with one value carries it once, outside the bend; a
+     * joint with several carries each value along the run it is deducted from. Values stay clear
+     * of everything already drawn and move out on a thin leader where the joint is crowded; the
+     * cut list has those that find no place at all.
+     */
+    private fun takeouts(
+        network: IsoNetwork,
+        projected: Map<IsoNodeId, P2>,
+        style: IsoSceneStyle,
+        labeler: IsoLabeler,
+        occupancy: Occupancy,
+        strokes: MutableList<IsoStroke>,
+        texts: MutableList<IsoText>,
+    ) {
+        val h = style.textHeightMm * 0.95
+        // Pipes and fittings have a body on screen, so a value keeps further from runs than from text.
+        fun put(value: String, node: IsoNodeId, center: P2, angle: Double, leader: List<P2>? = null, strict: Boolean = true): Boolean {
+            val text = IsoText(value, center, angle, h, style.takeoutArgb, IsoRole.TAKEOUT, nodeId = node)
+            val box = textBox(text)
+            val clear = occupancy.clearance(box, closed = true, cap = h * 0.3) { it.kind == Occupancy.Kind.RUN } >= h * 0.25 &&
+                occupancy.clearance(box, closed = true, cap = h) { it.kind != Occupancy.Kind.RUN } >= h * 0.8
+            if (!clear) return false
+            if (leader != null) {
+                val own = network.incident[node].orEmpty().mapTo(mutableSetOf()) { it.id }
+                val blocked = occupancy.near(leader, h * 0.15).any { item ->
+                    val counts = item.kind == Occupancy.Kind.TEXT ||
+                        (item.kind == Occupancy.Kind.RUN && item.pipeId !in own) ||
+                        (strict && item.kind == Occupancy.Kind.DIMENSION_LINE)
+                    counts && Occupancy.distance(leader, false, item) < h * 0.15
+                }
+                if (blocked) return false
+                val line = IsoStroke(leader, style.takeoutArgb, IsoWeight.THIN, IsoRole.TAKEOUT, nodeId = node)
+                strokes += line
+                occupancy.add(line)
+            }
+            texts += text
+            occupancy.add(text)
+            return true
+        }
+        val anySide = (0..12).flatMap { listOf(it * 15.0, it * -15.0) }
+        val besideRun = listOf(0.0, 180.0).flatMap { side -> (0..3).flatMap { listOf(side + it * 15.0, side - it * 15.0) } }
+        fun around(value: String, node: IsoNodeId, p: P2, preferred: P2, body: Boolean, turns: List<Double> = anySide): Boolean {
+            val width = estimateWidth(value, h)
+            for (reach in if (body) listOf(2.2, 2.7, 3.2, 3.8, 4.4) else listOf(1.1, 1.5, 2.0, 2.6, 3.2)) {
+                for (turn in turns) {
+                    val side = rotate(preferred, turn)
+                    val center = p + P2(side.x * (h * reach + width / 2.0), side.y * (h * reach + h / 2.0))
+                    if (put(value, node, center, 0.0)) return true
+                }
+            }
+            for (strict in listOf(true, false)) for (reach in listOf(4.0, 5.0, 6.5, 8.0, 10.0)) {
+                for (turn in turns) {
+                    val side = rotate(preferred, turn)
+                    val center = p + P2(side.x * (h * reach + width / 2.0), side.y * (h * reach + h / 2.0))
+                    val tip = P2(p.x.coerceIn(center.x - width / 2.0, center.x + width / 2.0), p.y.coerceIn(center.y - h * 0.7, center.y + h * 0.7))
+                    val end = tip + (p - tip).normalized() * (h * 0.25)
+                    if (put(value, node, center, 0.0, listOf(p + (end - p).normalized() * (h * 0.4), end), strict)) return true
+                }
+            }
+            return false
+        }
+        network.sheet.nodes.forEach { node ->
+            val p = projected[node.id] ?: return@forEach
+            val body = node.fitting != null
+            val arms = network.incident[node.id].orEmpty().mapNotNull { pipe ->
+                val v = (projected[network.other(pipe, node.id)] ?: return@mapNotNull null) - p
+                if (v.length < h * 2.0) null else Triple(pipe, v / v.length, v.length)
+            }
+            val values = arms.mapNotNull { arm ->
+                val end = IsoCuts.end(network, arm.first, node.id)
+                val z = end.zMm?.takeIf { end.article != null && it > 0.0 } ?: return@mapNotNull null
+                arm to labeler.takeout(end.symbol, z)
+            }
+            if (values.isEmpty()) return@forEach
+            if (values.map { it.second }.distinct().size == 1) {
+                val sum = arms.fold(P2.ZERO) { total, arm -> total + arm.second }
+                val outside = if (sum.length > 0.05) -sum.normalized() else arms.first().second.perpendicular()
+                around(values.first().second, node.id, p, outside, body)
+                return@forEach
+            }
+            values.forEach { (arm, value) ->
+                val (_, d, length) = arm
+                val half = estimateWidth(value, h) / 2.0
+                val along = listOf(2.8, 4.0, 5.5).map { half + h * it }.filter { it + half <= length * 0.6 }
+                val placed = along.any { t ->
+                    listOf(1.0, -1.0).any { side ->
+                        put(value, node.id, p + d * t + d.perpendicular() * (side * h * 1.75), readableAngle(d))
+                    }
+                }
+                // The value or its leader then starts on its own run, so it cannot be read as
+                // another port's.
+                if (!placed) around(value, node.id, p + d * minOf(h * 3.0, length * 0.45), d.perpendicular(), body = false, turns = besideRun)
             }
         }
     }

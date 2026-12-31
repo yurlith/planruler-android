@@ -107,6 +107,8 @@ class IsometricLabeler(private val language: AppLanguage) : IsoLabeler {
         }
     }
 
+    override fun takeout(symbol: String, mm: Double): String = "$symbol ${editableLength(mm)}"
+
     override fun pipeTag(spec: IsoPipeSpec): String? =
         listOfNotNull(isoSystemCode(language, spec.system), spec.nominalDiameter?.let { "DN$it" } ?: spec.outsideDiameterMm?.let { "Ø${it.toString().removeSuffix(".0")}" })
             .joinToString(" ")

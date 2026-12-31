@@ -42,6 +42,9 @@ internal class IsoCutText(private val language: AppLanguage) {
         "Measure to the flange sealing face, tee or elbow centreline, or open pipe end.",
         "Mesurer au plan de joint de la bride, à l’axe du té ou du coude, ou au bout libre du tube.",
         "Misura fino alla superficie di tenuta della flangia, all’asse del raccordo a T o della curva, o all’estremità libera.")
+    val takeouts = t("Z-размеры фитингов", "Z-Masse der Fittings", "Wymiary Z złączek", "Fitting Z dimensions", "Cotes Z des raccords", "Quote Z dei raccordi")
+    fun wholeLine(count: Int) = t("Эту трубу на всю линию", "Dieses Rohr für die ganze Leitung", "Ta rura na całą linię",
+        "Use this pipe for the whole line", "Ce tube pour toute la ligne", "Questo tubo per tutta la linea") + " (+$count)"
     val check = t("Проверить", "Prüfen", "Sprawdź", "Check", "Vérifier", "Verifica")
     val minimum = t("Минимум", "Minimum", "Minimum", "Minimum", "Minimum", "Minimo")
     val auto = t("авто", "auto", "auto", "auto", "auto", "auto")

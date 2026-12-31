@@ -23,7 +23,9 @@ internal fun IsoCutDock(language: AppLanguage, network: IsoNetwork, pipe: IsoPip
     val w = remember(language) { IsoCutText(language) }
     val cut = remember(network, pipe) { IsoCuts.of(network, pipe) }
     val colors = MaterialTheme.colorScheme
-    val label = cut.lengthMm?.let { w.mm(it) } ?: w.check
+    val known = remember(pipe.spec) { SwissPipeLibrary.entryFor(pipe.spec) != null }
+    // A DN alone has no Z: say what to choose instead of a bare warning.
+    val label = cut.lengthMm?.let { w.mm(it) } ?: if (known) w.check else w.choosePipe
     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         @Composable fun RowScope.end(letter: String, end: IsoEndCut) {
@@ -33,7 +35,13 @@ internal fun IsoCutDock(language: AppLanguage, network: IsoNetwork, pipe: IsoPip
                 shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 3.dp)) {
                 Text(letter, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(4.dp))
-                Text(part, maxLines = 1, style = MaterialTheme.typography.labelMedium, overflow = TextOverflow.Ellipsis)
+                Column {
+                    Text(part, maxLines = 1, style = MaterialTheme.typography.labelMedium, overflow = TextOverflow.Ellipsis)
+                    end.zMm?.takeIf { end.article != null }?.let {
+                        Text(end.symbol + " " + w.mm(it), Modifier.testTag("iso-z-" + letter.lowercase()), maxLines = 1,
+                            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
         end("A", cut.a)
@@ -42,7 +50,8 @@ internal fun IsoCutDock(language: AppLanguage, network: IsoNetwork, pipe: IsoPip
             color = if (cut.issue == null) colors.primaryContainer else colors.errorContainer) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(if (cut.issue == null) w.cut else w.part + " · Z", style = MaterialTheme.typography.labelMedium)
-                Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(label, style = if (cut.lengthMm == null && !known) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         end("B", cut.b)
@@ -58,6 +67,7 @@ internal fun IsoCutPanel(
     start: String,
     onSet: (IsoNodeId, IsoPlacement?) -> Unit,
     onPipe: () -> Unit,
+    onWholeLine: () -> Unit,
     onClose: () -> Unit,
 ) {
     val w = remember(language) { IsoCutText(language) }
@@ -105,6 +115,10 @@ internal fun IsoCutPanel(
                 Text(letter + " · " + w.noParts, color = MaterialTheme.colorScheme.error)
             }
             Text(w.size.cutLength, style = MaterialTheme.typography.titleMedium)
+            val entry = SwissPipeLibrary.entryFor(pipe.spec)
+            if (entry == null) Button(onPipe, Modifier.fillMaxWidth().testTag("iso-cut-pipe")) { Text(w.choosePipe) }
+            val sketch = remember(network, pipe) { IsoCuts.sketchPipesOnLine(network, pipe).size }
+            if (sketch > 0) OutlinedButton(onWholeLine, Modifier.fillMaxWidth().testTag("iso-cut-line")) { Text(w.wholeLine(sketch)) }
             val a = cut.a.zMm
             val b = cut.b.zMm
             cut.lengthMm?.let { mm ->
@@ -143,9 +157,8 @@ internal fun IsoCutPanel(
             }
             HorizontalDivider()
             Text(w.datum, style = MaterialTheme.typography.bodySmall)
-            val entry = SwissPipeLibrary.entryFor(pipe.spec)
-            TextButton(onPipe, Modifier.testTag("iso-cut-pipe")) {
-                Text(entry?.let { w.size.series(it) + " · " + w.size.physical(it) } ?: w.choosePipe)
+            if (entry != null) TextButton(onPipe, Modifier.testTag("iso-cut-pipe")) {
+                Text(w.size.series(entry) + " · " + w.size.physical(entry))
             }
         }
     }

@@ -388,11 +388,32 @@ class IsometricEngine(
         return IsoResult.Ok(Unit)
     }
 
-    fun setDisplay(dimensions: Boolean? = null, elevations: Boolean? = null, systemCodes: Boolean? = null) {
+    /**
+     * Gives the catalogue product of [pipeId] to the DN-only sketch pipes of its line, so their
+     * elbows and Z dimensions follow. One undoable step; returns how many pipes changed.
+     */
+    fun applyProductToLine(pipeId: IsoPipeId): IsoResult<Int> {
+        val network = IsoNetwork(sheet)
+        val source = network.pipesById[pipeId] ?: return IsoResult.Error(IsoError.NotFound(pipeId.value))
+        val targets = IsoCuts.sketchPipesOnLine(network, source).toSet()
+        if (targets.isEmpty()) return IsoResult.Ok(0)
+        commit(sheet.copy(pipes = sheet.pipes.map {
+            if (it.id in targets) it.copy(spec = source.spec.copy(colorArgb = it.spec.colorArgb)) else it
+        }))
+        return IsoResult.Ok(targets.size)
+    }
+
+    fun setDisplay(
+        dimensions: Boolean? = null,
+        elevations: Boolean? = null,
+        systemCodes: Boolean? = null,
+        takeouts: Boolean? = null,
+    ) {
         val next = sheet.copy(
             showDimensions = dimensions ?: sheet.showDimensions,
             showElevations = elevations ?: sheet.showElevations,
             showSystemCodes = systemCodes ?: sheet.showSystemCodes,
+            showTakeouts = takeouts ?: sheet.showTakeouts,
         )
         if (next != sheet) commit(next)
     }

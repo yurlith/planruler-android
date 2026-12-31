@@ -179,7 +179,7 @@ internal fun IsometricCanvas(
     // Only cheap pipe geometry follows a node gesture; annotations are laid out after release.
     val movingScene = remember(movingSheet, style, selection, labeler) {
         movingSheet?.let {
-            IsoSceneBuilder.build(it.copy(showDimensions = false, showElevations = false, showSystemCodes = false), style, labeler, selection)
+            IsoSceneBuilder.build(it.copy(showDimensions = false, showElevations = false, showSystemCodes = false, showTakeouts = false), style, labeler, selection)
         }
     }
 

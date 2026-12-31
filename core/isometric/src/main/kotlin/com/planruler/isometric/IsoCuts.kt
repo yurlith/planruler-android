@@ -175,7 +175,35 @@ object IsoCuts {
         })
     }
 
-    private fun end(network: IsoNetwork, pipe: IsoPipe, node: IsoNodeId): IsoEndCut {
+    /**
+     * Pipes joined to [pipe] in the same service that carry only a DN. A pipe with its own
+     * product, dimensions or material was chosen on purpose and is never listed. Press products
+     * publish no DN, so a line sketched in several sizes is left for the user to set by size.
+     */
+    fun sketchPipesOnLine(network: IsoNetwork, pipe: IsoPipe): List<IsoPipeId> {
+        if (SwissPipeLibrary.entryFor(pipe.spec) == null) return emptyList()
+        val seen = linkedSetOf(pipe.id)
+        val queue = ArrayDeque(listOf(pipe))
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            listOf(current.from, current.to).flatMap { network.incident[it].orEmpty() }.forEach { next ->
+                if (next.spec.system == pipe.spec.system && seen.add(next.id)) queue.addLast(next)
+            }
+        }
+        val sketch = seen.map { network.pipesById.getValue(it) }.filter {
+            it.spec.libraryFamilyId == null && it.spec.outsideDiameterMm == null && it.spec.material.isNullOrBlank()
+        }
+        val dn = pipe.spec.nominalDiameter
+        val matching = when {
+            dn != null -> sketch.filter { it.spec.nominalDiameter == dn }
+            sketch.map { it.spec.nominalDiameter }.distinct().size == 1 -> sketch
+            else -> emptyList()
+        }
+        return matching.map { it.id }
+    }
+
+    /** Deduction of the fitting at [node] for [pipe], from a chosen article or a matching elbow. */
+    fun end(network: IsoNetwork, pipe: IsoPipe, node: IsoNodeId): IsoEndCut {
         val joint = network.nodesById[node]?.fitting
         if (joint != null) {
             if (!verified(network, node, joint)) return IsoEndCut(joint.article, issue = IsoCutIssue.INCOMPATIBLE)

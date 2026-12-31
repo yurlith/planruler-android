@@ -123,6 +123,9 @@ and the CSV withhold the cut until the connection is corrected.
 
 * Measure between the flange sealing face, tee or elbow axis and free pipe end.
   Subtract the two applicable Z dimensions from the true three-dimensional span.
+* The drawing and its PDF, SVG and DXF exports print each Z beside its fitting
+  (DXF layer `PR_TAKEOUT`); `showTakeouts` on the sheet turns them off. A pipe
+  that has only a DN has no product, so it gets no Z until a pipe is chosen.
 * Tee sockets follow the order through, branch, through. For instance Nussbaum
   80010.24 uses Z1, Z2, Z3 and Geberit 620.121.00.1 uses Z, Z1, Z2.
 * A two-socket reducer has one distance between stops. Choose the stop coinciding

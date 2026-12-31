@@ -5,6 +5,7 @@ import com.planruler.model.FittingKind
 import com.planruler.model.IsoComponentKind
 import com.planruler.model.IsoPipeSystem
 import com.planruler.model.IsometricSheet
+import com.planruler.model.SwissPipeLibrary
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -81,9 +82,14 @@ object IsoTakeoff {
         }.groupingBy { it }.eachCount()
             .map { (key, count) -> IsoArticleTotal(key.first, key.second, count) }
             .sortedWith(compareBy({ it.fitting.kind }, { it.system }, { it.fitting.article }))
-        val cuts = if (assigned.isEmpty()) emptyList() else sheet.pipes.mapNotNull { pipe ->
-            if (network.nodesById[pipe.from]?.fitting == null && network.nodesById[pipe.to]?.fitting == null) null
-            else IsoCuts.of(network, pipe)
+        // Elbows found automatically deduct their Z exactly like chosen articles. A catalogue pipe
+        // still waiting for a fitting is listed with that reason instead of being left out.
+        val cuts = sheet.pipes.mapNotNull { pipe ->
+            val cut = IsoCuts.of(network, pipe)
+            val open = cut.a.issue == IsoCutIssue.NEED_FITTING || cut.b.issue == IsoCutIssue.NEED_FITTING
+            cut.takeIf {
+                it.a.article != null || it.b.article != null || (open && SwissPipeLibrary.entryFor(pipe.spec) != null)
+            }
         }
         val fittings = network.fittings()
             .filter { it.kind != IsoFittingKind.COUPLING && network.nodesById[it.nodeId]?.fitting == null }
