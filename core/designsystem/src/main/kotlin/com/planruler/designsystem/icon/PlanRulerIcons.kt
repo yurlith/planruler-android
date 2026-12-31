@@ -296,6 +296,12 @@ object PlanRulerIcons {
         moveTo(12f, 7f); lineTo(12f, 12f); lineTo(15.5f, 14f)
     }
 
+    val Camera = stroked("Camera") {
+        moveTo(4f, 8f); lineTo(8f, 8f); lineTo(9.5f, 5f); lineTo(14.5f, 5f); lineTo(16f, 8f); lineTo(20f, 8f)
+        lineTo(20f, 19f); lineTo(4f, 19f); close()
+        circle(12f, 13f, 3.2f)
+    }
+
     val Document = stroked("Document") {
         moveTo(5.5f, 3f); lineTo(14.5f, 3f); lineTo(19f, 7.5f); lineTo(19f, 21f); lineTo(5.5f, 21f); close()
         moveTo(14.5f, 3f); lineTo(14.5f, 7.5f); lineTo(19f, 7.5f)
